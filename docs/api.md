@@ -14,6 +14,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 - Offset lists: `?page=&pageSize=` → `{ items, total, page, pageSize, pages }`. Cursor lists: `?limit=&cursor=` → `{ items, nextCursor }`. `pageSize` and `limit` default to 20, at most 100.
 - Money is a decimal string (`"1000.00"`). Times are ISO 8601 with offset; dates are `YYYY-MM-DD`.
 - Live updates: `GET /events` is a Server-Sent Events stream.
+- CORS: only `WEB_ORIGIN` (default `http://localhost:5173`) gets CORS headers, with credentials so the auth cookie is sent. Preflight allows `GET` and `POST` with `Content-Type` and is cached for 10 minutes. Other origins get no CORS headers.
 
 ## Route map
 
