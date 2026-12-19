@@ -5,9 +5,29 @@
 | Version | 0.3 |
 | Owner | Database owner (Jasil M) |
 | Last updated | 19 December 2026 |
-| Related documents | [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
+| Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
 The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql) and [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql): 34 tables and 11 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 37 check cases.
+
+This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
+
+## How the data flows
+
+A request becomes a booking, the booking is scheduled, the job card records the work, and the bill follows the job card. Every arrow below is a foreign key in the diagram that follows.
+
+```mermaid
+flowchart LR
+    farmer["farmer and field"] --> request["booking_request<br/>call, missed call, voice note"]
+    request --> booking["booking<br/>fair queue, quoted rate"]
+    booking --> mschedule["machine_schedule<br/>no double booking, service budget"]
+    booking --> oschedule["operator_schedule<br/>no double booking, leave"]
+    booking --> jobcard["job_card<br/>meter readings, photo, confirmation"]
+    jobcard --> invoice["invoice_line and invoice"]
+    toolco["tool_checkout<br/>deposit, late fee"] --> invoice
+    invoice --> payment["payment<br/>cash, UPI, bank"]
+    jobcard -. "advances engine hours" .-> machine["machine"]
+    machine -. "service due" .-> maint["maintenance_event"]
+```
 
 ## Entity relationship diagram
 
@@ -74,6 +94,7 @@ erDiagram
         smallint id PK
         text code UK
         billing_unit billing_unit
+        numeric engine_hours_per_acre
     }
     service_requirement {
         smallint rental_service_id PK, FK
@@ -122,6 +143,11 @@ erDiagram
         bigint id PK
         integer machine_id FK
         bigint booking_id FK
+        machine_block_kind kind
+        timestamptz starts_at
+        timestamptz ends_at
+        smallint travel_minutes
+        boolean is_cancelled
     }
     operator_schedule {
         bigint id PK
@@ -327,11 +353,11 @@ erDiagram
 | `season_no_overlap` | Season date ranges cannot overlap |
 | `payout_no_overlap` | Payout date ranges cannot overlap for one operator |
 
-Calendar intervals use `[start, end)`, so consecutive slots can share an endpoint. Rate, season, and payout date ranges include both endpoint dates. `is_cancelled` removes a calendar row from its exclusion constraint; cancelling a booking and updating its calendar rows must be coordinated by the application.
+Calendar intervals use `[start, end)`, so consecutive slots can share an endpoint. Rate, season, and payout date ranges include both endpoint dates. `is_cancelled` removes a calendar row from its exclusion constraint. Cancelling a booking sets it on that booking's machine and operator rows automatically (trigger `cancelled_booking_releases_calendar`, migration `0002`), so the slots are free again.
 
 ## Derived views
 
-Views calculate values from the tables above and do not introduce foreign-key relationships.
+Views calculate values from the tables above and do not introduce foreign-key relationships. Their columns are listed in the [data dictionary](data-dictionary.md#views).
 
 | View | Source tables | Purpose |
 |---|---|---|
@@ -341,6 +367,7 @@ Views calculate values from the tables above and do not introduce foreign-key re
 | `dues_by_village` | `village`, through `farmer_balance` | Farmers owing money and positive balances by village |
 | `tool_checkout_settlement` | `tool_checkout` | Late days, fees, damage, deposit refund, and shortfall |
 | `machine_service_due` | `machine`, `machine_type` | Service due and overdue engine hours |
+| `machine_service_budget` | `machine`, `machine_type`, `machine_schedule`, `job_card` | Engine hours left before service, counting hours already booked (migration `0002`) |
 | `spare_part_stock` | `spare_part`, `spare_part_movement` | Stock on hand and reorder flag |
 | `machine_diesel_check` | `machine`, `fuel_log` | Weekly fuel totals and meter-based consumption ratio |
 | `machine_profit` | `machine`, `invoice`, `invoice_line`, `job_card`, `fuel_log`, `maintenance_event`, `spare_part_movement`, `expense` | All-time billed income, running costs, profit, and meter hours per machine |
@@ -371,4 +398,4 @@ Views calculate values from the tables above and do not introduce foreign-key re
 
 ## Keeping this model current
 
-Update the diagram, relationship notes, and view list in the same change as each new migration. Preserve the migration's actual cardinalities, including nullable and composite references. Add table-by-table column and index details here as those modules are implemented, following [Documentation rules §6](documentation-rules.md#6-data-model-documentation).
+Update the diagram, relationship notes, and view list in the same change as each new migration. Preserve the migration's actual cardinalities, including nullable and composite references. Then regenerate the [data dictionary](data-dictionary.md) with `npm run docs:dictionary` against a freshly migrated database, which covers every column and index. Follow [Documentation rules §6](documentation-rules.md#6-data-model-documentation).
