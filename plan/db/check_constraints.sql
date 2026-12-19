@@ -1,0 +1,174 @@
+-- =====================================================================
+-- Proves the database refuses what the brief says must never happen.
+-- Runs inside one transaction and rolls everything back.
+-- Use it to test, and show it in the demo:
+--   psql -d agri_rental -f check_constraints.sql
+-- =====================================================================
+\set ON_ERROR_STOP on
+BEGIN;
+
+CREATE TEMP TABLE check_result (test text, passed boolean, detail text);
+
+CREATE FUNCTION pg_temp.expect_error(test text, stmt text, expected_sqlstate text) RETURNS void AS $$
+BEGIN
+    EXECUTE stmt;
+    INSERT INTO check_result VALUES (test, false, 'was allowed');
+EXCEPTION WHEN OTHERS THEN
+    INSERT INTO check_result VALUES (test, SQLSTATE = expected_sqlstate, SQLSTATE || ': ' || SQLERRM);
+END $$ LANGUAGE plpgsql;
+
+CREATE FUNCTION pg_temp.expect_ok(test text, stmt text) RETURNS void AS $$
+BEGIN
+    EXECUTE stmt;
+    INSERT INTO check_result VALUES (test, true, 'allowed');
+EXCEPTION WHEN OTHERS THEN
+    INSERT INTO check_result VALUES (test, false, SQLSTATE || ': ' || SQLERRM);
+END $$ LANGUAGE plpgsql;
+
+-- ---------- Test data (rolled back at the end) ----------
+INSERT INTO app_user (full_name, phone, role, password_hash, hourly_wage) VALUES
+    ('Office Test',   '9000000001', 'office',   'test-hash', NULL),
+    ('Operator Test', '9000000002', 'operator', 'test-hash', 150),
+    ('Mechanic Test', '9000000003', 'mechanic', 'test-hash', NULL);
+
+INSERT INTO village (district_id, name, latitude, longitude)
+SELECT id, 'Test Village', 22.7196, 75.8577 FROM district WHERE name = 'Indore';
+
+INSERT INTO farmer (full_name, phone, village_id)
+SELECT x.full_name, x.phone, v.id
+FROM (VALUES ('Ramesh Patel', '9000000010'), ('Suresh Yadav', '9000000011')) AS x(full_name, phone)
+CROSS JOIN village v WHERE v.name = 'Test Village';
+
+INSERT INTO field (farmer_id, village_id, label, area_acres, entered_area, entered_unit)
+SELECT f.id, f.village_id, x.label, x.acres, x.entered, 'bigha'
+FROM (VALUES ('9000000010', 'Near the canal', 3.00, 12), ('9000000011', 'Behind the temple', 2.00, 8)) AS x(phone, label, acres, entered)
+JOIN farmer f ON f.phone = x.phone;
+
+INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, crop, preferred_date, queued_at, quoted_rate, estimated_quantity, created_by)
+SELECT f.id, fl.id, rs.id, s.id, 'soybean', DATE '2026-06-20', TIMESTAMPTZ '2026-06-18 07:00+05:30', 1000, 3,
+       (SELECT id FROM app_user WHERE phone = '9000000001')
+FROM farmer f
+JOIN field fl ON fl.farmer_id = f.id
+JOIN rental_service rs ON rs.code = 'tractor_rotavator'
+JOIN season s ON s.name = 'Kharif 2026';
+
+\o /dev/null
+-- ---------- Scene 2: one machine, one farmer at a time ----------
+SELECT pg_temp.expect_ok('TR-01 booked 06:00-09:00 for Ramesh', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', b.id, '2026-06-20 06:00+05:30', '2026-06-20 09:00+05:30'
+    FROM machine m, booking b JOIN farmer f ON f.id = b.farmer_id
+    WHERE m.code = 'TR-01' AND f.phone = '9000000010' $q$);
+
+SELECT pg_temp.expect_error('TR-01 cannot also go to Suresh at 08:00', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', b.id, '2026-06-20 08:00+05:30', '2026-06-20 10:00+05:30'
+    FROM machine m, booking b JOIN farmer f ON f.id = b.farmer_id
+    WHERE m.code = 'TR-01' AND f.phone = '9000000011' $q$, '23P01');
+
+SELECT pg_temp.expect_ok('TR-01 can go to Suresh right after, at 09:00', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at, travel_minutes)
+    SELECT m.id, 'job', b.id, '2026-06-20 09:00+05:30', '2026-06-20 11:30+05:30', 30
+    FROM machine m, booking b JOIN farmer f ON f.id = b.farmer_id
+    WHERE m.code = 'TR-01' AND f.phone = '9000000011' $q$);
+
+SELECT pg_temp.expect_error('A broken machine cannot be booked', $q$
+    WITH breakdown AS (
+        INSERT INTO machine_schedule (machine_id, kind, starts_at, ends_at, note)
+        SELECT id, 'breakdown', '2026-06-21 06:00+05:30', '2026-06-21 18:00+05:30', 'Snapped belt'
+        FROM machine WHERE code = 'TR-02' RETURNING machine_id)
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', (SELECT min(id) FROM booking), '2026-06-21 10:00+05:30', '2026-06-21 12:00+05:30'
+    FROM machine m WHERE m.code = 'TR-02' $q$, '23P01');
+
+SELECT pg_temp.expect_error('Operator on leave (sowing at home) cannot be booked', $q$
+    WITH leave AS (
+        INSERT INTO operator_schedule (operator_id, kind, starts_at, ends_at, note)
+        SELECT id, 'leave', '2026-06-22 00:00+05:30', '2026-06-25 00:00+05:30', 'Sowing own field'
+        FROM app_user WHERE phone = '9000000002' RETURNING operator_id)
+    INSERT INTO operator_schedule (operator_id, kind, booking_id, starts_at, ends_at)
+    SELECT id, 'job', (SELECT min(id) FROM booking), '2026-06-23 06:00+05:30', '2026-06-23 09:00+05:30'
+    FROM app_user WHERE phone = '9000000002' $q$, '23P01');
+
+SELECT pg_temp.expect_error('Only an operator can be put on the operator calendar', $q$
+    INSERT INTO operator_schedule (operator_id, kind, starts_at, ends_at)
+    SELECT id, 'leave', '2026-07-01 00:00+05:30', '2026-07-02 00:00+05:30'
+    FROM app_user WHERE phone = '9000000003' $q$, '23503');
+
+-- ---------- Scene 1: data integrity ----------
+SELECT pg_temp.expect_error('A booking cannot use another farmer''s field', $q$
+    INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, preferred_date, queued_at, quoted_rate, estimated_quantity, created_by)
+    SELECT f1.id, fl2.id, 1, 1, DATE '2026-06-20', now(), 900, 2, (SELECT id FROM app_user WHERE phone = '9000000001')
+    FROM farmer f1, field fl2 JOIN farmer f2 ON f2.id = fl2.farmer_id
+    WHERE f1.phone = '9000000010' AND f2.phone = '9000000011' $q$, '23503');
+
+SELECT pg_temp.expect_error('A phone number must be a valid Indian mobile', $q$
+    INSERT INTO farmer (full_name, phone, village_id) SELECT 'Bad Phone', '12345', id FROM village LIMIT 1 $q$, '23514');
+
+-- ---------- Scene 2: fair queue and rates ----------
+SELECT pg_temp.expect_error('Jumping the queue needs a written reason', $q$
+    UPDATE booking SET queue_priority = 5 WHERE id = (SELECT min(id) FROM booking) $q$, '23514');
+
+SELECT pg_temp.expect_ok('Jumping the queue with a reason and a name is allowed', $q$
+    UPDATE booking SET queue_priority = 5, queue_override_reason = 'Crop ready, heavy rain forecast',
+        queue_override_by = (SELECT id FROM app_user WHERE phone = '9000000001')
+    WHERE id = (SELECT min(id) FROM booking) $q$);
+
+SELECT pg_temp.expect_error('Two standard rates for one service cannot overlap', $q$
+    INSERT INTO rate_card (rental_service_id, rate, valid_from)
+    SELECT id, 1100, DATE '2026-12-01' FROM rental_service WHERE code = 'tractor_rotavator' $q$, '23P01');
+
+-- ---------- Scene 3: job card evidence ----------
+SELECT pg_temp.expect_error('Farmer cannot confirm a job without the field photo', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end, farmer_confirmed_at)
+    SELECT (SELECT min(id) FROM booking), m.id, u.id, '2026-06-20 06:00+05:30', '2026-06-20 10:30+05:30', 1200, 1204.5, now()
+    FROM machine m, app_user u WHERE m.code = 'TR-01' AND u.phone = '9000000002' $q$, '23514');
+
+SELECT pg_temp.expect_error('Stuck time cannot exceed the meter reading', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, hour_meter_start, hour_meter_end, downtime_minutes, downtime_reason)
+    SELECT (SELECT min(id) FROM booking), m.id, u.id, '2026-06-20 06:00+05:30', 1200, 1201, 90, 'Stuck in black soil'
+    FROM machine m, app_user u WHERE m.code = 'TR-01' AND u.phone = '9000000002' $q$, '23514');
+
+SELECT pg_temp.expect_ok('Complete job card: 4.5 meter hours, 1 hour stuck in mud', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end,
+                          downtime_minutes, downtime_reason, area_covered_acres, finished_field_photo_path, farmer_confirmed_at)
+    SELECT (SELECT min(id) FROM booking), m.id, u.id, '2026-06-20 06:00+05:30', '2026-06-20 10:30+05:30', 1200, 1204.5,
+           60, 'Stuck in wet black soil', 3, 'uploads/job-1.jpg', '2026-06-20 10:35+05:30'
+    FROM machine m, app_user u WHERE m.code = 'TR-01' AND u.phone = '9000000002' $q$);
+
+-- ---------- Scene 4: tools ----------
+SELECT pg_temp.expect_ok('SPR-01 goes out to Ramesh', $q$
+    INSERT INTO tool_checkout (tool_id, farmer_id, checked_out_at, due_back_at, daily_rate, deposit_amount, condition_out, checked_out_by)
+    SELECT t.id, f.id, '2026-08-10 08:00+05:30', '2026-08-12 08:00+05:30', 300, 1000, 'good', u.id
+    FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-01' AND f.phone = '9000000010' AND u.phone = '9000000001' $q$);
+
+SELECT pg_temp.expect_error('SPR-01 cannot go out again before it is back', $q$
+    INSERT INTO tool_checkout (tool_id, farmer_id, due_back_at, daily_rate, deposit_amount, condition_out, checked_out_by)
+    SELECT t.id, f.id, now() + interval '1 day', 300, 1000, 'good', u.id
+    FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-01' AND f.phone = '9000000011' AND u.phone = '9000000001' $q$, '23505');
+
+SELECT pg_temp.expect_ok('SPR-01 back 3 days late with a cracked tank', $q$
+    UPDATE tool_checkout SET returned_at = '2026-08-15 08:00+05:30', condition_in = 'damaged',
+        damage_note = 'Cracked tank', damage_charge = 400, deposit_refunded = 0,
+        checked_in_by = (SELECT id FROM app_user WHERE phone = '9000000001')
+    WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$);
+
+\o
+-- ---------- Results ----------
+\echo
+\echo '== Constraint checks =='
+SELECT CASE WHEN passed THEN 'PASS' ELSE 'FAIL' END AS result, test, detail FROM check_result;
+
+\echo '== Bill follows the job card (expect 3.5 billable hours) =='
+SELECT billing_unit, meter_hours, downtime_hours, billable_quantity, quoted_rate FROM job_card_billable;
+
+\echo '== Deposit settlement (expect 3 late days, ₹900 late fee, ₹400 damage, ₹0 refund, ₹300 to khata) =='
+SELECT late_days, late_fee, damage_charge, deposit_amount, refund_due, shortfall_to_khata FROM tool_checkout_settlement;
+
+\echo '== Service due by engine hours (expect harvesters 80 hours overdue) =='
+SELECT code, hours_since_service, service_interval_hours, hours_overdue, is_due FROM machine_service_due WHERE is_due;
+
+\echo '== Fair queue =='
+SELECT queue_position, booking_id, queued_at, queue_priority, queue_override_reason FROM booking_queue;
+
+ROLLBACK;
