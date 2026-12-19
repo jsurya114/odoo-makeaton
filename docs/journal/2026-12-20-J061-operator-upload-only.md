@@ -1,15 +1,9 @@
-# J-061: The operator's job screen only uploads photos
+# J-061: Finished job shows photos and a Save button only
 
-## What changed
-
-After a job is finished, the operator's phone shows the finished-work photos and the "Add another photo" button. As soon as there is one photo, a **Save** button appears under it; it shows a "Photos saved" message and goes back to the day. Photos are still sent the moment they are taken, so Save only closes the job screen. The "Farmer confirms" and "Farmer disagrees" buttons are gone from that screen.
-
-The farmer's answer is taken by the office on the "Finished jobs" review screen (`/review`), which keeps the same Confirm and Dispute buttons (`ConfirmPanel`). No API or database change.
-
-## Why
-
-The operator's job is to take and upload the photos. Asking the farmer to press buttons on the operator's phone was confusing and let the operator answer for them.
-
-## Checked
-
-`npm run check` (no screen test needed: the page only drops a component).
+- Date: 20 December 2026
+- Contributor/agent: Jayasurya with Claude Code (AI-assisted)
+- Branch / issue / PR: `feat/operator-upload-only` / no issue (requested: keep only the upload button) / PR to `develop`
+- Summary: On a finished job the operator's phone shows the photos, the "Add another photo" button and, as soon as there is one photo, a **Save** button. Save shows "Photos saved" and goes back to the day. The "Farmer confirms" and "Farmer disagrees" buttons and the hand-the-phone text are removed from that screen.
+- Decisions: Photos are still sent the moment they are taken, so Save only closes the job screen. The farmer's answer is taken by the office on the Finished jobs screen (`/review`), which keeps the same Confirm and Dispute buttons (`ConfirmPanel`), so the operator can no longer answer for the farmer. The heading is now "Photos of the finished work" (English and Hindi).
+- Database and migrations: None.
+- Checks and results: `npm run check` passes. Not clicked through in a browser.
