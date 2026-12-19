@@ -26,13 +26,10 @@
   "auth": {
     "title": "Welcome back",
     "subtitle": "Sign in to manage your rental work.",
-    "role": "Account type",
     "phone": "Mobile number",
     "phoneError": "Enter a 10-digit mobile number starting with 6 to 9.",
-    "password": "Password",
-    "passwordError": "Enter a password.",
-    "pin": "PIN",
-    "pinError": "Enter a PIN.",
+    "secret": "Password or PIN",
+    "secretError": "Enter your password or PIN.",
     "signIn": "Sign in",
     "signingIn": "Signing in…",
     "signInError": "Unable to sign in. Check your details and try again.",
@@ -42,10 +39,6 @@
       "owner": "Owner",
       "operator": "Operator",
       "partner": "Partner"
-    },
-    "loginMethods": {
-      "staff": "Staff or owner",
-      "operator": "Operator"
     },
     "hero": {
       "eyebrow": "Machines for every field",
