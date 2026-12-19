@@ -6,8 +6,9 @@ import { useCurrentUser } from '../../auth/auth.api';
 export function OverviewPage() {
   const { t } = useTranslation();
   const { data: session } = useCurrentUser();
-  // An operator's home is their day of jobs.
+  // An operator's home is their day of jobs, and the owner's is the dashboard.
   if (session?.user.role === 'operator') return <Navigate to="/jobs" replace />;
+  if (session?.user.role === 'owner') return <Navigate to="/dashboard" replace />;
   return (
     <section className="rounded-card border border-line bg-surface p-6 sm:p-8">
       <p className="text-sm font-semibold text-brand-700">{t('app.name')}</p>

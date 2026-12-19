@@ -1,6 +1,7 @@
 // Live updates: listens to /api/events and refreshes the screens whose data an event changed. No screen polls.
 import { useEffect } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { dashboardKeys } from '../features/dashboard/dashboard.api';
 import { farmerKeys } from '../features/farmers/farmers.api';
 import { jobKeys } from '../features/jobs/jobs.api';
 import { outboxKeys } from '../features/outbox/outbox.api';
@@ -10,12 +11,15 @@ import { requestKeys } from '../features/requests/requests.api';
 const EVENT_KEYS: Record<string, QueryKey[]> = {
   'farmer.changed': [farmerKeys.all],
   // The operator's day, and the job card behind it, change when a job is started, finished or confirmed.
-  'job-card.changed': [jobKeys.all],
+  'job-card.changed': [jobKeys.all, dashboardKeys.all],
   'request.changed': [requestKeys.all],
   'outbox.changed': [outboxKeys.all],
-  // A bill or a payment changes a farmer's khata, which an open profile shows.
-  'invoice.created': [farmerKeys.all],
-  'payment.recorded': [farmerKeys.all],
+  // A bill or a payment changes a farmer's khata, which an open profile and the owner's dues show.
+  'invoice.created': [farmerKeys.all, dashboardKeys.all],
+  'payment.recorded': [farmerKeys.all, dashboardKeys.all],
+  // A booking, a diesel fill or a workshop change moves the owner's use and cost numbers.
+  'schedule.changed': [dashboardKeys.all],
+  'fuel.changed': [dashboardKeys.all],
 };
 
 export function useLiveUpdates(enabled: boolean): void {

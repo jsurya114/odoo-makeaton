@@ -76,7 +76,7 @@ existence alone does not mark a requirement done.
 | PS-26 | Pay operators for recorded hours                       | Staff can calculate each operator's eligible hours and record the payout                           | C, D  | todo   |
 | PS-27 | Track tractor loan EMIs                                | The owner can see amounts due and payments made against machine loans                              | C     | todo   |
 | PS-28 | Track a 40% harvester subsidy claim                    | The owner's claim tracker shows the amount, status and received payment if applicable              | C     | todo   |
-| PS-29 | Report performance today, this week and this season    | The owner can compare income, running cost, utilisation and idle machines, and see dues by village | A, D  | todo   |
+| PS-29 | Report performance today, this week and this season    | The owner can compare income, running cost, utilisation and idle machines, and see dues by village | A, D  | doing  |
 | PS-30 | Share the owner's performance numbers                  | The owner can produce a read-only report for another person when needed                            | A, D  | todo   |
 
 ## Verification

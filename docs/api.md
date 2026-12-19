@@ -52,6 +52,9 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | POST   | `/requests/missed-call`          | owner, staff           | PS-1         |
 | POST   | `/requests`                      | owner, staff           | PS-1         |
 | POST   | `/requests/:id/call-back`        | owner, staff           | PS-1, PS-2   |
+| GET    | `/dashboard`                     | owner                  | PS-29        |
+| GET    | `/dashboard/machines`            | owner                  | PS-29        |
+| GET    | `/dashboard/dues`                | owner                  | PS-29        |
 | GET    | `/jobs`                          | owner, staff, operator | PS-11        |
 | POST   | `/job-cards`                     | operator               | PS-11        |
 | GET    | `/job-cards/:id`                 | owner, staff, operator | PS-11        |
@@ -258,6 +261,18 @@ Calls, missed calls, voice notes and walk-ins wait here until staff call the far
 **`POST /requests/:id/call-back`** with `{ fullName?, villageId? }` records that staff called the farmer back. It uses the farmer who owns the caller's number; when there is none it needs both `fullName` and `villageId` (`400 FARMER_NEEDED` otherwise) and creates the farmer. It returns the request as `called_back` with `farmerId` set, and the screen then moves on to a booking. A request that is no longer `new` gives `409 REQUEST_HANDLED`; the person who handled it is recorded from the sign-in, never from the body.
 
 Every change sends the live event `request.changed` with `{ id }`.
+
+### Owner dashboard
+
+The owner's numbers for a period (PS-29). Only the owner may call these; every response sends `Cache-Control: no-store`, because it is money. Amounts and hours are decimal strings, calculated in SQL by `machine_profit_between` (migration `0007`) and `dues_by_village`.
+
+`period` is `today` (the default), `week` (the last 7 days, today included) or `season`. A season without `seasonId` is the season running today, or the latest one that has started. Days are calendar days in India. An unknown `seasonId`, or a season period before any season has started, gives `404 SEASON_NOT_FOUND`.
+
+**`GET /dashboard?period=&seasonId=`** returns `{ range, seasons, income, runningCost, profit, bookedHours, jobs, machines, idleMachines, amountOwed, farmersOwing, villagesOwing }`. `range` is `{ period, from, until, season }`; `seasons` lists the six latest seasons that have started, for the picker. `runningCost` is diesel, repairs and other machine costs. A machine is idle when it has no job on the calendar and no meter hours in the period; retired machines are left out of `machines` and `idleMachines`. The dues are today's khata, whatever the period.
+
+**`GET /dashboard/machines?period=&seasonId=&idleOnly=&page=&pageSize=`** returns an offset page of `{ id, code, machineType, status, income, dieselCost, repairCost, otherCost, profit, hoursWorked, bookedHours, jobs }`, the highest profit first. `hoursWorked` is engine meter hours (0 for an implement); `bookedHours` is job time on the calendar, travel left out. `idleOnly=true` lists only idle machines.
+
+**`GET /dashboard/dues?page=&pageSize=`** returns an offset page of villages that owe money, the largest amount first: `{ id, name, nameHi, farmersOwing, amountOwed }`.
 
 ## Errors from database rules
 
