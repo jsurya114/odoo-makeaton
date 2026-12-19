@@ -1,0 +1,142 @@
+// Proves checkout business rules, rate snapshots, settlement delegation and change events.
+
+import { describe, expect, it, vi } from 'vitest';
+import type { ToolCheckoutCreateInput } from '@dharti/shared';
+import { HttpError } from '../../lib/http-error.ts';
+import type { ToolCheckoutRecord } from './tool-checkouts.queries.ts';
+import { createToolCheckoutService, type ToolCheckoutRepository } from './tools.service.ts';
+
+const NOW = new Date('2026-12-19T12:00:00.000Z');
+const input: ToolCheckoutCreateInput = {
+  toolId: 12,
+  farmerId: 34,
+  dueBackAt: '2026-12-22T12:00:00.000Z',
+  conditionOut: 'good',
+};
+
+const checkout: ToolCheckoutRecord = {
+  id: 5,
+  toolId: 12,
+  toolCode: 'SPR-12',
+  toolKind: 'battery_sprayer',
+  farmerId: 34,
+  farmerName: 'Ramesh',
+  bookingId: null,
+  checkedOutAt: '2026-12-19T12:00:00.000Z',
+  dueBackAt: '2026-12-22T12:00:00.000Z',
+  returnedAt: null,
+  conditionOut: 'good',
+  conditionIn: null,
+  damageNote: null,
+  dailyRate: '300.00',
+  damageCharge: '0.00',
+  depositAmount: '1000.00',
+  depositRefunded: null,
+  isOverdueNow: false,
+  lateDays: 0,
+  lateFee: '0.00',
+  refundDue: '1000.00',
+  shortfallToKhata: '0.00',
+};
+
+function setup(overrides: Partial<ToolCheckoutRepository> = {}) {
+  const repository: ToolCheckoutRepository = {
+    findCheckoutTerms: vi.fn(async () => ({
+      toolId: 12,
+      rentalServiceId: 5,
+      farmerGroupId: 3,
+      depositAmount: '1000.00',
+      isActive: true,
+      isTakeHome: true,
+    })),
+    bookingBelongsToFarmer: vi.fn(async () => true),
+    createCheckout: vi.fn(async () => checkout.id),
+    listCheckouts: vi.fn(async () => ({ items: [checkout], total: 1, page: 1, pageSize: 20, pages: 1 })),
+    findSettlement: vi.fn(async () => checkout),
+    returnCheckout: vi.fn(async () => undefined),
+    ...overrides,
+  };
+  const findRate = vi.fn<(...args: [number, number | null]) => Promise<string | undefined>>(
+    async () => '300.00',
+  );
+  const notify = vi.fn(async () => undefined);
+  const service = createToolCheckoutService(repository, findRate, notify, () => NOW);
+  return { repository, findRate, notify, service };
+}
+
+describe('tool checkout service', () => {
+  it('snapshots the current rate and configured deposit for a checkout', async () => {
+    const { repository, findRate, notify, service } = setup();
+
+    await expect(service.create(input, 8)).resolves.toEqual(checkout);
+
+    expect(repository.findCheckoutTerms).toHaveBeenCalledWith(12, 34);
+    expect(findRate).toHaveBeenCalledWith(5, 3);
+    expect(repository.createCheckout).toHaveBeenCalledWith(input, 8, '300.00', '1000.00');
+    expect(notify).toHaveBeenCalledWith({ name: 'tools.changed', data: { toolCheckoutId: 5, toolId: 12 } });
+  });
+
+  it('rejects a due time that is not in the future before querying or writing', async () => {
+    const { repository, service } = setup();
+
+    await expect(service.create({ ...input, dueBackAt: NOW.toISOString() }, 8)).rejects.toMatchObject({
+      status: 400,
+      code: 'VALIDATION',
+      fields: { dueBackAt: 'Choose a future time' },
+    });
+    expect(repository.findCheckoutTerms).not.toHaveBeenCalled();
+  });
+
+  it('refuses inactive tools, tools that are not take-home and unknown rental rates', async () => {
+    const inactive = setup({
+      findCheckoutTerms: vi.fn(async () => ({
+        toolId: 12,
+        rentalServiceId: 5,
+        farmerGroupId: null,
+        depositAmount: '1000.00',
+        isActive: false,
+        isTakeHome: true,
+      })),
+    });
+    await expect(inactive.service.create(input, 8)).rejects.toMatchObject({
+      status: 409,
+      code: 'TOOL_UNAVAILABLE',
+    });
+    expect(inactive.repository.createCheckout).not.toHaveBeenCalled();
+
+    const noRate = setup({
+      findCheckoutTerms: vi.fn(async () => ({
+        toolId: 12,
+        rentalServiceId: 5,
+        farmerGroupId: null,
+        depositAmount: '1000.00',
+        isActive: true,
+        isTakeHome: false,
+      })),
+    });
+    await expect(noRate.service.create(input, 8)).rejects.toMatchObject({
+      status: 409,
+      code: 'TOOL_UNAVAILABLE',
+    });
+  });
+
+  it('surfaces a missing rate and returns settlements through the database repository', async () => {
+    const noRate = setup();
+    noRate.findRate.mockResolvedValue(undefined);
+    await expect(noRate.service.create(input, 8)).rejects.toBeInstanceOf(HttpError);
+    expect(noRate.repository.createCheckout).not.toHaveBeenCalled();
+
+    const returned = setup();
+    const returnInput = {
+      conditionIn: 'damaged' as const,
+      damageNote: 'Cracked tank',
+      damageCharge: '400.00',
+    };
+    await expect(returned.service.returnTool(5, returnInput, 8)).resolves.toEqual(checkout);
+    expect(returned.repository.returnCheckout).toHaveBeenCalledWith(5, returnInput, 8);
+    expect(returned.notify).toHaveBeenCalledWith({
+      name: 'tools.changed',
+      data: { toolCheckoutId: 5, toolId: 12 },
+    });
+  });
+});

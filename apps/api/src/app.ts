@@ -10,6 +10,7 @@ import type { UserFinder } from './modules/auth/auth.queries.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { eventsRouter } from './modules/events/events.routes.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
+import { toolsRouter, type ToolCheckoutService } from './modules/tools/tools.routes.ts';
 
 export interface AppDeps {
   secret: string;
@@ -19,6 +20,7 @@ export interface AppDeps {
   limiter: RateLimiter;
   accountLimiter: RateLimiter;
   hub: EventHub;
+  toolCheckouts?: ToolCheckoutService;
 }
 
 /** Without deps only /api/health is mounted, which is enough for tests of the error handling. */
@@ -34,6 +36,7 @@ export function createApp(deps?: AppDeps): Express {
   if (deps) {
     app.use('/api', authRouter(deps));
     app.use('/api', eventsRouter(deps.hub, requireAuth(deps.loadUser, deps.secret)));
+    if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));
     // Feature modules are mounted here as they land, for example app.use('/api', farmersRouter(db)).
   }
 
