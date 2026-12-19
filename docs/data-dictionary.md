@@ -305,7 +305,7 @@ A farmer's confirmed place in the queue for one service, with the rate quoted at
 
 | Name | Fires |
 |---|---|
-| `booking_takes_minimum_charge` | `BEFORE INSERT ON booking FOR EACH ROW EXECUTE FUNCTION copy_minimum_charge_to_booking()` |
+| `booking_takes_minimum_charge` | `BEFORE INSERT OR UPDATE ON booking FOR EACH ROW EXECUTE FUNCTION copy_minimum_charge_to_booking()` |
 | `cancelled_booking_releases_calendar` | `AFTER UPDATE OF status ON booking FOR EACH ROW WHEN (((new.status = 'cancelled'::booking_status) AND (old.status <> 'cancelled'::booking_status))) EXECUTE FUNCTION release_calendar_of_cancelled_booking()` |
 
 ## Fleet, services and rates
@@ -531,6 +531,7 @@ The operator's record of one job: start and end meter readings, stuck time, area
 | `confirm_needs_evidence` | Check | `CHECK (((farmer_confirmed_at IS NULL) OR ((ended_at IS NOT NULL) AND (hour_meter_end IS NOT NULL) AND (finished_field_photo_path IS NOT NULL))))` |
 | `dispute_is_explained` | Check | `CHECK (((farmer_disputed_at IS NULL) OR ((farmer_dispute_note IS NOT NULL) AND (length(TRIM(BOTH FROM farmer_dispute_note)) > 0))))` |
 | `dispute_needs_finished_job` | Check | `CHECK (((farmer_disputed_at IS NULL) OR (ended_at IS NOT NULL)))` |
+| `dispute_after_job_finished` | Check | `CHECK (((farmer_disputed_at IS NULL) OR ((ended_at IS NOT NULL) AND (farmer_disputed_at >= ended_at))))` |
 | `downtime_is_explained` | Check | `CHECK (((downtime_minutes = 0) OR ((downtime_reason IS NOT NULL) AND (length(TRIM(BOTH FROM downtime_reason)) > 0))))` |
 | `downtime_within_meter` | Check | `CHECK (((hour_meter_end IS NULL) OR ((downtime_minutes)::numeric <= ((hour_meter_end - hour_meter_start) * (60)::numeric))))` |
 | `job_card_area_covered_acres_check` | Check | `CHECK ((area_covered_acres > (0)::numeric))` |

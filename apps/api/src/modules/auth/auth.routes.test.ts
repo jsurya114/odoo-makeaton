@@ -17,9 +17,10 @@ const users = new Map<string, LoginUser>([
   ['9876543211', { id: 2, fullName: 'Gone', role: 'staff', isActive: false, passwordHash: hash }],
 ]);
 
-function build(maxFailures = 3, accountMax = 20) {
+function build(maxFailures = 3, accountMax = 20, webOrigin?: string) {
   return createApp({
     secret,
+    ...(webOrigin ? { webOrigin } : {}),
     secureCookie: false,
     findUser: async (phone) => users.get(phone),
     loadUser: async (id) => {
@@ -139,5 +140,35 @@ describe('POST /api/auth/logout and GET /api/events', () => {
 
   it('refuses /me without a session', async () => {
     expect((await request(build()).get('/api/auth/me')).status).toBe(401);
+  });
+});
+
+describe('CORS on the full app', () => {
+  const webOrigin = 'http://localhost:5173';
+
+  it('lets the web origin sign in and read the answer, cookie included', async () => {
+    const app = build(3, 20, webOrigin);
+    const preflight = await request(app)
+      .options('/api/auth/login')
+      .set('Origin', webOrigin)
+      .set('Access-Control-Request-Method', 'POST')
+      .set('Access-Control-Request-Headers', 'Content-Type');
+    expect(preflight.status).toBe(204);
+
+    const res = await request(app)
+      .post('/api/auth/login')
+      .set('Origin', webOrigin)
+      .send({ phone: '9876543210', secret: 'correct-pin' });
+    expect(res.status).toBe(200);
+    expect(res.headers['access-control-allow-origin']).toBe(webOrigin);
+    expect(res.headers['access-control-allow-credentials']).toBe('true');
+    expect(String(res.headers['set-cookie'])).toContain(`${AUTH_COOKIE}=`);
+  });
+
+  it('gives another origin no CORS headers, even on errors', async () => {
+    const app = build(3, 20, webOrigin);
+    const res = await request(app).get('/api/auth/me').set('Origin', 'https://evil.example');
+    expect(res.status).toBe(401);
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 });
