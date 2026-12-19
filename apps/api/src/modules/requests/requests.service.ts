@@ -9,12 +9,14 @@ import type {
   RequestItem,
   RequestListQuery,
   LoggedRequest,
+  StrawReaperOffer,
 } from '@dharti/shared';
 import { createPageResult } from '@dharti/shared';
 import { HttpError } from '../../lib/http-error.ts';
 import { logger } from '../../lib/logger.ts';
 import type { Notifier } from '../../lib/events.ts';
 import type { FarmersService } from '../farmers/farmers.service.ts';
+import type { OutboxService } from '../outbox/outbox.service.ts';
 import type { RequestsStore } from './requests.queries.ts';
 
 export const REQUEST_CHANGED = 'request.changed';
@@ -31,14 +33,17 @@ export interface RequestsService {
   logMissedCall(input: MissedCallInput): Promise<LoggedRequest>;
   log(input: RequestCreateInput): Promise<LoggedRequest>;
   callBack(id: number, userId: number, input: CallBackInput): Promise<RequestItem>;
+  offerStrawReaper(bookingId: number): Promise<StrawReaperOffer>;
 }
 
 /** Only the part of the farmers service this module uses (interface segregation). */
 export type FarmerDirectory = Pick<FarmersService, 'findIdByPhone' | 'create'>;
+export type MessageQueue = Pick<OutboxService, 'queue'>;
 
 export function createRequestsService(
   store: RequestsStore,
   farmers: FarmerDirectory,
+  outbox: MessageQueue,
   notify: Notifier,
   now: () => Date = () => new Date(),
 ): RequestsService {
@@ -130,6 +135,40 @@ export function createRequestsService(
       }
       await announce(id);
       return load(id);
+    },
+
+    // PS-22: after a harvest the farmer is asked not to burn the stubble and offered a straw reaper. The offer is a
+    // request of its own, linked to the harvest, so staff call back and book it like any other request.
+    async offerStrawReaper(bookingId) {
+      const harvest = await store.findHarvestBooking(bookingId);
+      if (!harvest) throw new HttpError(404, 'Booking not found');
+      if (!harvest.isHarvest)
+        throw new HttpError(
+          409,
+          'Only a harvest is followed by a straw reaper offer',
+          undefined,
+          'NOT_A_HARVEST',
+        );
+      if (!harvest.isFinished)
+        throw new HttpError(409, 'The harvest has not finished yet', undefined, 'HARVEST_NOT_FINISHED');
+
+      const { id, created } = await store.logFollowUp({
+        parentBookingId: bookingId,
+        farmerId: harvest.farmerId,
+        callerPhone: harvest.phone,
+        rentalServiceId: harvest.strawReaperServiceId,
+        receivedAt: now(),
+      });
+      // The dedupe key keeps one message per harvest, however many times the offer is made.
+      await outbox.queue({
+        toPhone: harvest.phone,
+        templateCode: 'straw_reaper_offer',
+        language: harvest.language,
+        params: { farmer_name: harvest.fullName },
+        dedupeKey: `straw-reaper-offer:booking:${bookingId}`,
+      });
+      if (created) await announce(id);
+      return { request: await load(id), created };
     },
   };
 }

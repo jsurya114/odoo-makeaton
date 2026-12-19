@@ -37,6 +37,11 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | POST   | `/requests/missed-call`          | owner, staff       | PS-1         |
 | POST   | `/requests`                      | owner, staff       | PS-1         |
 | POST   | `/requests/:id/call-back`        | owner, staff       | PS-1, PS-2   |
+| POST   | `/requests/straw-reaper-offer`   | owner, staff       | PS-22        |
+| GET    | `/machines/service-due`          | owner, staff       | PS-19        |
+| POST   | `/machines/:id/breakdowns`       | owner, staff       | PS-21        |
+| GET    | `/spare-parts`                   | owner, staff       | PS-20        |
+| POST   | `/spare-parts/:id/purchases`     | owner, staff       | PS-20        |
 | GET    | `/tool-checkouts`                | owner, staff       | PS-16, PS-18 |
 | POST   | `/tool-checkouts`                | owner, staff       | PS-16        |
 | GET    | `/tool-checkouts/:id/settlement` | owner, staff       | PS-17        |
@@ -71,7 +76,7 @@ Returns `200 { id, role }` for the signed-in user, or `401`.
 
 ### GET /events
 
-A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `farmer.changed`, `outbox.changed`, `request.changed`, `tools.changed`. Payloads carry ids only; the screen refetches what changed.
+A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `farmer.changed`, `outbox.changed`, `request.changed`, `tools.changed`, `maintenance.changed`, `parts.changed`. Payloads carry ids only; the screen refetches what changed.
 
 Events come from PostgreSQL `LISTEN/NOTIFY` on the channel `dharti_events`, so every API process sends them to its own open screens. A service publishes with `publish(db, { name, data })` from `lib/events.ts` after it writes.
 
@@ -114,6 +119,39 @@ Calls, missed calls, voice notes and walk-ins wait here until staff call the far
 **`POST /requests/:id/call-back`** with `{ fullName?, villageId? }` records that staff called the farmer back. It uses the farmer who owns the caller's number; when there is none it needs both `fullName` and `villageId` (`400 FARMER_NEEDED` otherwise) and creates the farmer. It returns the request as `called_back` with `farmerId` set, and the screen then moves on to a booking. A request that is no longer `new` gives `409 REQUEST_HANDLED`; the person who handled it is recorded from the sign-in, never from the body.
 
 Every change sends the live event `request.changed` with `{ id }`.
+
+**`POST /requests/straw-reaper-offer`** with `{ bookingId }` follows a finished harvest (PS-22). It starts a `system_followup` request for the straw reaper, linked to the harvest by `parent_booking_id`, and queues the `straw_reaper_offer` message in the farmer's language. It answers `201 { request, created: true }`, or `200` with `created: false` when the harvest already has its follow-up; nothing is sent twice. A booking that is not a combine harvester job gives `409 NOT_A_HARVEST`, a harvest whose job card has no end time `409 HARVEST_NOT_FINISHED`, an unknown booking `404`. The job-cards module calls the same service method when a harvest job finishes.
+
+### Workshop: machines
+
+Every response sends `Cache-Control: no-store`: service hours and breakdowns change the schedule.
+
+**`GET /machines/service-due?dueOnly=&page=&pageSize=`** returns an offset page of engines, the fewest hours left first: `{ machineId, code, machineType, status, engineHours, serviceIntervalHours, hoursSinceService, hoursOverdue, isDue, plannedHours, hoursLeft }`. The numbers come from the `machine_service_due` and `machine_service_budget` views, as decimal strings; `hoursLeft` counts hours already booked. `dueOnly=true` lists only engines at or past their service (CH-01 and CH-02 at 80 hours overdue in the demo data); `dueOnly` accepts only `true` or `false`.
+
+**`POST /machines/:id/breakdowns`** with `{ description, expectedBackAt, mechanicName?, mechanicPhone? }` reports a breakdown (PS-21). In one transaction it:
+
+- records a `breakdown` maintenance event at the machine's meter, with the mechanic as `Name (phone)`;
+- sets the machine `under_repair`;
+- blocks its calendar until `expectedBackAt`. A job in progress keeps its slot, and the block starts when that job ends;
+- puts every `scheduled` booking of this machine in that window back in the queue, cancelling its machine and operator blocks. The booking keeps its `queued_at`, so it keeps its place in the fair queue. Finding it another machine is the booking engine's work.
+
+After the commit it queues `breakdown_alert` for the active owner and staff (English) and the mechanic (Hindi), naming the village of the job the machine was on, or the yard. It also queues `breakdown_wait` for every farmer with a queued booking that needs this kind of machine, in the farmer's language. Each message has a dedupe key with the event id. The answer is `201 { maintenanceEventId, machineId, machineCode, releasedBookingIds, farmersNotified, peopleAlerted }`.
+
+| Error                                             | When                                                                    |
+| ------------------------------------------------- | ----------------------------------------------------------------------- |
+| `400 VALIDATION` on `expectedBackAt`              | In the past, more than 30 days away, or before the job in progress ends |
+| `400 VALIDATION` on `mechanicPhone`               | A mechanic name without a phone, or the reverse                         |
+| `404`                                             | No such machine                                                         |
+| `409 ALREADY_UNDER_REPAIR`, `409 MACHINE_RETIRED` | The machine is already in the workshop, or retired                      |
+| `409 MACHINE_BUSY`                                | Another service or breakdown block is already in the window             |
+
+Every report sends `maintenance.changed` and `schedule.changed` with `{ machineId }`.
+
+### Workshop: spare parts
+
+**`GET /spare-parts?reorderOnly=&q=&page=&pageSize=`** returns an offset page, parts to reorder first, then by part number: `{ id, partNo, name, machineType, onHand, reorderLevel, needsReorder, unitCost }`. Stock is the sum of movements (the `spare_part_stock` view). `q` matches the part number or name; `reorderOnly=true` lists only parts at or below their reorder level.
+
+**`POST /spare-parts/:id/purchases`** with `{ quantity, unitCost }` records parts that arrived (a `purchase` movement, by the signed-in user) and returns `201` with the part and its new stock. `quantity` is a whole number from 1 to 1000; `unitCost` has up to 2 decimals. An unknown part gives `404`. Sends `parts.changed` with `{ id }`.
 
 ### GET /tool-checkouts
 

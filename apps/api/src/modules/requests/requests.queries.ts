@@ -2,7 +2,13 @@
 // phone number, so two calls from one number at the same moment cannot both start a request.
 
 import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
-import type { RequestChannel, RequestItem, RequestListQuery, RequestStatus } from '@dharti/shared';
+import type {
+  LanguageCode,
+  RequestChannel,
+  RequestItem,
+  RequestListQuery,
+  RequestStatus,
+} from '@dharti/shared';
 import { getOffset } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
 import { withTransaction } from '../../lib/db.ts';
@@ -12,6 +18,26 @@ export interface ContactToLog {
   callerPhone: string;
   rentalServiceId?: number | undefined;
   note?: string | undefined;
+  receivedAt: Date;
+}
+
+/** A booking to follow with a straw reaper offer, and what the rules need to know about it. */
+export interface HarvestBooking {
+  farmerId: number;
+  fullName: string;
+  phone: string;
+  language: LanguageCode;
+  isHarvest: boolean;
+  /** The operator has entered the end of the job. */
+  isFinished: boolean;
+  strawReaperServiceId: number;
+}
+
+export interface FollowUpToLog {
+  parentBookingId: number;
+  farmerId: number;
+  callerPhone: string;
+  rentalServiceId: number;
   receivedAt: Date;
 }
 
@@ -27,7 +53,13 @@ export interface RequestsStore {
   count(filters: ListFilters): Promise<number>;
   /** Moves a new request to called_back. Returns false when it was not new any more. */
   markCalledBack(id: number, userId: number, farmerId: number): Promise<boolean>;
+  findHarvestBooking(bookingId: number): Promise<HarvestBooking | undefined>;
+  /** Starts the follow-up of a booking, or returns the one it already has. */
+  logFollowUp(followUp: FollowUpToLog): Promise<{ id: number; created: boolean }>;
 }
+
+const HARVEST_SERVICE = 'combine_harvester';
+const STRAW_REAPER_SERVICE = 'straw_reaper';
 
 // A new request can join an open one from the same number on any channel a person starts. A group request
 // and a harvest follow-up are different things and stay separate.
@@ -159,6 +191,70 @@ export function createRequestsStore(db: Kysely<Database>): RequestsStore {
         .returning('id')
         .executeTakeFirst();
       return row !== undefined;
+    },
+
+    async findHarvestBooking(bookingId) {
+      const row = await db
+        .selectFrom('booking as b')
+        .innerJoin('farmer as f', 'f.id', 'b.farmer_id')
+        .innerJoin('rental_service as rs', 'rs.id', 'b.rental_service_id')
+        .leftJoin('job_card as jc', 'jc.booking_id', 'b.id')
+        .select([
+          'f.id as farmer_id',
+          'f.full_name',
+          'f.phone',
+          'f.preferred_language',
+          'rs.code as service_code',
+          'jc.ended_at',
+          (eb) =>
+            eb
+              .selectFrom('rental_service')
+              .select('id')
+              .where('code', '=', STRAW_REAPER_SERVICE)
+              .as('straw_reaper_service_id'),
+        ])
+        .where('b.id', '=', bookingId)
+        .executeTakeFirst();
+      if (!row) return undefined;
+      return {
+        farmerId: Number(row.farmer_id),
+        fullName: String(row.full_name),
+        phone: String(row.phone),
+        language: row.preferred_language as LanguageCode,
+        isHarvest: row.service_code === HARVEST_SERVICE,
+        isFinished: row.ended_at !== null,
+        strawReaperServiceId: Number(row.straw_reaper_service_id),
+      };
+    },
+
+    logFollowUp(followUp) {
+      // The lock makes two offers for one harvest at the same moment wait for each other, so only one request starts.
+      return withTransaction(db, async (trx) => {
+        await sql`SELECT pg_advisory_xact_lock(hashtext(${'booking_request:followup:' + followUp.parentBookingId}))`.execute(
+          trx,
+        );
+        const existing = await trx
+          .selectFrom('booking_request')
+          .select('id')
+          .where('channel', '=', 'system_followup')
+          .where('parent_booking_id', '=', followUp.parentBookingId)
+          .executeTakeFirst();
+        if (existing) return { id: Number(existing.id), created: false };
+
+        const created = await trx
+          .insertInto('booking_request')
+          .values({
+            channel: 'system_followup',
+            caller_phone: followUp.callerPhone,
+            farmer_id: followUp.farmerId,
+            rental_service_id: followUp.rentalServiceId,
+            parent_booking_id: followUp.parentBookingId,
+            received_at: followUp.receivedAt.toISOString(),
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        return { id: Number(created.id), created: true };
+      });
     },
   };
 }

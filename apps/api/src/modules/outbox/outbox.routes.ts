@@ -4,14 +4,9 @@
 import { Router, type RequestHandler } from 'express';
 import { idParamSchema, outboxListQuerySchema, type IdParam, type OutboxListQuery } from '@dharti/shared';
 import { requireRole } from '../../middleware/auth.ts';
+import { noStore } from '../../middleware/no-store.ts';
 import { validate } from '../../middleware/validate.ts';
 import type { OutboxService } from './outbox.service.ts';
-
-// Messages hold phone numbers and balances, so nothing is kept by a browser or a proxy (standards section 8).
-const noStore: RequestHandler = (_req, res, next) => {
-  res.setHeader('Cache-Control', 'no-store');
-  next();
-};
 
 export function outboxRouter(service: OutboxService, authenticate: RequestHandler): Router {
   const router = Router();

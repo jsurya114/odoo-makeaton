@@ -14,14 +14,9 @@ import {
   type ListQuery,
 } from '@dharti/shared';
 import { requireRole } from '../../middleware/auth.ts';
+import { noStore } from '../../middleware/no-store.ts';
 import { validate } from '../../middleware/validate.ts';
 import type { FarmersService } from './farmers.service.ts';
-
-// Farmers hold phone numbers and money balances, so no response is kept by a browser or a proxy (standards section 8).
-const noStore: RequestHandler = (_req, res, next) => {
-  res.setHeader('Cache-Control', 'no-store');
-  next();
-};
 
 /** Staff and the owner run the front desk; operators and partners do not need the farmer book. */
 const frontDesk = requireRole('owner', 'staff');

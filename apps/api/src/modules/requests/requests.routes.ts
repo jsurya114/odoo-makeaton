@@ -8,21 +8,18 @@ import {
   missedCallSchema,
   requestCreateSchema,
   requestListQuerySchema,
+  strawReaperOfferSchema,
   type CallBackInput,
   type IdParam,
   type MissedCallInput,
   type RequestCreateInput,
   type RequestListQuery,
+  type StrawReaperOfferInput,
 } from '@dharti/shared';
 import { requireRole } from '../../middleware/auth.ts';
+import { noStore } from '../../middleware/no-store.ts';
 import { validate } from '../../middleware/validate.ts';
 import type { RequestsService } from './requests.service.ts';
-
-// Requests hold phone numbers, so nothing is kept by a browser or a proxy (standards section 8).
-const noStore: RequestHandler = (_req, res, next) => {
-  res.setHeader('Cache-Control', 'no-store');
-  next();
-};
 
 export function requestsRouter(service: RequestsService, authenticate: RequestHandler): Router {
   const router = Router();
@@ -41,6 +38,13 @@ export function requestsRouter(service: RequestsService, authenticate: RequestHa
   router.post('/requests', validate(requestCreateSchema), async (req, res) => {
     const logged = await service.log(req.validated?.body as RequestCreateInput);
     res.status(logged.merged ? 200 : 201).json(logged);
+  });
+
+  // 201 when the harvest's follow-up started, 200 when it already had one (nothing is sent twice).
+  router.post('/requests/straw-reaper-offer', validate(strawReaperOfferSchema), async (req, res) => {
+    const { bookingId } = req.validated?.body as StrawReaperOfferInput;
+    const offer = await service.offerStrawReaper(bookingId);
+    res.status(offer.created ? 201 : 200).json(offer);
   });
 
   router.post(

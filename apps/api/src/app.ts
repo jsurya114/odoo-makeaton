@@ -12,8 +12,12 @@ import { eventsRouter } from './modules/events/events.routes.ts';
 import { farmersRouter } from './modules/farmers/farmers.routes.ts';
 import type { FarmersService } from './modules/farmers/farmers.service.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
+import { maintenanceRouter } from './modules/maintenance/maintenance.routes.ts';
+import type { MaintenanceService } from './modules/maintenance/maintenance.service.ts';
 import { outboxRouter } from './modules/outbox/outbox.routes.ts';
 import type { OutboxService } from './modules/outbox/outbox.service.ts';
+import { partsRouter } from './modules/parts/parts.routes.ts';
+import type { PartsService } from './modules/parts/parts.service.ts';
 import { requestsRouter } from './modules/requests/requests.routes.ts';
 import type { RequestsService } from './modules/requests/requests.service.ts';
 import { toolsRouter, type ToolCheckoutService } from './modules/tools/tools.routes.ts';
@@ -29,6 +33,8 @@ export interface AppDeps {
   /** Each feature module is optional here so its tests mount only what they need. */
   farmers?: FarmersService;
   outbox?: OutboxService;
+  maintenance?: MaintenanceService;
+  parts?: PartsService;
   requests?: RequestsService;
   toolCheckouts?: ToolCheckoutService;
 }
@@ -50,6 +56,8 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
     if (deps.outbox) app.use('/api', outboxRouter(deps.outbox, authenticate));
     if (deps.requests) app.use('/api', requestsRouter(deps.requests, authenticate));
+    if (deps.maintenance) app.use('/api', maintenanceRouter(deps.maintenance, authenticate));
+    if (deps.parts) app.use('/api', partsRouter(deps.parts, authenticate));
     if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));
     // Feature modules are mounted here as they land.
   }

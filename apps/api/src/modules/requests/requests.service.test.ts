@@ -4,7 +4,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { RequestItem } from '@dharti/shared';
 import type { RequestsStore } from './requests.queries.ts';
-import { REQUEST_CHANGED, createRequestsService, type FarmerDirectory } from './requests.service.ts';
+import {
+  REQUEST_CHANGED,
+  createRequestsService,
+  type FarmerDirectory,
+  type MessageQueue,
+} from './requests.service.ts';
 
 const NOW = new Date('2026-12-19T10:00:00.000Z');
 
@@ -39,6 +44,8 @@ function fakeStore(overrides: Partial<RequestsStore> = {}) {
       current = item({ status: 'called_back', farmerId });
       return true;
     },
+    findHarvestBooking: async () => undefined,
+    logFollowUp: async () => ({ id: 1, created: true }),
     ...overrides,
   };
   return { store, logged };
@@ -49,8 +56,16 @@ function fakeFarmers(known = false): FarmerDirectory & { created: ReturnType<typ
   return { findIdByPhone: async () => (known ? 42 : undefined), create: created, created };
 }
 
-const build = (store: RequestsStore, farmers: FarmerDirectory = fakeFarmers(), notify = async () => {}) =>
-  createRequestsService(store, farmers, notify, () => NOW);
+function fakeOutbox(): MessageQueue & { queue: ReturnType<typeof vi.fn> } {
+  return { queue: vi.fn(async () => ({ id: 1, created: true })) };
+}
+
+const build = (
+  store: RequestsStore,
+  farmers: FarmerDirectory = fakeFarmers(),
+  notify = async () => {},
+  outbox: MessageQueue = fakeOutbox(),
+) => createRequestsService(store, farmers, outbox, notify, () => NOW);
 
 describe('logMissedCall', () => {
   it('keeps the time the call came in, not the time it was typed', async () => {
@@ -197,5 +212,63 @@ describe('list', () => {
       pageSize: 20,
       pages: 3,
     });
+  });
+});
+
+describe('offerStrawReaper', () => {
+  const harvest = {
+    farmerId: 42,
+    fullName: 'Mohan Lal Patidar',
+    phone: '7000000003',
+    language: 'hi' as const,
+    isHarvest: true,
+    isFinished: true,
+    strawReaperServiceId: 4,
+  };
+
+  it('starts a follow-up request linked to the harvest and queues the offer in the farmer’s language', async () => {
+    const logFollowUp = vi.fn(async () => ({ id: 1, created: true }));
+    const { store } = fakeStore({ findHarvestBooking: async () => harvest, logFollowUp });
+    const outbox = fakeOutbox();
+    const offer = await build(store, fakeFarmers(), async () => {}, outbox).offerStrawReaper(9);
+    expect(offer.created).toBe(true);
+    expect(logFollowUp).toHaveBeenCalledWith({
+      parentBookingId: 9,
+      farmerId: 42,
+      callerPhone: '7000000003',
+      rentalServiceId: 4,
+      receivedAt: NOW,
+    });
+    expect(outbox.queue).toHaveBeenCalledWith({
+      toPhone: '7000000003',
+      templateCode: 'straw_reaper_offer',
+      language: 'hi',
+      params: { farmer_name: 'Mohan Lal Patidar' },
+      dedupeKey: 'straw-reaper-offer:booking:9',
+    });
+  });
+
+  it('offers once per harvest: a second call returns the same request and announces nothing', async () => {
+    const notify = vi.fn(async () => {});
+    const { store } = fakeStore({
+      findHarvestBooking: async () => harvest,
+      logFollowUp: async () => ({ id: 1, created: false }),
+    });
+    const offer = await build(store, fakeFarmers(), notify).offerStrawReaper(9);
+    expect(offer.created).toBe(false);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [undefined, 404],
+    [{ ...harvest, isHarvest: false }, 409],
+    [{ ...harvest, isFinished: false }, 409],
+  ])('refuses %o with %i and queues nothing', async (booking, status) => {
+    const outbox = fakeOutbox();
+    const { store } = fakeStore({ findHarvestBooking: async () => booking });
+    await expect(
+      build(store, fakeFarmers(), async () => {}, outbox).offerStrawReaper(9),
+    ).rejects.toMatchObject({ status });
+    expect(outbox.queue).not.toHaveBeenCalled();
   });
 });

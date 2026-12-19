@@ -15,6 +15,7 @@ import type {
 } from '@dharti/shared';
 import { getOffset } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
+import { escapeLike } from '../../lib/search.ts';
 
 /** How many recent bookings and open tools a profile shows. The full lists have their own screens. */
 export const PROFILE_ROW_LIMIT = 10;
@@ -47,11 +48,6 @@ export interface FarmersStore {
   /** The district's acres per bigha for a village, or undefined when the village does not exist. */
   findAcresPerBigha(villageId: number): Promise<string | undefined>;
   insertField(farmerId: number, field: NewField): Promise<FieldItem>;
-}
-
-// LIKE treats % and _ as wildcards; a search for "50%" must look for the text, not match everything.
-function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 // One place builds the filter, so the page of rows and its count always agree.
