@@ -8,3 +8,14 @@
 - Database and migrations: None.
 - Checks and results: `npm run check` passes (13 API tests, 62 shared tests). Started the server and confirmed `/api/health` returns ok and an unknown path returns the standard 404.
 - Follow-ups: Login route and `/api/events` (SSE) are the rest of issue #7. Mount feature modules in `app.ts`. Replace the loose `Database` type after #2.
+
+## Update: review of PR #31
+
+- `requireAuth` now takes a user loader (`createUserLoader(db)` in production, a fake in tests), reads `id`, `role` and `is_active` from `app_user` on every request and answers 401 for a missing, inactive or unknown-role user. The token carries only the user id (`signSession(userId)`), so a role change or deactivation applies at once. `jwt.verify` is pinned to HS256.
+- `loadConfig` needs a `JWT_SECRET` of at least 32 characters and refuses any value starting `change-me`; `.env.example` leaves it empty with the `openssl rand -hex 32` command.
+- Roles come from `@dharti/shared` (`UserRole`, `USER_ROLES`), not a hand copy.
+- Malformed JSON returns 400 `BAD_JSON`, an oversized body 413 `TOO_LARGE`; the body limit is 100 KB as in standards section 12.
+- `validate` stores parsed values on `req.validated`, declared with `user`; no casts.
+- Added the two meter checks from PR #28 to the error table.
+- Checks: 24 API tests pass (forged owner token, missing user, inactive user, removed role, changed role, alg=none, example secret, bad JSON, oversized body); typecheck passes.
+- Limitations, not in this PR: login rate limiting and CORS to the web origin come with the login route; the loose `Database` type stays until #33 merges.

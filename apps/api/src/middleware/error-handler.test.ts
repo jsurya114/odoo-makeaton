@@ -5,6 +5,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { HttpError } from '../lib/http-error.ts';
+import { createApp } from '../app.ts';
 import { errorHandler, notFoundHandler } from './error-handler.ts';
 
 function appThatThrows(error: unknown) {
@@ -62,5 +63,24 @@ describe('error handler', () => {
   it('returns 404 for an unknown route', async () => {
     const res = await request(appThatThrows(new Error('x'))).get('/nope');
     expect(res.status).toBe(404);
+  });
+
+  it('maps malformed JSON to 400 BAD_JSON, not 500', async () => {
+    const res = await request(createApp()).post('/api/health').set('Content-Type', 'application/json').send('{bad');
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('BAD_JSON');
+  });
+
+  it('maps an oversized body to 413 and applies the 100 KB limit', async () => {
+    const body = JSON.stringify({ text: 'x'.repeat(150 * 1024) });
+    const res = await request(createApp()).post('/api/health').set('Content-Type', 'application/json').send(body);
+    expect(res.status).toBe(413);
+    expect(res.body.code).toBe('TOO_LARGE');
+  });
+
+  it('maps the meter checks from the database', async () => {
+    const res = await request(appThatThrows({ code: '23514', constraint: 'meter_within_elapsed_time', message: 'raw' })).get('/boom');
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('METER_IMPLAUSIBLE');
   });
 });

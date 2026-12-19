@@ -30,6 +30,8 @@ const MESSAGES: Record<string, Mapped> = {
   booking_field_of_farmer_fkey: { message: 'That field does not belong to this farmer', code: 'WRONG_FIELD', field: 'fieldId' },
   operator_schedule_operator_fkey: { message: 'Only an operator can be put on the operator calendar', code: 'NOT_AN_OPERATOR', field: 'operatorId' },
   machine_within_service_hours: { message: 'That machine does not have enough hours left before its service', code: 'MACHINE_SERVICE_DUE' },
+  meter_within_elapsed_time: { message: 'That end reading is not possible for the time worked. Check the reading and the end time', code: 'METER_IMPLAUSIBLE', field: 'hourMeterEnd' },
+  meter_start_matches_machine: { message: 'That start reading is ahead of the machine meter. Check the reading', code: 'METER_START', field: 'hourMeterStart' },
   travel_fits_in_block: { message: 'Travel time must be shorter than the booked slot', code: 'TRAVEL_TOO_LONG', field: 'travelMinutes' },
   service_reading_matches_meter: { message: 'The service reading must be between the last service and the machine meter', code: 'SERVICE_READING' },
   service_needs_calendar_block: { message: 'A scheduled service needs a service block on the machine calendar', code: 'SERVICE_NEEDS_BLOCK' },

@@ -1,4 +1,5 @@
-// Validates part of a request with a shared Zod schema and replaces it with the parsed value.
+// Validates part of a request with a shared Zod schema. Parsed values are kept on req.validated (declared in
+// auth.ts with the other request fields), because Express 5 makes req.query read-only.
 
 import type { RequestHandler } from 'express';
 import type { ZodType } from 'zod';
@@ -9,11 +10,7 @@ export function validate(schema: ZodType, part: RequestPart = 'body'): RequestHa
   return (req, _res, next) => {
     const result = schema.safeParse(req[part]);
     if (!result.success) return next(result.error);
-    // Express 5 makes req.query read-only, so parsed values are kept on res.locals.
-    (req as unknown as { validated: Record<string, unknown> }).validated = {
-      ...((req as unknown as { validated?: Record<string, unknown> }).validated ?? {}),
-      [part]: result.data,
-    };
+    req.validated = { ...req.validated, [part]: result.data };
     next();
   };
 }

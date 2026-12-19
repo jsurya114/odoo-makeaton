@@ -10,11 +10,19 @@ export const notFoundHandler: RequestHandler = (_req, _res, next) => {
   next(new HttpError(404, 'Not found'));
 };
 
+function isBodyParserError(error: unknown, type: string): boolean {
+  return typeof error === 'object' && error !== null && (error as { type?: string }).type === type;
+}
+
 export const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   let httpError: HttpError;
 
   if (error instanceof HttpError) {
     httpError = error;
+  } else if (isBodyParserError(error, 'entity.parse.failed')) {
+    httpError = new HttpError(400, 'The request body is not valid JSON', undefined, 'BAD_JSON');
+  } else if (isBodyParserError(error, 'entity.too.large')) {
+    httpError = new HttpError(413, 'The request body is too large', undefined, 'TOO_LARGE');
   } else if (error instanceof ZodError) {
     const fields: Record<string, string> = {};
     for (const issue of error.issues) fields[issue.path.join('.') || 'body'] ??= issue.message;
