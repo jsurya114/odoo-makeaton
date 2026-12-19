@@ -233,11 +233,18 @@ SELECT pg_temp.expect_error('A mistyped end reading (12450 for a 3-hour job) is 
     FROM booking b, machine m, app_user u
     WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
 
-SELECT pg_temp.expect_error('A start reading far ahead of the machine meter is refused', $q$
-    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
-    SELECT b.id, m.id, u.id, '2026-06-28 06:00+05:30', '2026-06-28 09:00+05:30', 12000, 12003
-    FROM booking b, machine m, app_user u
-    WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
+SELECT pg_temp.expect_ok('A fake start reading gives no free hours: the meter moves by the 3 hours worked', $q$
+    DO $do$
+    DECLARE before numeric; after numeric;
+    BEGIN
+        SELECT engine_hours INTO before FROM machine WHERE code = 'TR-05';
+        INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
+        SELECT b.id, m.id, u.id, '2026-06-28 06:00+05:30', '2026-06-28 09:00+05:30', 0, 3
+        FROM booking b, machine m, app_user u
+        WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1;
+        SELECT engine_hours INTO after FROM machine WHERE code = 'TR-05';
+        IF after <> before + 3 THEN RAISE EXCEPTION 'meter moved by %, expected 3', after - before; END IF;
+    END $do$ $q$);
 
 SELECT pg_temp.expect_error('An end reading with no end time is refused', $q$
     INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, hour_meter_start, hour_meter_end)

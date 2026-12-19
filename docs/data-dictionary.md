@@ -537,8 +537,7 @@ The operator's record of one job: start and end meter readings, stuck time, area
 
 | Name | Fires |
 |---|---|
-| `job_card_advances_engine_hours` | `AFTER INSERT OR UPDATE OF hour_meter_end ON job_card FOR EACH ROW WHEN ((new.hour_meter_end IS NOT NULL)) EXECUTE FUNCTION advance_engine_hours_from_job_card()` |
-| `job_card_start_matches_machine` | `BEFORE INSERT OR UPDATE OF hour_meter_start, machine_id ON job_card FOR EACH ROW EXECUTE FUNCTION check_job_card_start_reading()` |
+| `job_card_advances_engine_hours` | `AFTER INSERT OR UPDATE OF hour_meter_start, hour_meter_end, machine_id ON job_card FOR EACH ROW WHEN ((new.hour_meter_end IS NOT NULL)) EXECUTE FUNCTION advance_engine_hours_from_job_card()` |
 
 ### fuel_log
 
@@ -1058,7 +1057,6 @@ Rules that a plain constraint cannot express live in functions and triggers, so 
 |---|---|---|
 | `advance_engine_hours_from_job_card` |  | `trigger` |
 | `cash_dist` | `money, money` | `money` |
-| `check_job_card_start_reading` |  | `trigger` |
 | `check_machine_service_budget` |  | `trigger` |
 | `check_scheduled_service` |  | `trigger` |
 | `date_dist` | `date, date` | `integer` |
