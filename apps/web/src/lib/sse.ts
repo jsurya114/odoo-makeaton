@@ -2,10 +2,14 @@
 import { useEffect } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { farmerKeys } from '../features/farmers/farmers.api';
+import { outboxKeys } from '../features/outbox/outbox.api';
+import { requestKeys } from '../features/requests/requests.api';
 
 /** Each live event and the query keys it makes stale. A module adds its own events here as it lands. */
 const EVENT_KEYS: Record<string, QueryKey[]> = {
   'farmer.changed': [farmerKeys.all],
+  'request.changed': [requestKeys.all],
+  'outbox.changed': [outboxKeys.all],
   // A bill or a payment changes a farmer's khata, which an open profile shows.
   'invoice.created': [farmerKeys.all],
   'payment.recorded': [farmerKeys.all],

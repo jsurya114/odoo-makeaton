@@ -5,6 +5,8 @@ import { LoginPage } from './features/auth/pages/LoginPage';
 import { FarmerNewPage } from './features/farmers/pages/FarmerNewPage';
 import { FarmerProfilePage } from './features/farmers/pages/FarmerProfilePage';
 import { FarmersPage } from './features/farmers/pages/FarmersPage';
+import { OutboxPage } from './features/outbox/pages/OutboxPage';
+import { RequestsPage } from './features/requests/pages/RequestsPage';
 import { OverviewPage } from './features/home/pages/OverviewPage';
 
 export const router = createBrowserRouter([
@@ -14,6 +16,8 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { index: true, element: <OverviewPage /> },
+      { path: 'requests', element: <RequestsPage /> },
+      { path: 'outbox', element: <OutboxPage /> },
       { path: 'farmers', element: <FarmersPage /> },
       { path: 'farmers/new', element: <FarmerNewPage /> },
       { path: 'farmers/:id', element: <FarmerProfilePage /> },

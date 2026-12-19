@@ -9,6 +9,8 @@ type MenuItem = { path: string; key: string; roles: UserRole[] };
 
 const MENU_ITEMS: MenuItem[] = [
   { path: '/', key: 'home', roles: ['owner', 'staff', 'operator'] },
+  { path: '/requests', key: 'requests', roles: ['owner', 'staff'] },
+  { path: '/outbox', key: 'outbox', roles: ['owner', 'staff'] },
   { path: '/farmers', key: 'farmers', roles: ['owner', 'staff'] },
 ];
 
