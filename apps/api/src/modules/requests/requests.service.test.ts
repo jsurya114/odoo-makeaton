@@ -265,4 +265,17 @@ describe('offerStrawReaper', () => {
       code: 'HARVEST_NOT_FINISHED',
     });
   });
+
+  it('refuses clearly when no straw reaper service is set up', async () => {
+    const logFollowUp = vi.fn(async () => ({ id: 2, created: true }));
+    const { store } = fakeStore({
+      findHarvestBooking: async () => ({ ...harvest, strawReaperServiceId: null }),
+      logFollowUp,
+    });
+    await expect(build(store).offerStrawReaper(71)).rejects.toMatchObject({
+      status: 409,
+      code: 'NO_STRAW_REAPER',
+    });
+    expect(logFollowUp).not.toHaveBeenCalled();
+  });
 });
