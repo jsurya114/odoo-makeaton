@@ -1,4 +1,4 @@
-# J-060: Partners sign up, list their equipment and see their wallet
+# J-063: Partners sign up, list their equipment and see their wallet
 
 - Date: 20 December 2026
 - Contributor/agent: Manoj PN with Claude Code (AI-assisted)

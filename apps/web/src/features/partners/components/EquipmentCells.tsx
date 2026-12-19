@@ -1,6 +1,7 @@
 // Table cells that the partner's equipment list and the office review list both show.
 import { useTranslation } from 'react-i18next';
 import type { EquipmentItem } from '@dharti/shared';
+import { DateText } from '../../../components/common/FormattedValue';
 import { StatusBadge, type StatusTone } from '../../../components/common/StatusBadge';
 import { MachineIcon, machineTypeKey } from '../../../lib/machine-icons';
 
@@ -48,7 +49,7 @@ export function EquipmentStatusCell({ item }: { item: EquipmentItem }) {
   );
 }
 
-/** The meter and last service of an engine, or a dash for an implement. */
+/** The meter and the last service (reading and date) of an engine, in one cell; a dash for an implement. */
 export function EquipmentMeter({ item }: { item: EquipmentItem }) {
   const { t } = useTranslation();
   if (item.engineHours === null) return <span className="text-muted">–</span>;
@@ -58,6 +59,11 @@ export function EquipmentMeter({ item }: { item: EquipmentItem }) {
       {item.lastServiceEngineHours !== null && (
         <span className="text-xs text-muted">
           {t('partners.lastServiceAt', { hours: Number(item.lastServiceEngineHours) })}
+        </span>
+      )}
+      {item.lastServiceOn && (
+        <span className="text-xs text-muted">
+          <DateText date={item.lastServiceOn} />
         </span>
       )}
     </span>

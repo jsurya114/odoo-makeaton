@@ -5,7 +5,7 @@ import { Plus, Tractor } from 'lucide-react';
 import type { EquipmentItem } from '@dharti/shared';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
 import { Drawer } from '../../../components/common/Drawer';
-import { DateText, InstantDateText } from '../../../components/common/FormattedValue';
+import { InstantDateText } from '../../../components/common/FormattedValue';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { Pagination } from '../../../components/common/Pagination';
 import { ApiError } from '../../../lib/api-client';
@@ -34,11 +34,6 @@ export function MyEquipmentPage() {
       render: (row) => t(`partners.conditions.${row.condition}`),
     },
     { key: 'meter', header: t('workshop.engineHours'), render: (row) => <EquipmentMeter item={row} /> },
-    {
-      key: 'service',
-      header: t('partners.lastServiceOn'),
-      render: (row) => (row.lastServiceOn ? <DateText date={row.lastServiceOn} /> : '–'),
-    },
     { key: 'status', header: t('partners.status'), render: (row) => <EquipmentStatusCell item={row} /> },
     {
       key: 'listed',

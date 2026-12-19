@@ -11,7 +11,7 @@ import {
 } from '@dharti/shared';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
 import { Drawer } from '../../../components/common/Drawer';
-import { DateText, InstantDateText, MoneyText } from '../../../components/common/FormattedValue';
+import { InstantDateText, MoneyText } from '../../../components/common/FormattedValue';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { Pagination } from '../../../components/common/Pagination';
 import { SearchInput } from '../../../components/common/SearchInput';
@@ -50,32 +50,26 @@ export function PartnersPage() {
   const errorText = (error: Error | null) =>
     error ? (error instanceof ApiError ? error.message : t('table.error')) : undefined;
 
+  // Few columns, the decision second: the table must fit a laptop screen without scrolling to Approve.
   const reviewColumns: DataColumn<EquipmentItem>[] = [
-    { key: 'name', header: t('partners.equipment'), render: (row) => <EquipmentName item={row} /> },
-    { key: 'partner', header: t('partners.partner'), render: (row) => row.partnerName },
     {
-      key: 'condition',
-      header: t('partners.condition'),
-      render: (row) => t(`partners.conditions.${row.condition}`),
+      key: 'name',
+      header: t('partners.equipment'),
+      render: (row) => (
+        <span className="grid gap-1">
+          <EquipmentName item={row} />
+          <span className="pl-8 text-xs text-muted">
+            {row.partnerName} · <InstantDateText at={row.createdAt} />
+          </span>
+        </span>
+      ),
     },
-    { key: 'meter', header: t('workshop.engineHours'), render: (row) => <EquipmentMeter item={row} /> },
     {
-      key: 'service',
-      header: t('partners.lastServiceOn'),
-      render: (row) => (row.lastServiceOn ? <DateText date={row.lastServiceOn} /> : '–'),
-    },
-    {
-      key: 'listed',
-      header: t('partners.listedOn'),
-      render: (row) => <InstantDateText at={row.createdAt} />,
-    },
-    { key: 'status', header: t('partners.status'), render: (row) => <EquipmentStatusCell item={row} /> },
-    {
-      key: 'actions',
-      header: '',
+      key: 'status',
+      header: t('partners.status'),
       render: (row) =>
-        row.status === 'pending' && (
-          <span className="flex flex-wrap justify-end gap-2">
+        row.status === 'pending' ? (
+          <span className="flex flex-wrap gap-2">
             <button
               type="button"
               className={ui.primary}
@@ -95,7 +89,15 @@ export function PartnersPage() {
               {t('partners.reject')}
             </button>
           </span>
+        ) : (
+          <EquipmentStatusCell item={row} />
         ),
+    },
+    { key: 'meter', header: t('workshop.engineHours'), render: (row) => <EquipmentMeter item={row} /> },
+    {
+      key: 'condition',
+      header: t('partners.condition'),
+      render: (row) => t(`partners.conditions.${row.condition}`),
     },
   ];
 
