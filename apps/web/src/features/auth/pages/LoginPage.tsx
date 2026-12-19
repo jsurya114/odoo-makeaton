@@ -1,5 +1,6 @@
 // Authentication entry screen posts credentials to the API and never stores tokens in the browser.
 // Every role signs in with the same form: the API reads the role from the database and returns it.
+// A machine owner who wants to lend equipment signs up as a partner on the same page.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -15,6 +16,7 @@ import { LanguageToggle } from '../../../components/common/LanguageToggle';
 import { ApiError } from '../../../lib/api-client';
 import { ui } from '../../../lib/ui';
 import { useLogin } from '../auth.api';
+import { PartnerSignUpForm } from '../components/PartnerSignUpForm';
 
 const POINTS = [
   { key: 'board', icon: CalendarDays },
@@ -27,6 +29,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const login = useLogin();
   const [isSubmitting, setSubmitting] = useState(false);
+  const [isSigningUp, setSigningUp] = useState(false);
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { phone: '', secret: '' },
@@ -38,8 +41,8 @@ export function LoginPage() {
   const credentialError = form.formState.errors.secret;
 
   useEffect(() => {
-    document.title = `${t('auth.title')} · ${t('app.name')}`;
-  }, [t, i18n.resolvedLanguage]);
+    document.title = `${t(isSigningUp ? 'auth.signUpTitle' : 'auth.title')} · ${t('app.name')}`;
+  }, [t, i18n.resolvedLanguage, isSigningUp]);
 
   async function handleSubmit(credentials: LoginInput) {
     login.reset();
@@ -118,57 +121,77 @@ export function LoginPage() {
             <span className="hidden lg:block">
               <Logo />
             </span>
-            <h1 className="text-3xl font-bold tracking-tight text-ink lg:mt-10">{t('auth.title')}</h1>
-            <p className="text-sm text-muted">{t('auth.subtitle')}</p>
+            <h1 className="text-3xl font-bold tracking-tight text-ink lg:mt-10">
+              {t(isSigningUp ? 'auth.signUpTitle' : 'auth.title')}
+            </h1>
+            <p className="text-sm text-muted">{t(isSigningUp ? 'auth.signUpSubtitle' : 'auth.subtitle')}</p>
           </div>
-          <form className="grid gap-5" noValidate onSubmit={form.handleSubmit(handleSubmit)}>
-            <FormField
-              {...phoneInput}
-              inputRef={phoneRef}
-              type="tel"
-              inputMode="numeric"
-              autoComplete="username"
-              required
-              maxLength={10}
-              label={t('auth.phone')}
-              startIcon={<Phone className="size-5" aria-hidden />}
-              error={
-                form.formState.errors.phone
-                  ? form.formState.errors.phone.type === 'server'
-                    ? form.formState.errors.phone.message
-                    : t('auth.phoneError')
-                  : undefined
-              }
-            />
-            <FormField
-              {...credentialInput}
-              inputRef={credentialRef}
-              type="password"
-              autoComplete="current-password"
-              required
-              label={t('auth.secret')}
-              startIcon={<Lock className="size-5" aria-hidden />}
-              error={
-                credentialError
-                  ? credentialError.type === 'server'
-                    ? credentialError.message
-                    : t('auth.secretError')
-                  : undefined
-              }
-            />
-            {login.error && (
-              <p
-                role="alert"
-                className="rounded-xl border border-red-100 bg-status-danger-bg p-3 text-sm text-danger"
+          {isSigningUp ? (
+            <PartnerSignUpForm />
+          ) : (
+            <form className="grid gap-5" noValidate onSubmit={form.handleSubmit(handleSubmit)}>
+              <FormField
+                {...phoneInput}
+                inputRef={phoneRef}
+                type="tel"
+                inputMode="numeric"
+                autoComplete="username"
+                required
+                maxLength={10}
+                label={t('auth.phone')}
+                startIcon={<Phone className="size-5" aria-hidden />}
+                error={
+                  form.formState.errors.phone
+                    ? form.formState.errors.phone.type === 'server'
+                      ? form.formState.errors.phone.message
+                      : t('auth.phoneError')
+                    : undefined
+                }
+              />
+              <FormField
+                {...credentialInput}
+                inputRef={credentialRef}
+                type="password"
+                autoComplete="current-password"
+                required
+                label={t('auth.secret')}
+                startIcon={<Lock className="size-5" aria-hidden />}
+                error={
+                  credentialError
+                    ? credentialError.type === 'server'
+                      ? credentialError.message
+                      : t('auth.secretError')
+                    : undefined
+                }
+              />
+              {login.error && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-red-100 bg-status-danger-bg p-3 text-sm text-danger"
+                >
+                  {login.error instanceof ApiError ? login.error.message : t('auth.signInError')}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className={`${ui.primary} mt-1 min-h-12 text-base`}
               >
-                {login.error instanceof ApiError ? login.error.message : t('auth.signInError')}
-              </p>
-            )}
-            <button type="submit" disabled={isSubmitting} className={`${ui.primary} mt-1 min-h-12 text-base`}>
-              {t(isSubmitting ? 'auth.signingIn' : 'auth.signIn')}
-              {!isSubmitting && <ArrowRight className="size-5" aria-hidden />}
+                {t(isSubmitting ? 'auth.signingIn' : 'auth.signIn')}
+                {!isSubmitting && <ArrowRight className="size-5" aria-hidden />}
+              </button>
+            </form>
+          )}
+          <p className="mt-6 text-center text-sm text-muted">
+            {t(isSigningUp ? 'auth.haveAccount' : 'auth.partnerQuestion')}{' '}
+            <button
+              type="button"
+              className="font-semibold text-brand-700 underline-offset-4 hover:underline"
+              onClick={() => setSigningUp(!isSigningUp)}
+            >
+              {t(isSigningUp ? 'auth.signIn' : 'auth.signUpAsPartner')}
             </button>
-          </form>
+          </p>
           <p className="mt-8 text-center text-xs text-muted">{t('auth.footer')}</p>
         </div>
       </section>

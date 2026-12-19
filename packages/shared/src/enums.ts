@@ -29,3 +29,11 @@ export type RequestStatus = (typeof REQUEST_STATUSES)[number];
 
 export const MACHINE_STATUSES = ['available', 'under_repair', 'retired'] as const;
 export type MachineStatus = (typeof MACHINE_STATUSES)[number];
+
+export const PAYMENT_METHODS = ['cash', 'upi', 'bank_transfer'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const EQUIPMENT_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type EquipmentStatus = (typeof EQUIPMENT_STATUSES)[number];
+export const EQUIPMENT_CONDITIONS = ['new', 'good', 'fair', 'needs_repair'] as const;
+export type EquipmentCondition = (typeof EQUIPMENT_CONDITIONS)[number];

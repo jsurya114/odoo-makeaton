@@ -12,6 +12,7 @@ export * from './schemas/farmers.ts';
 export * from './schemas/job-cards.ts';
 export * from './schemas/machines.ts';
 export * from './schemas/outbox.ts';
+export * from './schemas/partners.ts';
 export * from './schemas/requests.ts';
 export * from './pagination.ts';
 export * from './schemas/auth.ts';

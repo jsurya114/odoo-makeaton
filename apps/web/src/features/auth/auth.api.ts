@@ -1,6 +1,6 @@
 // Auth query and mutation helpers keep session state in TanStack Query and the httpOnly cookie.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { LoginInput, UserRole } from '@dharti/shared';
+import type { LoginInput, PartnerSignupInput, UserRole } from '@dharti/shared';
 import { getJson, postJson } from '../../lib/api-client';
 import { clearOfflineData, openOfflineData } from '../jobs/offline/offline.db';
 
@@ -24,6 +24,11 @@ async function createSession(credentials: LoginInput) {
   return { user };
 }
 
+async function createPartner(input: PartnerSignupInput) {
+  const user = await postJson<AuthUser>('/auth/register', input);
+  return { user };
+}
+
 async function destroySession() {
   return postJson<void>('/auth/logout', {});
 }
@@ -37,18 +42,26 @@ export function useCurrentUser() {
   });
 }
 
-export function useLogin() {
+/** Starts showing a new session: nothing from an earlier one (an expired one, or another person's) may show. */
+function useStartSession() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: createSession,
-    onSuccess: async (session) => {
-      // Nothing from an earlier session (an expired one, or another person's) may show for this user.
-      queryClient.clear();
-      // Opens this person's offline data; another person's is deleted first.
-      await openOfflineData(session.user.id);
-      queryClient.setQueryData(authKeys.currentUser(), session);
-    },
-  });
+  return async (session: { user: AuthUser }) => {
+    queryClient.clear();
+    // Opens this person's offline data; another person's is deleted first.
+    await openOfflineData(session.user.id);
+    queryClient.setQueryData(authKeys.currentUser(), session);
+  };
+}
+
+export function useLogin() {
+  const startSession = useStartSession();
+  return useMutation({ mutationFn: createSession, onSuccess: startSession });
+}
+
+/** A partner signs up and is signed in at once. */
+export function useSignUp() {
+  const startSession = useStartSession();
+  return useMutation({ mutationFn: createPartner, onSuccess: startSession });
 }
 
 export function useLogout() {
