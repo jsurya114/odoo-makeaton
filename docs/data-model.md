@@ -7,7 +7,7 @@
 | Last updated | 19 December 2026 |
 | Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql) and [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql): 34 tables and 11 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 34 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql) and [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql): 34 tables and 11 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 37 check cases.
 
 This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
 
@@ -381,6 +381,8 @@ Views calculate values from the tables above and do not introduce foreign-key re
 |---|---|---|
 | `machine_within_service_hours` | `BEFORE` trigger on `machine_schedule` | A job may not take an engine past its service: hours run since the last service + hours already booked + this job's work hours ≤ `service_interval_hours`. It locks the machine row first, so simultaneous bookings are checked one after the other. Raises `23514` with constraint name `machine_within_service_hours`. |
 | `travel_fits_in_block` | Check on `machine_schedule` | `starts_at` is departure, so the drive sits inside the block and the exclusion constraint covers it; travel must be shorter than the block |
+| `meter_within_elapsed_time` | Check on `job_card` | An end reading needs an end time, and the meter hours it adds cannot exceed the elapsed time by more than 0.5 h. A mistyped reading such as 12450 for 1245 is refused, so it cannot push a machine's meter far past its service. |
+| `job_card_start_matches_machine` | `BEFORE` trigger on `job_card` | The start reading cannot be more than 1 h ahead of the machine's own meter (`meter_start_matches_machine`, `23514`), so a made-up start cannot be used to move the meter |
 | `job_card_advances_engine_hours` | `AFTER` trigger on `job_card` | An end meter reading moves `machine.engine_hours` forward (never back). An overrun past the interval makes the machine due at once. |
 | `scheduled_service_is_genuine` | `BEFORE` trigger on `maintenance_event` | A resolved `scheduled_service` needs a reading between the last service and the meter, and a service block on the machine calendar (`service_reading_matches_meter`, `service_needs_calendar_block`, both `23514`) |
 | `scheduled_service_resets_budget` | `AFTER` trigger on `maintenance_event` | A genuine resolved `scheduled_service` sets `last_service_engine_hours` to the reading at service |
