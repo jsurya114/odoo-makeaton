@@ -17,6 +17,7 @@ function build() {
     list: vi.fn(async () => ({ items: [], nextCursor: null })),
     markSent: vi.fn(async () => {}),
     markFailed: vi.fn(async () => {}),
+    announceChanged: vi.fn(async () => {}),
   };
   const app = createApp({
     secret,

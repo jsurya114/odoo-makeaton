@@ -16,13 +16,32 @@ export function encodeCursor(position: CursorPosition): string {
   return Buffer.from(JSON.stringify([position.at, position.id])).toString('base64url');
 }
 
+// The database's own timestamp text: date, time with optional microseconds, and a zone offset.
+const TIMESTAMP_TEXT =
+  /^(\d{4})-(\d{2})-(\d{2}) ([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,6})?([+-]\d{2}(:\d{2})?)?$/;
+
+/** True for a real calendar date and time, so PostgreSQL's ::timestamptz cast cannot fail on it (February 30 would). */
+function isTimestampText(text: string): boolean {
+  const match = TIMESTAMP_TEXT.exec(text);
+  if (!match) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 /** Returns undefined for no cursor, and refuses one that this server did not make. */
 export function decodeCursor(cursor: string | undefined): CursorPosition | undefined {
   if (cursor === undefined) return undefined;
   try {
     const [at, id] = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as unknown[];
     // A cursor is only ever compared in SQL as a timestamp and a number, never put in the text of a query.
-    if (typeof at === 'string' && at.length <= 40 && typeof id === 'number' && Number.isSafeInteger(id))
+    if (
+      typeof at === 'string' &&
+      isTimestampText(at) &&
+      typeof id === 'number' &&
+      Number.isSafeInteger(id) &&
+      id > 0
+    )
       return { at, id };
   } catch {
     // Falls through to the same refusal as any other bad cursor.
