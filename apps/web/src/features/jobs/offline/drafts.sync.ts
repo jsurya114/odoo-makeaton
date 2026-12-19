@@ -5,6 +5,8 @@ import { ApiError } from '../../../lib/api-client';
 import type { FinishDraft, JobDraft, StartDraft } from './offline.db';
 
 export interface DraftStore {
+  /** False once the person these drafts belong to has signed out or someone else signed in. */
+  active(): boolean;
   list(): Promise<JobDraft[]>;
   /** Reads and replaces one draft in a single step: return the new draft, null to delete it, undefined to leave it. */
   settle(
@@ -36,6 +38,11 @@ export async function syncDrafts(store: DraftStore, api: SyncApi): Promise<SyncR
   const result: SyncResult = { sent: 0, failed: 0, interrupted: false };
   for (const draft of await store.list()) {
     if (draft.failed) continue;
+    // Never send one person's draft under another person's session.
+    if (!store.active()) {
+      result.interrupted = true;
+      return result;
+    }
     try {
       const cardId = await sendOne(draft, api);
       // The operator may have saved more on this job while it was being sent: only what was sent is taken off.

@@ -5,7 +5,7 @@ import type { JobCardItem } from '@dharti/shared';
 import { ApiError, getJson, postJson } from '../../../lib/api-client';
 import { jobKeys } from '../jobs.api';
 import { syncDrafts, type SyncApi } from './drafts.sync';
-import { draftStore, onDraftsChanged, type JobDraft } from './offline.db';
+import { draftStore, offlineUserId, onDraftsChanged, type JobDraft } from './offline.db';
 
 const RETRY_EVERY_MS = 30_000;
 
@@ -64,7 +64,10 @@ export function useOfflineSync(enabled: boolean): void {
     if (running.current || !navigator.onLine) return;
     running.current = true;
     try {
-      const result = await syncDrafts(draftStore, syncApi);
+      const userId = offlineUserId();
+      if (userId === null) return;
+      // The drafts of whoever is signed in now. If they sign out mid-send, the rest is left for them.
+      const result = await syncDrafts(draftStore.forUser(userId), syncApi);
       if (result.sent > 0) await queryClient.invalidateQueries({ queryKey: jobKeys.all });
     } finally {
       running.current = false;

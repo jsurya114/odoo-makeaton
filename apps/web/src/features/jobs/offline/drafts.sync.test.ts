@@ -32,14 +32,21 @@ type FakeStore = DraftStore & {
   left: () => number[];
   get: (id: number) => JobDraft | undefined;
   save: (draft: JobDraft) => void;
+  signOut: () => void;
 };
 
-/** Behaves like the phone's database: settle reads and replaces a draft in one step. */
+/**
+ * Behaves like one person's drafts on the phone: settle reads and replaces a draft in one step, and once that
+ * person signs out (or someone else signs in) the store is inactive and changes nothing.
+ */
 function fakeStore(initial: JobDraft[]): FakeStore {
   const drafts = new Map(initial.map((draft) => [draft.bookingId, structuredClone(draft)]));
+  let signedIn = true;
   return {
-    list: async () => [...drafts.values()].map((draft) => structuredClone(draft)),
+    active: () => signedIn,
+    list: async () => (signedIn ? [...drafts.values()].map((draft) => structuredClone(draft)) : []),
     settle: async (id, change) => {
+      if (!signedIn) return;
       const next = change(structuredClone(drafts.get(id)));
       if (next === null) drafts.delete(id);
       else if (next !== undefined) drafts.set(id, next);
@@ -47,6 +54,9 @@ function fakeStore(initial: JobDraft[]): FakeStore {
     left: () => [...drafts.keys()],
     get: (id) => drafts.get(id),
     save: (draft) => void drafts.set(draft.bookingId, structuredClone(draft)),
+    signOut: () => {
+      signedIn = false;
+    },
   };
 }
 
@@ -242,5 +252,28 @@ describe('syncDrafts', () => {
     const store = fakeStore([draft(1, { cardId: 77, finish: { ...finish, downtimeReason: 'old text' } })]);
     const api = fakeApi({ finish: async () => Promise.reject(new ApiError(409, 'Already finished')) });
     expect(await syncDrafts(store, api)).toMatchObject({ sent: 1, failed: 0 });
+  });
+});
+
+describe('syncDrafts when the person changes', () => {
+  it('stops before sending the next draft once someone else signs in, and leaves the drafts as they were', async () => {
+    const store = fakeStore([
+      draft(1, { start }),
+      { ...draft(2, { start }), savedAt: '2026-12-19T10:01:00.000Z' },
+    ]);
+    const api = fakeApi({
+      start: vi.fn(async (bookingId: number) => {
+        // The first start is answered after operator A signed out and operator B signed in.
+        store.signOut();
+        return card(bookingId * 10);
+      }),
+    });
+
+    const result = await syncDrafts(store, api);
+
+    expect(api.start).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ sent: 1, interrupted: true });
+    // The late answer changed nothing: A's drafts stay A's, untouched.
+    expect(store.left()).toEqual([1, 2]);
   });
 });

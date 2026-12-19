@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { LoginInput, UserRole } from '@dharti/shared';
 import { getJson, postJson } from '../../lib/api-client';
-import { clearOfflineData } from '../jobs/offline/offline.db';
+import { clearOfflineData, openOfflineData } from '../jobs/offline/offline.db';
 
 export type { UserRole } from '@dharti/shared';
 export type AuthUser = { id: number; fullName?: string; role: UserRole };
@@ -14,6 +14,8 @@ export const authKeys = {
 
 async function fetchCurrentUser() {
   const user = await getJson<AuthUser>('/auth/me');
+  // A session found on opening the app opens that person's offline data, as signing in does.
+  await openOfflineData(user.id);
   return { user };
 }
 
@@ -24,17 +26,6 @@ async function createSession(credentials: LoginInput) {
 
 async function destroySession() {
   return postJson<void>('/auth/logout', {});
-}
-
-const OFFLINE_OWNER_KEY = 'dharti-offline-owner';
-
-/**
- * Signing in again as the same person after a session ran out must not lose work saved without signal, so the
- * phone's offline data is cleared only when a different person signs in.
- */
-async function clearOfflineDataForOtherUser(userId: number): Promise<void> {
-  if (localStorage.getItem(OFFLINE_OWNER_KEY) !== String(userId)) await clearOfflineData();
-  localStorage.setItem(OFFLINE_OWNER_KEY, String(userId));
 }
 
 export function useCurrentUser() {
@@ -53,7 +44,8 @@ export function useLogin() {
     onSuccess: async (session) => {
       // Nothing from an earlier session (an expired one, or another person's) may show for this user.
       queryClient.clear();
-      await clearOfflineDataForOtherUser(session.user.id);
+      // Opens this person's offline data; another person's is deleted first.
+      await openOfflineData(session.user.id);
       queryClient.setQueryData(authKeys.currentUser(), session);
     },
   });
