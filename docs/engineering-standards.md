@@ -50,7 +50,7 @@ PostgreSQL is the core of the application. It enforces the rules that must never
 | Live updates | Postgres `LISTEN/NOTIFY` → Server-Sent Events | Every open booking board updates within a second; one-way, so no WebSocket server |
 | Auth | bcrypt, JWT in an httpOnly cookie | Staff use a password; operators use phone and PIN; farmers never log in |
 | Files | multer to a local `uploads/` folder | Job card photos without a cloud service |
-| Web | React 19, Vite, TypeScript, React Router | One app for office, owner and operators |
+| Web | React 19, Vite, TypeScript, React Router | One app for staff, owner and operators |
 | Server state | TanStack Query | The client cache, refreshed by SSE events ([§8](#8-caching)) |
 | UI | Tailwind 4, shadcn/ui, Recharts | Consistent, accessible parts we own in the repo |
 | Forms | react-hook-form + Zod resolver | Shared schemas give identical messages |
@@ -222,7 +222,7 @@ SOLID does not mean more layers. [§15](#15-scope-no-overkill) still applies: no
   | `23503` | Foreign key: wrong field, role or record | 400 | Per field |
   | `23514` | Check: missing reason, bad phone, downtime above meter | 400 | Per field, from the constraint name |
 
-  One `23514` is a clash, not bad input: `machine_within_service_hours` (migration 0002) returns `409` with code `MACHINE_SERVICE_DUE` and the database's message ("TR-03 has 1 h left before its service; this job needs 3 h").
+  One `23514` is a clash, not bad input: `machine_within_service_hours` (migration 0003) returns `409` with code `MACHINE_SERVICE_DUE` and the database's message ("TR-03 has 1 h left before its service; this job needs 3 h").
   Each constraint name maps to a message in one table in the error handler, so `override_is_explained` becomes "Give a reason for moving this farmer up the queue".
 - Throw `new HttpError(status, message, fields?)`. Express 5 forwards async errors, so no `try`/`catch` in routes.
 - **Multi-step writes run in one transaction** through `withTransaction()`. A booking, its schedule rows, its outbox message and its audit row commit together or not at all.

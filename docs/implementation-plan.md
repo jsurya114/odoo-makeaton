@@ -12,19 +12,23 @@ The plan uses hours from the start (H+0:00). If you build from 9:00 to 17:00 lik
 
 | # | Screen | Who uses it | Brief scene |
 |---|---|---|---|
-| 1 | Request inbox: calls, missed calls, voice notes, oldest first | Office | Calls before the monsoon |
-| 2 | Farmer profile: fields (bigha converted to acres), bookings, khata, tools out | Office | Calls before the monsoon |
-| 3 | Booking board: machines and operators by hour, fair queue beside it | Office | After the 100 mm rain |
+| 1 | Request inbox: calls, missed calls, voice notes, oldest first | Staff | Calls before the monsoon |
+| 2 | Farmer profile: fields (bigha converted to acres), bookings, khata, tools out | Staff | Calls before the monsoon |
+| 3 | Booking board: machines and operators by hour, fair queue beside it | Staff | After the 100 mm rain |
 | 4 | Operator phone screen (375 px): today's jobs, meter readings, stuck time, photo, farmer confirms | Operator | Stuck in the black soil |
-| 5 | Tools desk: check out, check in with condition, deposit settlement slip, overdue list | Office | Whitefly in August |
-| 6 | Workshop: service due by engine hours, report breakdown, spare part stock | Mechanic, office | The wheat harvest |
-| 7 | Billing and khata: bill from confirmed job cards, cash and UPI payments, reminders | Office | The owner, after the wheat is sold |
+| 5 | Tools desk: check out, check in with condition, deposit settlement slip, overdue list | Staff | Whitefly in August |
+| 6 | Workshop: service due by engine hours, report breakdown, spare part stock | Staff | The wheat harvest |
+| 7 | Billing and khata: bill from confirmed job cards, cash and UPI payments, reminders | Staff | The owner, after the wheat is sold |
 | 8 | Owner dashboard: today, week, season; profit and use per machine; dues by village | Owner | The owner, after the wheat is sold |
 | 9 | Outbox: every SMS and WhatsApp message, rendered in Hindi | Everyone | All |
 
 ### Stretch (only after checkpoint 3 is green)
 
 Diesel check per machine, operator payouts, loan EMIs and expenses, subsidy claim tracker, read-only share link, public queue display page.
+
+### User roles
+
+Staff handle the office and workshop screens; owners and operators keep their existing responsibilities. Mechanics have no login. The `partner` role exists in the database, but its access is undecided and no permissions are granted by the role migration.
 
 ### Not doing
 
@@ -77,9 +81,9 @@ Real SMS or WhatsApp sending (the outbox stands in, as Odoo asks for minimal thi
 7. A farmer can only confirm a finished job with meter readings and a photo. Stuck time must be explained and can't exceed the meter (check constraints).
 8. A tool is with one farmer at a time (partial unique index).
 9. Balances, stock, deposit settlements and profit are views, never stored twice.
-10. A machine can't be booked past its service: hours run since the last service plus hours already booked plus the new job must fit the service interval. The check locks the machine's row, so two staff booking at once can't both squeeze in (trigger, migration 0002).
-11. Travel is inside the calendar block, so a job can't start before the drive from the last one is done (exclusion constraint, migration 0002).
-12. A job card's end reading moves the engine meter forward. A logged service resets the budget only with a believable reading and a service block on the calendar, and cancelling a booking frees its slots (triggers, migration 0002).
+10. A machine can't be booked past its service: hours run since the last service plus hours already booked plus the new job must fit the service interval. The check locks the machine's row, so two staff booking at once can't both squeeze in (trigger, migration 0003).
+11. Travel is inside the calendar block, so a job can't start before the drive from the last one is done (exclusion constraint, migration 0003).
+12. A job card's end reading moves the engine meter forward. A logged service resets the budget only with a believable reading and a service block on the calendar, and cancelling a booking frees its slots (triggers, migration 0003).
 
 ### Hidden traps in the brief, handled
 
@@ -125,7 +129,7 @@ Take breaks between checkpoints, not during them. If a slice is late at a checkp
 3. **After the 100 mm rain:** the queue has twenty bookings. Try to give TR-01 to a second farmer at 08:00, and the database refuses with a clear message. The sarpanch's cousin asks to jump the queue: that needs a reason, and the reason shows on the queue.
 4. **Stuck in the black soil:** on a phone, the meter reads 1200.0 to 1204.5, with 60 minutes stuck and a photo. The farmer confirms, and the bill shows 3.5 hours × ₹1,000.
 5. **Whitefly in August:** a sprayer comes back 3 days late with a cracked tank. The slip shows ₹900 late fee and ₹400 damage. The ₹1,000 deposit covers it, with ₹300 added to the khata.
-6. **The wheat harvest:** CH-01 is flagged 80 engine hours overdue for service. Report the snapped belt: the mechanic is alerted and the three waiting farmers get a Hindi message. Finishing a harvest sends the straw reaper offer.
+6. **The wheat harvest:** CH-01 is flagged 80 engine hours overdue for service. Report the snapped belt: staff or the owner is alerted and the three waiting farmers get a Hindi message. Finishing a harvest sends the straw reaper offer.
 7. **The owner:** the dashboard shows profit and use per machine, idle machines, and dues by village, with a share link.
 8. **Close:** run `db/checks/check_constraints.sql` live, and all 17 checks pass.
 
@@ -149,4 +153,4 @@ Take breaks between checkpoints, not during them. If a slice is late at a checkp
 | Tractors and harvesters are serviced every 250 engine hours | `machine_type.service_interval_hours` |
 | 25 sprayers and 8 pumps | seed |
 | A late day costs the daily rate, ₹300 | `tool_checkout_settlement` view |
-| Engine hours per acre: seed drill 1.0, harvester 0.5, straw reaper 1.0 | `rental_service.engine_hours_per_acre` (seed 0002) |
+| Engine hours per acre: seed drill 1.0, harvester 0.5, straw reaper 1.0 | `rental_service.engine_hours_per_acre` (seed 0003) |

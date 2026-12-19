@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 |
 | Owner | Database owner (Jasil M) |
-| Generated from | Migrations `0001` and `0002` |
+| Generated from | Migrations `0001` to `0003` |
 | Source of truth | [`db/migrations/`](../db/migrations) |
 | Related documents | [Data model and ER diagram](data-model.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) |
 
@@ -67,7 +67,7 @@ Staff and operators who sign in. `role` decides what they may do; operators also
 | `id` | `bigint` | NOT NULL | `generated always` | PK |
 | `full_name` | `text` | NOT NULL |  |  |
 | `phone` | `text` | NOT NULL |  | Unique |
-| `role` | `user_role` | NOT NULL |  | One of: owner, office, operator, mechanic |
+| `role` | `user_role` | NOT NULL |  | One of: owner, staff, operator, partner |
 | `password_hash` | `text` | NOT NULL |  |  |
 | `hourly_wage` | `numeric(8,2)` | null |  |  |
 | `is_active` | `boolean` | NOT NULL | `true` |  |
@@ -461,7 +461,7 @@ The operator calendar for jobs and leave, so an operator on leave cannot be book
 |---|---|---|---|---|
 | `id` | `bigint` | NOT NULL | `generated always` | PK |
 | `operator_id` | `bigint` | NOT NULL |  | FK (composite) → app_user |
-| `operator_role` | `user_role` | NOT NULL | `'operator'` | FK (composite) → app_user; One of: owner, office, operator, mechanic |
+| `operator_role` | `user_role` | NOT NULL | `'operator'` | FK (composite) → app_user; One of: owner, staff, operator, partner |
 | `kind` | `operator_block_kind` | NOT NULL |  | One of: job, leave |
 | `booking_id` | `bigint` | null |  | FK → booking.id |
 | `starts_at` | `timestamp with time zone` | NOT NULL |  |  |
@@ -499,7 +499,7 @@ The operator's record of one job: start and end meter readings, stuck time, area
 | `booking_id` | `bigint` | NOT NULL |  | FK → booking.id; Unique |
 | `machine_id` | `integer` | NOT NULL |  | FK → machine.id |
 | `operator_id` | `bigint` | NOT NULL |  | FK (composite) → app_user |
-| `operator_role` | `user_role` | NOT NULL | `'operator'` | FK (composite) → app_user; One of: owner, office, operator, mechanic |
+| `operator_role` | `user_role` | NOT NULL | `'operator'` | FK (composite) → app_user; One of: owner, staff, operator, partner |
 | `started_at` | `timestamp with time zone` | NOT NULL |  |  |
 | `ended_at` | `timestamp with time zone` | null |  |  |
 | `hour_meter_start` | `numeric(9,1)` | NOT NULL |  |  |
@@ -646,9 +646,9 @@ A service, repair or breakdown on a machine, with the engine hours at the time a
 | `reported_by` | `bigint` | NOT NULL |  | FK → app_user.id |
 | `engine_hours` | `numeric(9,1)` | NOT NULL |  |  |
 | `description` | `text` | NOT NULL |  |  |
-| `mechanic_id` | `bigint` | null |  | FK → app_user.id |
 | `resolved_at` | `timestamp with time zone` | null |  |  |
 | `labour_cost` | `numeric(10,2)` | NOT NULL | `0` |  |
+| `mechanic_contact` | `text` | null |  |  |
 
 **Rules**
 
@@ -906,7 +906,7 @@ What an operator was paid for a date range. Ranges for one operator never overla
 |---|---|---|---|---|
 | `id` | `bigint` | NOT NULL | `generated always` | PK |
 | `operator_id` | `bigint` | NOT NULL |  | FK (composite) → app_user |
-| `operator_role` | `user_role` | NOT NULL | `'operator'` | FK (composite) → app_user; One of: owner, office, operator, mechanic |
+| `operator_role` | `user_role` | NOT NULL | `'operator'` | FK (composite) → app_user; One of: owner, staff, operator, partner |
 | `period_start` | `date` | NOT NULL |  |  |
 | `period_end` | `date` | NOT NULL |  |  |
 | `hours` | `numeric(7,1)` | NOT NULL |  |  |
@@ -1014,7 +1014,7 @@ Views calculate values from the tables, so balances, stock and profit are never 
 | `job_card_billable` | The quantity to bill for each confirmed job. Stuck time is taken off hourly jobs. | `job_card_id`, `booking_id`, `farmer_id`, `billing_unit`, `quoted_rate`, `meter_hours`, `downtime_hours`, `billable_quantity` |
 | `machine_diesel_check` | Weekly diesel per machine against meter hours, to spot unusual consumption. | `machine_id`, `code`, `week_starting`, `litres_filled`, `engine_hours_between_fills`, `litres_per_hour` |
 | `machine_profit` | Income, running costs, profit and meter hours for each machine. | `machine_id`, `code`, `income`, `diesel_cost`, `repair_cost`, `other_cost`, `profit`, `hours_worked` |
-| `machine_service_budget` | Engine hours left before service for each engine machine, counting hours already booked (migration 0002). | `machine_id`, `code`, `service_interval_hours`, `hours_since_service`, `planned_hours`, `hours_left` |
+| `machine_service_budget` | Engine hours left before service for each engine machine, counting hours already booked (migration 0003). | `machine_id`, `code`, `service_interval_hours`, `hours_since_service`, `planned_hours`, `hours_left` |
 | `machine_service_due` | Which machines are due or overdue for service by engine hours. | `machine_id`, `code`, `machine_type`, `engine_hours`, `last_service_engine_hours`, `service_interval_hours`, `hours_since_service`, `hours_overdue`, `is_due` |
 | `operator_hours` | Meter and clock hours per operator per day. | `operator_id`, `work_date`, `meter_hours`, `clock_hours` |
 | `spare_part_stock` | Stock on hand for each part and whether it is below its reorder level. | `spare_part_id`, `part_no`, `name`, `machine_type_id`, `on_hand`, `reorder_level`, `needs_reorder` |
@@ -1046,7 +1046,7 @@ A column of an enumerated type accepts only the listed values. The same values a
 | `subsidy_status` | `draft`, `submitted`, `approved`, `received`, `rejected` |
 | `tool_condition` | `good`, `worn`, `damaged`, `lost` |
 | `tool_kind` | `battery_sprayer`, `water_pump` |
-| `user_role` | `owner`, `office`, `operator`, `mechanic` |
+| `user_role` | `owner`, `staff`, `operator`, `partner` |
 
 ## Functions
 
