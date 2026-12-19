@@ -150,6 +150,29 @@ ALTER TABLE job_card
         OR (ended_at IS NOT NULL
             AND hour_meter_end - hour_meter_start <= extract(epoch FROM ended_at - started_at) / 3600 + 0.5));
 
+-- The start reading must also match the machine: the check above limits how
+-- far one job can advance the meter, not where it starts. A start reading more
+-- than an hour ahead of the machine's own meter is refused. (A start below the
+-- meter is harmless, because the meter only ever takes the larger value.)
+CREATE FUNCTION check_job_card_start_reading() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_meter numeric;
+BEGIN
+    SELECT engine_hours INTO v_meter FROM machine WHERE id = NEW.machine_id FOR UPDATE;
+    IF NEW.hour_meter_start > v_meter + 1 THEN
+        RAISE EXCEPTION USING
+            ERRCODE = 'check_violation', CONSTRAINT = 'meter_start_matches_machine',
+            MESSAGE = format('Start reading %s is ahead of the machine meter (%s). Check the reading.',
+                             NEW.hour_meter_start, v_meter);
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER job_card_start_matches_machine
+    BEFORE INSERT OR UPDATE OF hour_meter_start, machine_id ON job_card
+    FOR EACH ROW EXECUTE FUNCTION check_job_card_start_reading();
+
 -- A job card's end reading moves the engine's meter forward. An overrun
 -- past the interval makes the machine due at once, and the budget above
 -- then refuses its next job. The meter never moves back.

@@ -233,6 +233,12 @@ SELECT pg_temp.expect_error('A mistyped end reading (12450 for a 3-hour job) is 
     FROM booking b, machine m, app_user u
     WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
 
+SELECT pg_temp.expect_error('A start reading far ahead of the machine meter is refused', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
+    SELECT b.id, m.id, u.id, '2026-06-28 06:00+05:30', '2026-06-28 09:00+05:30', 12000, 12003
+    FROM booking b, machine m, app_user u
+    WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
+
 SELECT pg_temp.expect_error('An end reading with no end time is refused', $q$
     INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, hour_meter_start, hour_meter_end)
     SELECT b.id, m.id, u.id, '2026-06-28 06:00+05:30', 1251, 1252

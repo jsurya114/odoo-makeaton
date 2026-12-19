@@ -24,6 +24,7 @@
 ## Update: review of PR #28
 
 - Added `meter_within_elapsed_time` on `job_card`: a mistyped end reading (12450 for 1245) would have moved the machine's meter, which never goes back, and locked it for good. An end reading now needs an end time and may exceed the elapsed time by at most 0.5 h. Two new checks prove it (a 12450 reading and a reading with no end time are refused). The check also covers corrections, because it applies to updates.
-- Result: 36 of 36 checks pass on 0001 to 0003 (17 original + 19 for this migration).
+- Result: 37 of 37 checks pass on 0001 to 0003 (17 original + 20 for this migration).
 - Coordination: issue #25 (roles) is done; issue #4 follows as `0004` onward.
 - Assumptions for the owner: the seed engine hours per acre (seed drill 1.0, harvester 0.5, straw reaper 1.0) are marked `ASSUMPTION` in `db/seeds/0003_engine_hours_per_acre.sql`.
+- Security review: `meter_within_elapsed_time` bounds how far a job advances the meter but not where it starts (start 12000, end 12003 passed). Added trigger `job_card_start_matches_machine`: the start reading may not exceed the machine's meter by more than 1 h. One more check proves it.
