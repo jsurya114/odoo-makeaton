@@ -27,6 +27,13 @@ export async function postJson<TResponse>(path: string, body: unknown): Promise<
   return (await response.json()) as TResponse;
 }
 
+/** Sends a file as multipart form data. The browser sets the boundary, so no Content-Type header is given. */
+export async function postForm<TResponse>(path: string, form: FormData): Promise<TResponse> {
+  const response = await fetch(`/api${path}`, { method: 'POST', credentials: 'include', body: form });
+  if (!response.ok) throw await readApiError(response);
+  return (await response.json()) as TResponse;
+}
+
 export async function getJson<TResponse>(path: string): Promise<TResponse> {
   const response = await fetch(`/api${path}`, { credentials: 'include' });
   if (!response.ok) throw await readApiError(response);

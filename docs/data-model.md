@@ -1,10 +1,10 @@
 # Data model
 
-| Field | Value |
-|---|---|
-| Version | 0.4 |
-| Owner | Database owner (Jasil M) |
-| Last updated | 19 December 2026 |
+| Field             | Value                                                                                                                                                                                                                           |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Version           | 0.4                                                                                                                                                                                                                             |
+| Owner             | Database owner (Jasil M)                                                                                                                                                                                                        |
+| Last updated      | 19 December 2026                                                                                                                                                                                                                |
 | Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
 The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql) and [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql) and [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql): 34 tables and 11 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 42 check cases.
@@ -37,15 +37,15 @@ All 34 tables and all 62 foreign-key constraints are shown. Table boxes contain 
 
 ### Reading the diagram
 
-| Notation | Meaning |
-|---|---|
-| `PK`, `FK`, `UK` | Primary key, foreign-key column, single-column unique key |
-| `\|\|` at the parent end | Each child references exactly one parent |
-| `\|o` at the parent end | Each child references zero or one parent |
-| `o{` at the child end | A parent can have zero or more children |
-| `o\|` at the child end | A parent can have zero or one child |
-| Solid line | The parent's key forms part of the child's primary key |
-| Dashed line | The child has an independent primary key |
+| Notation                 | Meaning                                                   |
+| ------------------------ | --------------------------------------------------------- |
+| `PK`, `FK`, `UK`         | Primary key, foreign-key column, single-column unique key |
+| `\|\|` at the parent end | Each child references exactly one parent                  |
+| `\|o` at the parent end  | Each child references zero or one parent                  |
+| `o{` at the child end    | A parent can have zero or more children                   |
+| `o\|` at the child end   | A parent can have zero or one child                       |
+| Solid line               | The parent's key forms part of the child's primary key    |
+| Dashed line              | The child has an independent primary key                  |
 
 Relationship labels name the child-side foreign-key columns. A comma-separated label is one composite constraint. Optionality follows column nullability; checks may require an optional reference in a particular workflow state. The [Mermaid ER reference](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) explains the notation.
 
@@ -354,13 +354,13 @@ erDiagram
 
 ### Scheduling and rate constraints
 
-| Constraint | What the schema enforces |
-|---|---|
-| `machine_no_double_booking` | Active machine calendar intervals cannot overlap; jobs, services, and breakdowns share the calendar |
-| `operator_no_double_booking` | Active operator calendar intervals cannot overlap; leave blocks job slots |
-| `rate_card_no_overlap` | Rate validity ranges cannot overlap for a service and group; a null group represents the standard rate |
-| `season_no_overlap` | Season date ranges cannot overlap |
-| `payout_no_overlap` | Payout date ranges cannot overlap for one operator |
+| Constraint                   | What the schema enforces                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `machine_no_double_booking`  | Active machine calendar intervals cannot overlap; jobs, services, and breakdowns share the calendar    |
+| `operator_no_double_booking` | Active operator calendar intervals cannot overlap; leave blocks job slots                              |
+| `rate_card_no_overlap`       | Rate validity ranges cannot overlap for a service and group; a null group represents the standard rate |
+| `season_no_overlap`          | Season date ranges cannot overlap                                                                      |
+| `payout_no_overlap`          | Payout date ranges cannot overlap for one operator                                                     |
 
 Calendar intervals use `[start, end)`, so consecutive slots can share an endpoint. Rate, season, and payout date ranges include both endpoint dates. `is_cancelled` removes a calendar row from its exclusion constraint. Cancelling a booking sets it on that booking's machine and operator rows automatically (trigger `cancelled_booking_releases_calendar`, migration `0002`), so the slots are free again.
 
@@ -368,39 +368,39 @@ Calendar intervals use `[start, end)`, so consecutive slots can share an endpoin
 
 Views calculate values from the tables above and do not introduce foreign-key relationships. Their columns are listed in the [data dictionary](data-dictionary.md#views).
 
-| View | Source tables | Purpose |
-|---|---|---|
-| `booking_queue` | `booking`, `farmer` | Queue position by service, priority, request time, and booking ID |
-| `job_card_billable` | `job_card`, `booking`, `rental_service` | Confirmed work quantity with downtime deducted from hourly jobs |
-| `farmer_balance` | `farmer`, `invoice`, `invoice_line`, `payment` | Non-void billed total minus payments |
-| `dues_by_village` | `village`, through `farmer_balance` | Farmers owing money and positive balances by village |
-| `tool_checkout_settlement` | `tool_checkout` | Late days, fees, damage, deposit refund, and shortfall |
-| `machine_service_due` | `machine`, `machine_type` | Service due and overdue engine hours |
-| `machine_service_budget` | `machine`, `machine_type`, `machine_schedule`, `job_card` | Engine hours left before service, counting hours already booked (migration `0002`) |
-| `spare_part_stock` | `spare_part`, `spare_part_movement` | Stock on hand and reorder flag |
-| `machine_diesel_check` | `machine`, `fuel_log` | Weekly fuel totals and meter-based consumption ratio |
-| `machine_profit` | `machine`, `invoice`, `invoice_line`, `job_card`, `fuel_log`, `maintenance_event`, `spare_part_movement`, `expense` | All-time billed income, running costs, profit, and meter hours per machine |
-| `operator_hours` | `job_card` | Daily meter and clock hours per operator |
-| `operator_job` | `operator_schedule`, `booking`, `farmer`, `field`, `village`, `rental_service`, `machine_schedule`, `machine`, `machine_type`, `job_card` | One row per job on an operator's calendar (paired with the engine machine of the slot) with farmer, field, machine and job card state (migration `0005`) |
+| View                       | Source tables                                                                                                                             | Purpose                                                                                                                                                  |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `booking_queue`            | `booking`, `farmer`                                                                                                                       | Queue position by service, priority, request time, and booking ID                                                                                        |
+| `job_card_billable`        | `job_card`, `booking`, `rental_service`                                                                                                   | Confirmed work quantity with downtime deducted from hourly jobs                                                                                          |
+| `farmer_balance`           | `farmer`, `invoice`, `invoice_line`, `payment`                                                                                            | Non-void billed total minus payments                                                                                                                     |
+| `dues_by_village`          | `village`, through `farmer_balance`                                                                                                       | Farmers owing money and positive balances by village                                                                                                     |
+| `tool_checkout_settlement` | `tool_checkout`                                                                                                                           | Late days, fees, damage, deposit refund, and shortfall                                                                                                   |
+| `machine_service_due`      | `machine`, `machine_type`                                                                                                                 | Service due and overdue engine hours                                                                                                                     |
+| `machine_service_budget`   | `machine`, `machine_type`, `machine_schedule`, `job_card`                                                                                 | Engine hours left before service, counting hours already booked (migration `0002`)                                                                       |
+| `spare_part_stock`         | `spare_part`, `spare_part_movement`                                                                                                       | Stock on hand and reorder flag                                                                                                                           |
+| `machine_diesel_check`     | `machine`, `fuel_log`                                                                                                                     | Weekly fuel totals and meter-based consumption ratio                                                                                                     |
+| `machine_profit`           | `machine`, `invoice`, `invoice_line`, `job_card`, `fuel_log`, `maintenance_event`, `spare_part_movement`, `expense`                       | All-time billed income, running costs, profit, and meter hours per machine                                                                               |
+| `operator_hours`           | `job_card`                                                                                                                                | Daily meter and clock hours per operator                                                                                                                 |
+| `operator_job`             | `operator_schedule`, `booking`, `farmer`, `field`, `village`, `rental_service`, `machine_schedule`, `machine`, `machine_type`, `job_card` | One row per job on an operator's calendar (paired with the engine machine of the slot) with farmer, field, machine and job card state (migration `0005`) |
 
 ## Migration 0003: service hours and travel
 
 [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql) adds four rules about the machine calendar.
 
-| Object | Kind | Rule it enforces |
-|---|---|---|
-| `machine_within_service_hours` | `BEFORE` trigger on `machine_schedule` | A job may not take an engine past its service: hours run since the last service + hours already booked + this job's work hours ≤ `service_interval_hours`. It locks the machine row first, so simultaneous bookings are checked one after the other. Raises `23514` with constraint name `machine_within_service_hours`. |
-| `travel_fits_in_block` | Check on `machine_schedule` | `starts_at` is departure, so the drive sits inside the block and the exclusion constraint covers it; travel must be shorter than the block |
-| `meter_within_elapsed_time` | Check on `job_card` | An end reading needs an end time, and the meter hours it adds cannot exceed the elapsed time by more than 0.5 h. A mistyped reading such as 12450 for 1245 is refused, so it cannot push a machine's meter far past its service. |
-| `job_card_advances_engine_hours` | `BEFORE` trigger on `job_card` | Moves `machine.engine_hours` only by changes to the hours this card has counted (`job_card.counted_engine_hours`): a new card adds its hours, a correction adds the difference, a change of machine moves the hours across (not once the farmer has confirmed). A wrong start reading cannot give free hours, and late or out-of-order cards give the same total (migration `0004`). |
-| `job_card_history_kept` | `BEFORE DELETE` trigger on `job_card` | A card that has added engine hours cannot be deleted; operational history is corrected, not removed (`job_card_history_kept`, `23514`). A card the farmer has confirmed also cannot have its hours lowered or moved to another machine (`job_card_confirmed_hours_kept`), and a card that has added hours cannot move to another booking (`job_card_booking_kept`). |
-| `scheduled_service_is_genuine` | `BEFORE` trigger on `maintenance_event` | A resolved `scheduled_service` needs a reading between the last service and the meter, and a service block on the machine calendar (`service_reading_matches_meter`, `service_needs_calendar_block`, both `23514`) |
-| `scheduled_service_resets_budget` | `AFTER` trigger on `maintenance_event` | A genuine resolved `scheduled_service` sets `last_service_engine_hours` to the reading at service |
-| `cancelled_booking_releases_calendar` | `AFTER` trigger on `booking` | Cancelling a booking cancels its machine and operator blocks, so the slots are free again |
-| `machine_service_budget` | View | Per engine: interval, hours since service, planned hours, hours left. The booking board shows it. |
-| `machine_planned_engine_hours()` | Function | Work hours of live job blocks whose booking is open and whose job card has no end reading |
-| `schedule_work_hours()` | Function | A block's length minus its travel, in hours |
-| `rental_service.engine_hours_per_acre` | Column | Sizes per-acre jobs on the calendar; only for acre-billed services |
+| Object                                 | Kind                                    | Rule it enforces                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `machine_within_service_hours`         | `BEFORE` trigger on `machine_schedule`  | A job may not take an engine past its service: hours run since the last service + hours already booked + this job's work hours ≤ `service_interval_hours`. It locks the machine row first, so simultaneous bookings are checked one after the other. Raises `23514` with constraint name `machine_within_service_hours`.                                                             |
+| `travel_fits_in_block`                 | Check on `machine_schedule`             | `starts_at` is departure, so the drive sits inside the block and the exclusion constraint covers it; travel must be shorter than the block                                                                                                                                                                                                                                           |
+| `meter_within_elapsed_time`            | Check on `job_card`                     | An end reading needs an end time, and the meter hours it adds cannot exceed the elapsed time by more than 0.5 h. A mistyped reading such as 12450 for 1245 is refused, so it cannot push a machine's meter far past its service.                                                                                                                                                     |
+| `job_card_advances_engine_hours`       | `BEFORE` trigger on `job_card`          | Moves `machine.engine_hours` only by changes to the hours this card has counted (`job_card.counted_engine_hours`): a new card adds its hours, a correction adds the difference, a change of machine moves the hours across (not once the farmer has confirmed). A wrong start reading cannot give free hours, and late or out-of-order cards give the same total (migration `0004`). |
+| `job_card_history_kept`                | `BEFORE DELETE` trigger on `job_card`   | A card that has added engine hours cannot be deleted; operational history is corrected, not removed (`job_card_history_kept`, `23514`). A card the farmer has confirmed also cannot have its hours lowered or moved to another machine (`job_card_confirmed_hours_kept`), and a card that has added hours cannot move to another booking (`job_card_booking_kept`).                  |
+| `scheduled_service_is_genuine`         | `BEFORE` trigger on `maintenance_event` | A resolved `scheduled_service` needs a reading between the last service and the meter, and a service block on the machine calendar (`service_reading_matches_meter`, `service_needs_calendar_block`, both `23514`)                                                                                                                                                                   |
+| `scheduled_service_resets_budget`      | `AFTER` trigger on `maintenance_event`  | A genuine resolved `scheduled_service` sets `last_service_engine_hours` to the reading at service                                                                                                                                                                                                                                                                                    |
+| `cancelled_booking_releases_calendar`  | `AFTER` trigger on `booking`            | Cancelling a booking cancels its machine and operator blocks, so the slots are free again                                                                                                                                                                                                                                                                                            |
+| `machine_service_budget`               | View                                    | Per engine: interval, hours since service, planned hours, hours left. The booking board shows it.                                                                                                                                                                                                                                                                                    |
+| `machine_planned_engine_hours()`       | Function                                | Work hours of live job blocks whose booking is open and whose job card has no end reading                                                                                                                                                                                                                                                                                            |
+| `schedule_work_hours()`                | Function                                | A block's length minus its travel, in hours                                                                                                                                                                                                                                                                                                                                          |
+| `rental_service.engine_hours_per_acre` | Column                                  | Sizes per-acre jobs on the calendar; only for acre-billed services                                                                                                                                                                                                                                                                                                                   |
 
 **Booked hours are planned, not actual.** A booking's blocks on a machine count their work time, unrounded, added up, minus the hours already counted from that booking's job card on that machine (taken off once for the booking, never below zero); the meter counts those hours instead (migration `0004`). Travel to the field is in the block but is not engine work.
 
@@ -410,13 +410,13 @@ Views calculate values from the tables above and do not introduce foreign-key re
 
 [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql) adds what the operator's phone screen needs.
 
-| Object | Kind | Rule it enforces |
-|---|---|---|
-| `operator_job` | View | An operator's jobs with the farmer, field, machine and job card state. The job-cards module reads this view instead of the booking, schedule and farmer tables. A service can book an attachment as well as a tractor, so the view pairs each operator slot with the machine that has an engine (the one with the hour meter); attachments are left out, and blocks are paired by overlapping time. |
-| `field_cash` | Table | Cash an operator took from a farmer on site, recorded against the job card. It stays with the operator until an office user marks it handed over. |
-| `handover_is_complete` | Check on `field_cash` | `handed_over_at` and `handed_over_to` are both set or both empty, so a handover always names who received the cash. |
-| `handover_after_collection` | Check on `field_cash` | Cash cannot be handed over before it was collected. |
-| `field_cash_open_idx` | Partial index | The office list of cash still with operators, oldest first. |
+| Object                      | Kind                  | Rule it enforces                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `operator_job`              | View                  | An operator's jobs with the farmer, field, machine and job card state. The job-cards module reads this view instead of the booking, schedule and farmer tables. A service can book an attachment as well as a tractor, so the view pairs each operator slot with the machine that has an engine (the one with the hour meter); attachments are left out, and blocks are paired by overlapping time. |
+| `field_cash`                | Table                 | Cash an operator took from a farmer on site, recorded against the job card. It stays with the operator until an office user marks it handed over.                                                                                                                                                                                                                                                   |
+| `handover_is_complete`      | Check on `field_cash` | `handed_over_at` and `handed_over_to` are both set or both empty, so a handover always names who received the cash.                                                                                                                                                                                                                                                                                 |
+| `handover_after_collection` | Check on `field_cash` | Cash cannot be handed over before it was collected.                                                                                                                                                                                                                                                                                                                                                 |
+| `field_cash_open_idx`       | Partial index         | The office list of cash still with operators, oldest first.                                                                                                                                                                                                                                                                                                                                         |
 
 `field_cash` is not a payment: it does not change a farmer's khata. The payments module records a payment when it receives a handed-over amount.
 

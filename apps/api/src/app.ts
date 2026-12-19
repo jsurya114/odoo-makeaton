@@ -2,6 +2,8 @@
 
 import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
+import type { Kysely } from 'kysely';
+import type { Database } from './lib/db.ts';
 import type { RateLimiter } from './lib/rate-limit.ts';
 import type { EventHub } from './lib/sse.ts';
 import { requireAuth, type UserLoader } from './middleware/auth.ts';
@@ -15,6 +17,7 @@ import type { KhataService } from './modules/khata/khata.service.ts';
 import { paymentsRouter } from './modules/payments/payments.routes.ts';
 import type { PaymentService } from './modules/payments/payments.service.ts';
 import { eventsRouter } from './modules/events/events.routes.ts';
+import { bookingsRouter } from './modules/bookings/bookings.routes.ts';
 import { farmersRouter } from './modules/farmers/farmers.routes.ts';
 import type { FarmersService } from './modules/farmers/farmers.service.ts';
 import { fieldCashRouter } from './modules/field-cash/field-cash.routes.ts';
@@ -41,6 +44,8 @@ export interface AppDeps {
   payments?: PaymentService;
   khata?: KhataService;
   hub: EventHub;
+  /** Mounts the booking routes; leave out in tests that do not need them. */
+  db?: Kysely<Database>;
   /** Each feature module is optional here so its tests mount only what they need. */
   farmers?: FarmersService;
   toolCheckouts?: ToolCheckoutService;
@@ -78,6 +83,7 @@ export function createApp(deps?: AppDeps): Express {
     app.use('/api', eventsRouter(deps.hub, requireAuth(deps.loadUser, deps.secret)));
     const authenticate = requireAuth(deps.loadUser, deps.secret);
     if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
+    if (deps.db) app.use('/api', bookingsRouter(deps.db, authenticate));
     if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));
     if (deps.outbox) app.use('/api', outboxRouter(deps.outbox, authenticate));
     if (deps.requests) app.use('/api', requestsRouter(deps.requests, authenticate));
