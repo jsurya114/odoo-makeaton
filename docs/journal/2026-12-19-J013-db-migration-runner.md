@@ -8,3 +8,8 @@
 - Database and migrations: No schema change. Two ledger tables are created by the runner.
 - Checks and results: On a fresh database, `db:reset` applied 0001 and its seed; `db:migrate` run again reported nothing to apply; `db:check` printed 17 PASS and 0 FAIL; `db:types` generated 611 lines; `npm run check` passes.
 - Follow-ups: Regenerate types after migration 0002 (PR #28) and after Manoj's migrations. The API's loose `Database` type in `apps/api/src/lib/db.ts` should import `DB` from `@dharti/shared/db-types` once PR #31 and this PR are both merged.
+
+## Update: security review fix
+
+- The runner passed `DATABASE_URL` to `psql` as an argument, so a password would appear in the process list and in error messages. It now splits the URL into `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` in the child's environment and prints only psql's own error text.
+- Checked: `db:reset` and `db:check` still work (17 PASS); a failing connection with a password in the URL prints no password.

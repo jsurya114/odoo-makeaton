@@ -10,10 +10,29 @@ const url = process.env.DATABASE_URL ?? 'postgres://localhost:5432/agri_rental';
 const sqlFiles = (dir) =>
   readdirSync(join(root, dir)).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort().map((f) => join(root, dir, f));
 
-function psql(args, input) {
-  return execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', url, ...args], { encoding: 'utf8', input, env: { ...process.env, PGOPTIONS: '-c client_min_messages=warning' } });
+// Connection details go to psql through PG* environment variables, never on the command line,
+// so a password cannot show up in the process list or in an error message.
+function connectionEnv() {
+  const u = new URL(url);
+  return {
+    ...process.env,
+    PGHOST: u.hostname,
+    PGPORT: u.port || '5432',
+    PGDATABASE: decodeURIComponent(u.pathname.slice(1)),
+    ...(u.username ? { PGUSER: decodeURIComponent(u.username) } : {}),
+    ...(u.password ? { PGPASSWORD: decodeURIComponent(u.password) } : {}),
+    PGOPTIONS: '-c client_min_messages=warning',
+  };
 }
 
+function psql(args, input) {
+  return execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', ...args], {
+    encoding: 'utf8',
+    input,
+    env: connectionEnv(),
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+}
 
 function applied(table) {
   return new Set(psql(['-At', '-c', `SELECT file FROM ${table}`]).split('\n').filter(Boolean));
@@ -60,6 +79,7 @@ if (!commands[name]) {
 try {
   commands[name]();
 } catch (error) {
-  process.stderr.write(`${error.message}\n`);
+  // Print only psql's own message, never the command line.
+  process.stderr.write(`${String(error.stderr || 'Database command failed').trim()}\n`);
   process.exit(1);
 }
