@@ -83,10 +83,24 @@ export function createRequestsStore(db: Kysely<Database>): RequestsStore {
         );
         const open = await trx
           .selectFrom('booking_request')
-          .select(['id', 'note'])
+          .select(['id', 'note', 'rental_service_id'])
           .where('caller_phone', '=', contact.callerPhone)
           .where('status', '=', 'new')
+          // Only a repeat of the same kind of contact is a duplicate. A voice note after a missed call, or a
+          // walk-in, is a different source and keeps its own request and time (PS-1).
+          .where('channel', '=', contact.channel)
           .where('channel', 'in', MERGEABLE_CHANNELS)
+          // A second service request is a second job: it merges only when it adds no conflicting service.
+          .$call((qb) =>
+            contact.rentalServiceId === undefined
+              ? qb
+              : qb.where((eb) =>
+                  eb.or([
+                    eb('rental_service_id', 'is', null),
+                    eb('rental_service_id', '=', contact.rentalServiceId!),
+                  ]),
+                ),
+          )
           .orderBy('received_at')
           .orderBy('id')
           .limit(1)
@@ -94,15 +108,15 @@ export function createRequestsStore(db: Kysely<Database>): RequestsStore {
           .executeTakeFirst();
 
         if (open) {
-          // The caller keeps their place in the queue: the earliest contact time wins. A new note is added, not swapped in.
+          // Same source and no conflicting service, so this is the same request again. The caller keeps their place
+          // in the queue (the earliest time wins), a new note is added, and a service fills a blank, never replaces one.
           const note = contact.note ? [open.note, contact.note].filter(Boolean).join('\n') : open.note;
           await trx
             .updateTable('booking_request')
             .set({
               received_at: sql`least(received_at, ${contact.receivedAt.toISOString()}::timestamptz)`,
               note,
-              rental_service_id:
-                contact.rentalServiceId === undefined ? sql`rental_service_id` : contact.rentalServiceId,
+              rental_service_id: open.rental_service_id ?? contact.rentalServiceId ?? null,
             })
             .where('id', '=', open.id)
             .execute();
