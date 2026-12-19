@@ -1,0 +1,92 @@
+// Proves sign-in behaves as the standards require: a good secret opens a session cookie, every wrong
+// answer looks the same, inactive users are refused, repeated failures are limited, and logout clears the cookie.
+
+import bcrypt from 'bcryptjs';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../../app.ts';
+import { createRateLimiter } from '../../lib/rate-limit.ts';
+import { createEventHub } from '../../lib/sse.ts';
+import { AUTH_COOKIE } from '../../middleware/auth.ts';
+import type { LoginUser } from './auth.queries.ts';
+
+const secret = 'test-secret-with-enough-length-32chars';
+const hash = bcrypt.hashSync('correct-pin', 4);
+const users = new Map<string, LoginUser>([
+  ['9876543210', { id: 1, fullName: 'Owner', role: 'owner', isActive: true, passwordHash: hash }],
+  ['9876543211', { id: 2, fullName: 'Gone', role: 'staff', isActive: false, passwordHash: hash }],
+]);
+
+function build(maxFailures = 3) {
+  return createApp({
+    secret,
+    secureCookie: false,
+    findUser: async (phone) => users.get(phone),
+    loadUser: async (id) => {
+      const u = [...users.values()].find((x) => x.id === id);
+      return u && { id: u.id, role: u.role, isActive: u.isActive };
+    },
+    limiter: createRateLimiter(maxFailures, 60_000),
+    hub: createEventHub(),
+  });
+}
+const login = (app: ReturnType<typeof build>, phone: string, pin: string) => request(app).post('/api/auth/login').send({ phone, secret: pin });
+
+describe('POST /api/auth/login', () => {
+  it('opens an httpOnly session cookie for a correct secret, and /me then works', async () => {
+    const app = build();
+    const res = await login(app, '9876543210', 'correct-pin');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ id: 1, fullName: 'Owner', role: 'owner' });
+    const cookie = String(res.headers['set-cookie']);
+    expect(cookie).toContain(`${AUTH_COOKIE}=`);
+    expect(cookie).toContain('HttpOnly');
+    const me = await request(app).get('/api/auth/me').set('Cookie', cookie.split(';')[0]!);
+    expect(me.body).toEqual({ id: 1, role: 'owner' });
+  });
+
+  it('gives the same answer for a wrong secret, an unknown phone and an inactive user', async () => {
+    const app = build(10);
+    const answers = await Promise.all([
+      login(app, '9876543210', 'wrong-pin'),
+      login(app, '9000000000', 'correct-pin'),
+      login(app, '9876543211', 'correct-pin'),
+    ]);
+    for (const r of answers) {
+      expect(r.status).toBe(401);
+      expect(r.body.code).toBe('BAD_LOGIN');
+      expect(r.headers['set-cookie']).toBeUndefined();
+    }
+    expect(new Set(answers.map((r) => r.body.error)).size).toBe(1);
+  });
+
+  it('limits repeated failures, even for the correct secret afterwards', async () => {
+    const app = build(3);
+    for (let i = 0; i < 3; i++) await login(app, '9876543210', 'wrong-pin');
+    const blocked = await login(app, '9876543210', 'correct-pin');
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBeDefined();
+  });
+
+  it('refuses a malformed phone with field messages', async () => {
+    const res = await login(build(), '123', 'correct-pin');
+    expect(res.status).toBe(400);
+    expect(res.body.fields.phone).toBeDefined();
+  });
+});
+
+describe('POST /api/auth/logout and GET /api/events', () => {
+  it('clears the cookie on logout', async () => {
+    const res = await request(build()).post('/api/auth/logout');
+    expect(res.status).toBe(204);
+    expect(String(res.headers['set-cookie'])).toContain(`${AUTH_COOKIE}=;`);
+  });
+
+  it('refuses the live stream without a session', async () => {
+    expect((await request(build()).get('/api/events')).status).toBe(401);
+  });
+
+  it('refuses /me without a session', async () => {
+    expect((await request(build()).get('/api/auth/me')).status).toBe(401);
+  });
+});
