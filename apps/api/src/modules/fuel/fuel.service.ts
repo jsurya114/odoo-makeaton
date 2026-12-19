@@ -30,11 +30,13 @@ export function createFuelService(store: FuelStore, jobCards: JobCardLookup, not
 
   return {
     async record(actor, input) {
-      if (actor.role === 'operator') {
-        if (input.jobCardId === undefined) {
-          const message = 'Choose the job this diesel was for';
-          throw new HttpError(400, message, { jobCardId: message }, 'JOB_NEEDED');
-        }
+      // An operator must name their own job. Whoever names a job, staff and owner included, must give the machine
+      // that job uses: the table only checks the two ids on their own, so a mismatch would otherwise be saved.
+      if (actor.role === 'operator' && input.jobCardId === undefined) {
+        const message = 'Choose the job this diesel was for';
+        throw new HttpError(400, message, { jobCardId: message }, 'JOB_NEEDED');
+      }
+      if (input.jobCardId !== undefined) {
         const card = await jobCards.get(actor, input.jobCardId);
         if (card.machineId !== input.machineId) {
           const message = 'That is not the machine of this job';

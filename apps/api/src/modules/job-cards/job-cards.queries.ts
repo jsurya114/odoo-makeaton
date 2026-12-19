@@ -4,7 +4,7 @@
 import { sql, type Kysely } from 'kysely';
 import type { JobCardItem, JobListQuery, JobStage, OperatorJob } from '@dharti/shared';
 import { getOffset } from '@dharti/shared';
-import type { Database } from '../../lib/db.ts';
+import { withTransaction, type Database } from '../../lib/db.ts';
 import { moneyText, numberText } from '../../lib/sql.ts';
 
 export interface JobFilter {
@@ -13,15 +13,12 @@ export interface JobFilter {
 }
 type PageParameters = Pick<JobListQuery, 'page' | 'pageSize'>;
 
-export interface JobForStart {
-  operatorId: number;
-  machineId: number;
-  jobCardId: number | null;
-}
+/** What starting a job can come to: a new card, or the reason there is none. */
+export type StartResult =
+  { outcome: 'started'; id: number } | { outcome: 'not_assigned' } | { outcome: 'already_started' };
 
 export interface NewJobCard {
   bookingId: number;
-  machineId: number;
   operatorId: number;
   startedAt: Date;
   hourMeterStart: string;
@@ -42,9 +39,12 @@ export type OwnedJobCard = JobCardItem & { photoPath: string | null };
 export interface JobCardsStore {
   listJobs(filter: JobFilter, page: PageParameters): Promise<OperatorJob[]>;
   countJobs(filter: JobFilter): Promise<number>;
-  findJobForStart(bookingId: number): Promise<JobForStart | undefined>;
+  /**
+   * Starts a job in one transaction: locks the booking, checks that the operator still holds a live assignment
+   * for it (a cancel or reassignment that committed first is seen), and only then inserts the card.
+   */
+  startCard(card: NewJobCard): Promise<StartResult>;
   findCard(id: number): Promise<OwnedJobCard | undefined>;
-  insertCard(card: NewJobCard): Promise<number>;
   /** Only an open, unconfirmed card can be finished. Returns false otherwise. */
   finishCard(id: number, finish: JobCardFinish): Promise<boolean>;
   /** Only an unconfirmed card can change its photo. Returns false otherwise. */
@@ -138,21 +138,6 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
       return Number(row.total);
     },
 
-    async findJobForStart(bookingId) {
-      const row = await db
-        .selectFrom('operator_job')
-        .select(['operator_id', 'machine_id', 'job_card_id'])
-        .where('booking_id', '=', bookingId)
-        .executeTakeFirst();
-      return row
-        ? {
-            operatorId: Number(row.operator_id),
-            machineId: Number(row.machine_id),
-            jobCardId: row.job_card_id === null ? null : Number(row.job_card_id),
-          }
-        : undefined;
-    },
-
     async findCard(id) {
       const row = await db
         .selectFrom('job_card as jc')
@@ -206,19 +191,31 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
       };
     },
 
-    async insertCard(card) {
-      const row = await db
-        .insertInto('job_card')
-        .values({
-          booking_id: card.bookingId,
-          machine_id: card.machineId,
-          operator_id: card.operatorId,
-          started_at: card.startedAt.toISOString(),
-          hour_meter_start: card.hourMeterStart,
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow();
-      return Number(row.id);
+    startCard(card) {
+      return withTransaction(db, async (trx): Promise<StartResult> => {
+        // Scheduling changes lock the same booking row, so this waits for a concurrent cancel or reschedule.
+        await sql`SELECT id FROM booking WHERE id = ${card.bookingId} FOR UPDATE`.execute(trx);
+        const job = await trx
+          .selectFrom('operator_job')
+          .select(['machine_id', 'job_card_id'])
+          .where('booking_id', '=', card.bookingId)
+          .where('operator_id', '=', card.operatorId)
+          .executeTakeFirst();
+        if (!job) return { outcome: 'not_assigned' };
+        if (job.job_card_id !== null) return { outcome: 'already_started' };
+        const row = await trx
+          .insertInto('job_card')
+          .values({
+            booking_id: card.bookingId,
+            machine_id: job.machine_id,
+            operator_id: card.operatorId,
+            started_at: card.startedAt.toISOString(),
+            hour_meter_start: card.hourMeterStart,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
+        return { outcome: 'started', id: Number(row.id) };
+      });
     },
 
     async finishCard(id, finish) {

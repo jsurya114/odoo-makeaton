@@ -97,17 +97,18 @@ export function createJobCardsService(
     },
 
     async start(actor, input) {
-      const job = await store.findJobForStart(input.bookingId);
-      if (!job || job.operatorId !== actor.id) throw new HttpError(404, 'Job not found');
-      if (job.jobCardId !== null) throw handled('JOB_STARTED', 'This job has already been started');
-      const id = await store.insertCard({
+      const result = await store.startCard({
         bookingId: input.bookingId,
-        machineId: job.machineId,
         operatorId: actor.id,
         startedAt: resolveMoment(input.startedAt, now(), START_TIME),
         hourMeterStart: input.hourMeterStart,
       });
-      return reload(actor, id);
+      // "Not assigned" covers a booking that does not exist, is not this operator's, or was cancelled or
+      // reassigned a moment ago; none of them says anything about other people's jobs.
+      if (result.outcome === 'not_assigned') throw new HttpError(404, 'Job not found');
+      if (result.outcome === 'already_started')
+        throw handled('JOB_STARTED', 'This job has already been started');
+      return reload(actor, result.id);
     },
 
     async get(actor, id) {

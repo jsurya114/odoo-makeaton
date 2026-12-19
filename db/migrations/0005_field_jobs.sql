@@ -43,8 +43,13 @@ JOIN farmer f           ON f.id = b.farmer_id
 JOIN field fl           ON fl.id = b.field_id
 JOIN village v          ON v.id = fl.village_id
 JOIN rental_service rs  ON rs.id = b.rental_service_id
+-- The engine machine of the same slot as the operator's block. A service can need an attachment as well as a
+-- tractor, and only the machine with an engine has the hour meter the job card records, so attachments are left
+-- out. Pairing by overlap keeps a booking that briefly holds two live slots (a reschedule) to one row per slot.
 JOIN machine_schedule ms ON ms.booking_id = b.id AND ms.kind = 'job' AND NOT ms.is_cancelled
+                        AND tstzrange(ms.starts_at, ms.ends_at, '[)') && tstzrange(os.starts_at, os.ends_at, '[)')
 JOIN machine m          ON m.id = ms.machine_id
+JOIN machine_type mt    ON mt.id = m.machine_type_id AND mt.has_engine
 LEFT JOIN job_card jc   ON jc.booking_id = b.id
 WHERE os.kind = 'job'
   AND NOT os.is_cancelled

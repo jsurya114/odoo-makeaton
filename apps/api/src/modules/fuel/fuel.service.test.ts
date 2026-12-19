@@ -74,6 +74,35 @@ describe('record', () => {
   });
 });
 
+describe('record: a job and its machine must agree for everyone', () => {
+  it('refuses staff pairing a job with the wrong machine', async () => {
+    const store = fakeStore();
+    await expect(
+      createFuelService(store, jobCards, async () => {}).record(staff, { ...fill, machineId: 6 }),
+    ).rejects.toMatchObject({ status: 400, code: 'WRONG_MACHINE' });
+    expect(store.insert).not.toHaveBeenCalled();
+  });
+
+  it('lets staff pair a job with its own machine', async () => {
+    const store = fakeStore();
+    await createFuelService(store, jobCards, async () => {}).record(staff, fill);
+    expect(store.insert).toHaveBeenCalledWith(fill, 2);
+  });
+
+  it('answers 404 when staff name a job card that does not exist', async () => {
+    const missing = {
+      get: async () => {
+        throw new HttpError(404, 'Job card not found');
+      },
+    };
+    await expect(
+      createFuelService(fakeStore(), missing, async () => {}).record(staff, fill),
+    ).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});
+
 describe('list', () => {
   it('describes the page with its total', async () => {
     expect(

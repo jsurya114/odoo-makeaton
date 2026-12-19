@@ -381,7 +381,7 @@ Views calculate values from the tables above and do not introduce foreign-key re
 | `machine_diesel_check` | `machine`, `fuel_log` | Weekly fuel totals and meter-based consumption ratio |
 | `machine_profit` | `machine`, `invoice`, `invoice_line`, `job_card`, `fuel_log`, `maintenance_event`, `spare_part_movement`, `expense` | All-time billed income, running costs, profit, and meter hours per machine |
 | `operator_hours` | `job_card` | Daily meter and clock hours per operator |
-| `operator_job` | `operator_schedule`, `booking`, `farmer`, `field`, `village`, `rental_service`, `machine_schedule`, `machine`, `job_card` | One row per job on an operator's calendar with farmer, field, machine and job card state (migration `0005`) |
+| `operator_job` | `operator_schedule`, `booking`, `farmer`, `field`, `village`, `rental_service`, `machine_schedule`, `machine`, `machine_type`, `job_card` | One row per job on an operator's calendar (paired with the engine machine of the slot) with farmer, field, machine and job card state (migration `0005`) |
 
 ## Migration 0003: service hours and travel
 
@@ -412,7 +412,7 @@ Views calculate values from the tables above and do not introduce foreign-key re
 
 | Object | Kind | Rule it enforces |
 |---|---|---|
-| `operator_job` | View | An operator's jobs with the farmer, field, machine and job card state. The job-cards module reads this view instead of the booking, schedule and farmer tables. One machine job block per booking is assumed, as the booking engine writes it. |
+| `operator_job` | View | An operator's jobs with the farmer, field, machine and job card state. The job-cards module reads this view instead of the booking, schedule and farmer tables. A service can book an attachment as well as a tractor, so the view pairs each operator slot with the machine that has an engine (the one with the hour meter); attachments are left out, and blocks are paired by overlapping time. |
 | `field_cash` | Table | Cash an operator took from a farmer on site, recorded against the job card. It stays with the operator until an office user marks it handed over. |
 | `handover_is_complete` | Check on `field_cash` | `handed_over_at` and `handed_over_to` are both set or both empty, so a handover always names who received the cash. |
 | `handover_after_collection` | Check on `field_cash` | Cash cannot be handed over before it was collected. |

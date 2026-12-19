@@ -41,10 +41,13 @@ function fakeStore(current: OwnedJobCard | undefined = card(), overrides: Partia
   const store: JobCardsStore = {
     listJobs: vi.fn(async () => []),
     countJobs: async () => 0,
-    findJobForStart: async (bookingId) =>
-      bookingId === 1 ? { operatorId: 3, machineId: 5, jobCardId: null } : undefined,
     findCard: async () => current,
-    insertCard: vi.fn(async () => 1),
+    // The store decides who holds the assignment, in SQL; this fake gives booking 1 to operator 3 only.
+    startCard: vi.fn(async ({ bookingId, operatorId }) =>
+      bookingId === 1 && operatorId === 3
+        ? ({ outcome: 'started', id: 1 } as const)
+        : ({ outcome: 'not_assigned' } as const),
+    ),
     finishCard: vi.fn(async () => true),
     setPhotoPath: vi.fn(async () => true),
     confirmCard: vi.fn(async () => true),
@@ -107,9 +110,8 @@ describe('start', () => {
       hourMeterStart: '1200.0',
       startedAt: '2026-12-19T05:00:00.000Z',
     });
-    expect(store.insertCard).toHaveBeenCalledWith({
+    expect(store.startCard).toHaveBeenCalledWith({
       bookingId: 1,
-      machineId: 5,
       operatorId: 3,
       startedAt: new Date('2026-12-19T05:00:00.000Z'),
       hourMeterStart: '1200.0',
@@ -119,7 +121,7 @@ describe('start', () => {
   it('starts now when no time is given', async () => {
     const store = fakeStore();
     await build(store).start(suresh, { bookingId: 1, hourMeterStart: '1200.0' });
-    expect(vi.mocked(store.insertCard).mock.calls[0]?.[0].startedAt).toEqual(NOW);
+    expect(vi.mocked(store.startCard).mock.calls[0]?.[0].startedAt).toEqual(NOW);
   });
 
   it('answers 404 for a job that is not on this operator’s calendar', async () => {
@@ -136,11 +138,20 @@ describe('start', () => {
 
   it('answers 409 for a job that was already started', async () => {
     const store = fakeStore(card(), {
-      findJobForStart: async () => ({ operatorId: 3, machineId: 5, jobCardId: 1 }),
+      startCard: async () => ({ outcome: 'already_started' }),
     });
     await expect(
       build(store).start(suresh, { bookingId: 1, hourMeterStart: '1200.0' }),
     ).rejects.toMatchObject({ status: 409, code: 'JOB_STARTED' });
+  });
+
+  it('answers 404 when the booking was cancelled or reassigned a moment ago', async () => {
+    // The store rechecks the live assignment under a lock on the booking, so a cancel that committed first
+    // comes back as "not assigned" even though the job was on the operator's screen.
+    const store = fakeStore(card(), { startCard: async () => ({ outcome: 'not_assigned' }) });
+    await expect(
+      build(store).start(suresh, { bookingId: 1, hourMeterStart: '1200.0' }),
+    ).rejects.toMatchObject({ status: 404, message: 'Job not found' });
   });
 
   it('refuses a start time in the future', async () => {
