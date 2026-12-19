@@ -36,7 +36,7 @@ export function FieldCashForm({ card }: { card: JobCardItem }) {
 
   return (
     <form className="grid gap-4" noValidate onSubmit={form.handleSubmit(submit)}>
-      <h2 className="text-lg font-semibold">{t('jobs.cash')}</h2>
+      <h2 className="text-lg font-bold">{t('jobs.cash')}</h2>
       <p className="text-sm text-muted">{t('jobs.cashHelp')}</p>
       <FormField
         id="cash-amount"
@@ -49,7 +49,7 @@ export function FieldCashForm({ card }: { card: JobCardItem }) {
       <button
         type="submit"
         disabled={record.isPending}
-        className="min-h-12 rounded-lg border border-brand-600 px-5 font-semibold text-brand-700 disabled:opacity-60"
+        className="min-h-12 rounded-xl border border-brand-600 bg-surface transition hover:bg-brand-50 px-5 font-semibold text-brand-700 disabled:opacity-60"
       >
         {record.isPending ? t('common.saving') : t('jobs.cashSave')}
       </button>

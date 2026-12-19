@@ -46,7 +46,19 @@
     "loginMethods": {
       "staff": "Staff or owner",
       "operator": "Operator"
-    }
+    },
+    "hero": {
+      "eyebrow": "Machines for every field",
+      "line1": "Every machine, on time.",
+      "line2": "Every farmer, served.",
+      "points": {
+        "board": "Live booking board",
+        "queue": "Fair waiting list",
+        "language": "Works in Hindi and English"
+      },
+      "preview": "Today on the board"
+    },
+    "footer": "Dharti Agri Rentals · Indore, Madhya Pradesh"
   },
   "navigation": {
     "home": "Overview",
@@ -109,7 +121,8 @@
     "noTools": "No tools out.",
     "dueBack": "Due back",
     "notFound": "Farmer not found",
-    "notFoundText": "This farmer does not exist or was removed."
+    "notFoundText": "This farmer does not exist or was removed.",
+    "openProfile": "Open profile"
   },
   "fields": {
     "title": "Fields ({{count}})",
@@ -267,7 +280,10 @@
     "fuelCost": "Cost (₹)",
     "engineHoursAtFill": "Hour meter at the fill",
     "fuelSave": "Save diesel",
-    "fuelSaved": "Diesel saved."
+    "fuelSaved": "Diesel saved.",
+    "callFarmer": "Call farmer",
+    "offline": "No signal. Your work is safe; it will refresh when you are back online.",
+    "farmer": "Farmer"
   },
   "board": {
     "title": "Booking board",
@@ -328,6 +344,44 @@
       "quantityError": "Enter more than zero",
       "hoursError": "Enter 0.5 to 12 hours"
     },
-    "hour": "{{hour}} {{period}}"
+    "hour": "{{hour}} {{period}}",
+    "legendTravel": "Travel"
+  },
+  "home": {
+    "greeting": {
+      "morning": "Good morning",
+      "afternoon": "Good afternoon",
+      "evening": "Good evening"
+    },
+    "subtitle": "Here is today's work across the yard, the fields and the khata.",
+    "today": "Today at a glance",
+    "stats": {
+      "machinesOut": "Machines out today",
+      "ofMachines_one": "of {{count}} machine",
+      "ofMachines_other": "of {{count}} machines",
+      "jobsToday": "Jobs today",
+      "waiting": "Waiting list",
+      "owing": "Farmers with dues"
+    },
+    "machineUse": "Machine use today",
+    "openBoard": "Open board",
+    "attention": "Needs attention",
+    "allClear": "All clear. Nothing needs you right now.",
+    "newRequests_one": "{{count}} new request to call back",
+    "newRequests_other": "{{count}} new requests to call back",
+    "newRequestsHint": "Oldest caller first",
+    "queuedMessages_one": "{{count}}{{more}} message waiting to send",
+    "queuedMessages_other": "{{count}}{{more}} messages waiting to send",
+    "queuedMessagesHint": "Pass them on from the outbox",
+    "dues": "Biggest dues",
+    "allFarmers": "All farmers",
+    "noDues": "No farmer owes money."
+  },
+  "machineTypes": {
+    "tractor": "Tractor",
+    "rotavator": "Rotavator",
+    "seed_drill": "Seed drill",
+    "combine_harvester": "Combine harvester",
+    "straw_reaper": "Straw reaper"
   }
 }

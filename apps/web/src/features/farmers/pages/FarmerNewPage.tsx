@@ -1,6 +1,7 @@
 // Adds a farmer: name, mobile number, village and the language to talk to them in.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { UserRoundPlus } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -65,9 +66,13 @@ export function FarmerNewPage() {
 
   return (
     <section className="mx-auto max-w-xl">
-      <PageHeader title={t('farmers.new')} backTo={{ to: '/farmers', label: t('farmers.title') }} />
+      <PageHeader
+        title={t('farmers.new')}
+        icon={UserRoundPlus}
+        backTo={{ to: '/farmers', label: t('farmers.title') }}
+      />
       <form
-        className="grid gap-5 rounded-card border border-line bg-surface p-6"
+        className="grid gap-5 rounded-card border border-line bg-surface shadow-card p-6"
         noValidate
         onSubmit={form.handleSubmit(submit)}
       >
@@ -108,7 +113,7 @@ export function FarmerNewPage() {
         <button
           type="submit"
           disabled={createFarmer.isPending}
-          className="min-h-12 rounded-lg bg-brand-600 px-5 font-medium text-white disabled:opacity-60"
+          className="min-h-12 rounded-xl bg-brand-600 shadow-button transition hover:bg-brand-700 px-5 font-medium text-white disabled:opacity-60"
         >
           {createFarmer.isPending ? t('common.saving') : t('farmers.save')}
         </button>

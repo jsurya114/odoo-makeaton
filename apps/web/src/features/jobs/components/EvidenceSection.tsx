@@ -48,7 +48,7 @@ export function EvidenceSection({ card }: { card: JobCardItem }) {
 
   return (
     <div className="grid gap-4">
-      <h2 className="text-lg font-semibold">{t('jobs.evidence')}</h2>
+      <h2 className="text-lg font-bold">{t('jobs.evidence')}</h2>
       {card.hasPhoto && (
         <img
           // The photo is replaced in place, so the address changes after each upload to show the new one.
@@ -72,13 +72,13 @@ export function EvidenceSection({ card }: { card: JobCardItem }) {
       <button
         type="button"
         disabled={upload.isPending}
-        className="min-h-14 rounded-lg border border-brand-600 px-5 text-lg font-semibold text-brand-700 disabled:opacity-60"
+        className="min-h-14 rounded-xl border border-brand-600 bg-surface transition hover:bg-brand-50 px-5 text-lg font-semibold text-brand-700 disabled:opacity-60"
         onClick={() => fileInput.current?.click()}
       >
         {upload.isPending ? t('common.saving') : card.hasPhoto ? t('jobs.retakePhoto') : t('jobs.takePhoto')}
       </button>
       {card.farmerDisputeNote && (
-        <p className="rounded-lg bg-status-warning-bg p-3 text-sm text-warning">
+        <p className="rounded-xl bg-status-warning-bg p-3 text-sm text-warning">
           {t('jobs.disputed', { note: card.farmerDisputeNote })}
         </p>
       )}
@@ -86,7 +86,7 @@ export function EvidenceSection({ card }: { card: JobCardItem }) {
       <button
         type="button"
         disabled={confirm.isPending || !card.hasPhoto}
-        className="min-h-14 rounded-lg bg-brand-600 px-5 text-lg font-semibold text-white disabled:opacity-60"
+        className="min-h-14 rounded-xl bg-brand-600 shadow-button transition hover:bg-brand-700 px-5 text-lg font-semibold text-white disabled:opacity-60"
         onClick={() => {
           setMessage(null);
           confirm.mutate(undefined, { onError: fail });
@@ -107,13 +107,13 @@ export function EvidenceSection({ card }: { card: JobCardItem }) {
             <button
               type="submit"
               disabled={dispute.isPending}
-              className="min-h-12 flex-1 rounded-lg bg-danger px-4 font-semibold text-white disabled:opacity-60"
+              className="min-h-12 flex-1 rounded-xl bg-danger px-4 font-semibold text-white disabled:opacity-60"
             >
               {dispute.isPending ? t('common.saving') : t('jobs.saveDispute')}
             </button>
             <button
               type="button"
-              className="min-h-12 rounded-lg border border-line px-4 font-medium"
+              className="min-h-12 rounded-xl border border-line bg-surface transition hover:bg-brand-50 px-4 font-medium"
               onClick={() => setDisagreeing(false)}
             >
               {t('common.cancel')}
@@ -123,7 +123,7 @@ export function EvidenceSection({ card }: { card: JobCardItem }) {
       ) : (
         <button
           type="button"
-          className="min-h-12 rounded-lg border border-danger px-5 font-semibold text-danger"
+          className="min-h-12 rounded-xl border border-danger bg-surface px-5 font-semibold text-danger"
           onClick={() => setDisagreeing(true)}
         >
           {t('jobs.farmerDisagrees')}

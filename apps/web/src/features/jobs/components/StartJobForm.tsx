@@ -1,6 +1,7 @@
 // Starts a job: the operator reads the hour meter on the machine and taps Start.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Play } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { jobCardStartSchema, type OperatorJob } from '@dharti/shared';
@@ -51,8 +52,9 @@ export function StartJobForm({ job }: { job: OperatorJob }) {
       <button
         type="submit"
         disabled={start.isPending}
-        className="min-h-14 rounded-lg bg-brand-600 px-5 text-lg font-semibold text-white disabled:opacity-60"
+        className="inline-flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-brand-700 px-5 text-xl font-bold text-white shadow-button transition hover:bg-brand-800 active:translate-y-px disabled:opacity-60"
       >
+        {!start.isPending && <Play className="size-6" aria-hidden />}
         {start.isPending ? t('common.saving') : t('jobs.start')}
       </button>
     </form>

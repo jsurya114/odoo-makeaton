@@ -1,6 +1,7 @@
 // The request inbox: everyone who called, left a voice note or walked in and has not been called back yet.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ClipboardList } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { REQUEST_CHANNELS, REQUEST_STATUSES, type RequestItem } from '@dharti/shared';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
@@ -74,7 +75,7 @@ export function RequestsPage() {
       render: (row) =>
         row.status === 'new' ? (
           <button
-            className="min-h-11 rounded-lg border border-brand-600 px-4 text-sm font-medium text-brand-700"
+            className="min-h-11 rounded-xl border border-brand-600 bg-surface transition hover:bg-brand-50 px-4 text-sm font-medium text-brand-700"
             onClick={() => setCalling(row)}
           >
             {t('requests.callBack')}
@@ -90,6 +91,7 @@ export function RequestsPage() {
     <section>
       <PageHeader
         title={t('requests.title')}
+        icon={ClipboardList}
         description={result ? t('requests.count', { count: result.total }) : undefined}
       />
       <LogContactForm />
