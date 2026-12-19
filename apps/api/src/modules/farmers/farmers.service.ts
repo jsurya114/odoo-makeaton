@@ -75,7 +75,10 @@ export function createFarmersService(store: FarmersStore, notify: Notifier): Far
 
     async listFields(farmerId, page) {
       await requireFarmer(farmerId);
-      const [items, total] = await Promise.all([store.listFields(farmerId, page), store.countFields(farmerId)]);
+      const [items, total] = await Promise.all([
+        store.listFields(farmerId, page),
+        store.countFields(farmerId),
+      ]);
       return createPageResult(items, total, page);
     },
 
@@ -84,7 +87,12 @@ export function createFarmersService(store: FarmersStore, notify: Notifier): Far
       // PS-4: a bigha differs by district, so the factor comes from the field's village, never from the code.
       const acresPerBigha = await store.findAcresPerBigha(input.villageId);
       if (acresPerBigha === undefined) {
-        throw new HttpError(400, 'Choose a village from the list', { villageId: 'Choose a village from the list' }, 'BAD_VILLAGE');
+        throw new HttpError(
+          400,
+          'Choose a village from the list',
+          { villageId: 'Choose a village from the list' },
+          'BAD_VILLAGE',
+        );
       }
       let areaAcres: string;
       try {

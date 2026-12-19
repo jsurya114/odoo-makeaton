@@ -15,15 +15,9 @@ function parseIntegerParameter(value: unknown): unknown {
   return /^\d+$/.test(trimmed) ? Number(trimmed) : value;
 }
 
-const pageNumberSchema = z.preprocess(
-  parseIntegerParameter,
-  z.number().int().min(1).max(MAX_PAGE),
-);
+const pageNumberSchema = z.preprocess(parseIntegerParameter, z.number().int().min(1).max(MAX_PAGE));
 
-const pageSizeSchema = z.preprocess(
-  parseIntegerParameter,
-  z.number().int().min(1).max(MAX_PAGE_SIZE),
-);
+const pageSizeSchema = z.preprocess(parseIntegerParameter, z.number().int().min(1).max(MAX_PAGE_SIZE));
 
 // Extend this schema per route for whitelisted filters and sorting.
 export const listQuerySchema = z.object({
@@ -49,9 +43,7 @@ export const dateWindowQuerySchema = z
     message: 'End date must be on or after the start date',
   })
   .refine(
-    ({ from, to }) =>
-      (Date.parse(to) - Date.parse(from)) / MILLISECONDS_PER_DAY <
-      MAX_CALENDAR_WINDOW_DAYS,
+    ({ from, to }) => (Date.parse(to) - Date.parse(from)) / MILLISECONDS_PER_DAY < MAX_CALENDAR_WINDOW_DAYS,
     {
       path: ['to'],
       message: 'Choose a date window of at most 7 days',

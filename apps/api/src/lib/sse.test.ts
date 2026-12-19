@@ -31,7 +31,10 @@ describe('event hub', () => {
 
 describe('parseEvent', () => {
   it('reads a valid payload and ignores junk', () => {
-    expect(parseEvent('{"name":"payment.recorded","data":{"id":1}}')).toEqual({ name: 'payment.recorded', data: { id: 1 } });
+    expect(parseEvent('{"name":"payment.recorded","data":{"id":1}}')).toEqual({
+      name: 'payment.recorded',
+      data: { id: 1 },
+    });
     expect(parseEvent('not json')).toBeNull();
     expect(parseEvent('{"data":1}')).toBeNull();
     expect(parseEvent(undefined)).toBeNull();

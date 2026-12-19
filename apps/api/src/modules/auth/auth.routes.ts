@@ -24,7 +24,12 @@ const COOKIE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
 function tooManyTries(res: Response, wait: number): never {
   res.setHeader('Retry-After', String(wait));
-  throw new HttpError(429, `Too many wrong tries. Try again in ${Math.ceil(wait / 60)} minute(s)`, undefined, 'TOO_MANY_TRIES');
+  throw new HttpError(
+    429,
+    `Too many wrong tries. Try again in ${Math.ceil(wait / 60)} minute(s)`,
+    undefined,
+    'TOO_MANY_TRIES',
+  );
 }
 
 export function authRouter(options: AuthRouterOptions): Router {

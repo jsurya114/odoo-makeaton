@@ -43,13 +43,21 @@ describe('who may use the farmer book', () => {
     expect((await request(build().app).get('/api/farmers')).status).toBe(401);
   });
 
-  it.each([[1, 200], [2, 200], [3, 403], [4, 403]])('user %i gets %i', async (userId, status) => {
+  it.each([
+    [1, 200],
+    [2, 200],
+    [3, 403],
+    [4, 403],
+  ])('user %i gets %i', async (userId, status) => {
     expect((await request(build().app).get('/api/farmers').set('Cookie', as(userId))).status).toBe(status);
   });
 
   it('keeps a refused user away from the service', async () => {
     const { app, service } = build();
-    await request(app).post('/api/farmers').set('Cookie', as(3)).send({ fullName: 'A B', phone: '9811111111', villageId: 1 });
+    await request(app)
+      .post('/api/farmers')
+      .set('Cookie', as(3))
+      .send({ fullName: 'A B', phone: '9811111111', villageId: 1 });
     expect(service.create).not.toHaveBeenCalled();
   });
 
@@ -63,7 +71,13 @@ describe('validation', () => {
   it('turns query text into numbers before the service sees it', async () => {
     const { app, service } = build();
     await request(app).get('/api/farmers?q=ram&villageId=4&page=2').set('Cookie', as(2));
-    expect(service.list).toHaveBeenCalledWith({ q: 'ram', villageId: 4, page: 2, pageSize: 20, sort: 'name' });
+    expect(service.list).toHaveBeenCalledWith({
+      q: 'ram',
+      villageId: 4,
+      page: 2,
+      pageSize: 20,
+      sort: 'name',
+    });
   });
 
   it('refuses a page size over 100', async () => {
@@ -73,13 +87,19 @@ describe('validation', () => {
   });
 
   it('names each wrong field when creating a farmer', async () => {
-    const res = await request(build().app).post('/api/farmers').set('Cookie', as(2)).send({ fullName: '', phone: '123', villageId: 'x' });
+    const res = await request(build().app)
+      .post('/api/farmers')
+      .set('Cookie', as(2))
+      .send({ fullName: '', phone: '123', villageId: 'x' });
     expect(res.status).toBe(400);
     expect(Object.keys(res.body.fields).sort()).toEqual(['fullName', 'phone', 'villageId']);
   });
 
   it('creates with 201', async () => {
-    const res = await request(build().app).post('/api/farmers').set('Cookie', as(2)).send({ fullName: 'Ramesh Patel', phone: '9811111111', villageId: 4 });
+    const res = await request(build().app)
+      .post('/api/farmers')
+      .set('Cookie', as(2))
+      .send({ fullName: 'Ramesh Patel', phone: '9811111111', villageId: 4 });
     expect(res.status).toBe(201);
   });
 
@@ -96,7 +116,10 @@ describe('validation', () => {
   });
 
   it('refuses a field without a size unit', async () => {
-    const res = await request(build().app).post('/api/farmers/7/fields').set('Cookie', as(2)).send({ villageId: 4, label: 'A', enteredArea: '1' });
+    const res = await request(build().app)
+      .post('/api/farmers/7/fields')
+      .set('Cookie', as(2))
+      .send({ villageId: 4, label: 'A', enteredArea: '1' });
     expect(res.body.fields.enteredUnit).toBeDefined();
   });
 });

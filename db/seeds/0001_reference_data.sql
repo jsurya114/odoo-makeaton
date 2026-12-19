@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Reference data from the brief. Run after schema.sql.
--- Farmers, bookings and staff come from the Node seed script, which hashes passwords.
+-- Farmers, bookings and staff come from 0004_demo_data.sql.
 -- Values marked ASSUMPTION are not in the brief: confirm or change them.
 -- =====================================================================
 

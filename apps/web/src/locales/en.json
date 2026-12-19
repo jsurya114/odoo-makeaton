@@ -1,0 +1,63 @@
+{
+  "app": { "name": "Dharti Agri Rentals", "tagline": "Equipment for every season" },
+  "common": {
+    "loading": "Loading…",
+    "empty": "Nothing to show yet.",
+    "error": "Something went wrong.",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{current}} of {{total}}",
+    "pagination": "Pagination",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "language": "Language",
+    "english": "English",
+    "hindi": "Hindi",
+    "menu": "Open menu",
+    "closeMenu": "Close menu",
+    "signOut": "Sign out",
+    "retry": "Try again"
+  },
+  "auth": {
+    "title": "Welcome back",
+    "subtitle": "Sign in to manage your rental work.",
+    "role": "Account type",
+    "phone": "Mobile number",
+    "phoneError": "Enter a 10-digit mobile number starting with 6 to 9.",
+    "password": "Password",
+    "passwordError": "Enter a password.",
+    "pin": "PIN",
+    "pinError": "Enter a PIN.",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "signInError": "Unable to sign in. Check your details and try again.",
+    "partnerPendingAccess": "Your account does not have workspace access yet. Contact your administrator.",
+    "roles": { "staff": "Staff", "owner": "Owner", "operator": "Operator", "partner": "Partner" },
+    "loginMethods": { "staff": "Staff or owner", "operator": "Operator" }
+  },
+  "navigation": {
+    "home": "Overview",
+    "requests": "Requests",
+    "farmers": "Farmers",
+    "bookings": "Bookings",
+    "tools": "Tools desk",
+    "workshop": "Workshop",
+    "billing": "Billing and khata",
+    "outbox": "Outbox"
+  },
+  "shell": {
+    "workspace": "Rental workspace",
+    "dashboardTitle": "Your work, in one place",
+    "dashboardText": "Choose a section from the menu to get started."
+  },
+  "table": { "loading": "Loading rows", "empty": "No records found.", "error": "Could not load records." },
+  "status": {
+    "available": "Available",
+    "due": "Due",
+    "overdue": "Overdue",
+    "complete": "Complete",
+    "pending": "Pending",
+    "canceled": "Canceled"
+  },
+  "confirmDialog": { "title": "Please confirm", "description": "This action cannot be undone." }
+}

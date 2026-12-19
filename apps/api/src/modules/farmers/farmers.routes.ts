@@ -43,15 +43,25 @@ export function farmersRouter(service: FarmersService, authenticate: RequestHand
     res.json(await service.profile(id));
   });
 
-  router.get('/farmers/:id/fields', validate(idParamSchema, 'params'), validate(listQuerySchema, 'query'), async (req, res) => {
-    const { id } = req.validated?.params as IdParam;
-    res.json(await service.listFields(id, req.validated?.query as ListQuery));
-  });
+  router.get(
+    '/farmers/:id/fields',
+    validate(idParamSchema, 'params'),
+    validate(listQuerySchema, 'query'),
+    async (req, res) => {
+      const { id } = req.validated?.params as IdParam;
+      res.json(await service.listFields(id, req.validated?.query as ListQuery));
+    },
+  );
 
-  router.post('/farmers/:id/fields', validate(idParamSchema, 'params'), validate(fieldCreateSchema), async (req, res) => {
-    const { id } = req.validated?.params as IdParam;
-    res.status(201).json(await service.addField(id, req.validated?.body as FieldCreateInput));
-  });
+  router.post(
+    '/farmers/:id/fields',
+    validate(idParamSchema, 'params'),
+    validate(fieldCreateSchema),
+    async (req, res) => {
+      const { id } = req.validated?.params as IdParam;
+      res.status(201).json(await service.addField(id, req.validated?.body as FieldCreateInput));
+    },
+  );
 
   return router;
 }
