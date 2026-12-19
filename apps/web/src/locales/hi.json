@@ -55,7 +55,8 @@
     "tools": "उपकरण डेस्क",
     "workshop": "कार्यशाला",
     "billing": "बिल और खाता",
-    "outbox": "संदेश"
+    "outbox": "संदेश",
+    "jobs": "मेरा दिन"
   },
   "shell": {
     "workspace": "किराया कार्यक्षेत्र",
@@ -203,5 +204,68 @@
       "sent": "भेजा गया",
       "failed": "विफल"
     }
+  },
+  "jobs": {
+    "title": "मेरा दिन",
+    "job": "काम",
+    "count_one": "{{count}} काम",
+    "count_other": "{{count}} काम",
+    "day": "दिन",
+    "empty": "इस दिन कोई काम नहीं।",
+    "machine": "मशीन {{code}}",
+    "stages": {
+      "not_started": "शुरू नहीं",
+      "working": "काम चल रहा है",
+      "finished": "किसान की पुष्टि बाकी",
+      "confirmed": "पुष्टि हो गई"
+    },
+    "notFound": "काम नहीं मिला",
+    "notFoundText": "यह काम इस दिन आपकी सूची में नहीं है।",
+    "time": "समय",
+    "service": "काम",
+    "field": "खेत",
+    "machineLabel": "मशीन",
+    "phone": "किसान का फ़ोन",
+    "acres": "{{acres}} एकड़",
+    "meterStart": "शुरू में आवर मीटर",
+    "meterEnd": "अंत में आवर मीटर",
+    "meterNow": "मशीन में {{reading}} दिख रहा है",
+    "start": "काम शुरू करें",
+    "startedAt": "मीटर {{reading}} पर शुरू हुआ",
+    "finish": "काम पूरा करें",
+    "areaCovered": "जोता गया क्षेत्र (एकड़)",
+    "areaBooked": "बुक किया: {{acres}} एकड़",
+    "stuckMinutes": "फँसे रहने का समय (मिनट)",
+    "stuckReason": "मशीन क्यों फँसी?",
+    "evidence": "किसान को दिखाएँ",
+    "takePhoto": "खेत की फ़ोटो लें",
+    "retakePhoto": "फ़ोटो फिर से लें",
+    "photoAlt": "तैयार खेत",
+    "photoFirst": "पहले फ़ोटो लें।",
+    "handOver": "फ़ोन किसान को दें। वे काम देखकर पुष्टि करेंगे।",
+    "farmerConfirms": "किसान ने पुष्टि की",
+    "farmerDisagrees": "किसान सहमत नहीं",
+    "disputeNote": "किसान किससे सहमत नहीं है?",
+    "saveDispute": "सहेजें",
+    "disputed": "किसान सहमत नहीं: {{note}}",
+    "confirmedText": "किसान ने इस काम की पुष्टि कर दी।",
+    "billable": "बिल में",
+    "units": {
+      "hour": "घंटे",
+      "acre": "एकड़",
+      "day": "दिन"
+    },
+    "cash": "किसान से नकद",
+    "cashHelp": "केवल तब जब किसान ने खेत पर आपको पैसे दिए हों। दफ़्तर बाद में आपसे लेगा।",
+    "cashAmount": "राशि (₹)",
+    "cashSave": "नकद सहेजें",
+    "cashSaved": "नकद सहेजा गया।",
+    "fuel": "डीज़ल",
+    "fuelHelp": "{{code}} में डाला गया डीज़ल।",
+    "litres": "लीटर",
+    "fuelCost": "कीमत (₹)",
+    "engineHoursAtFill": "डीज़ल डालते समय आवर मीटर",
+    "fuelSave": "डीज़ल सहेजें",
+    "fuelSaved": "डीज़ल सहेजा गया।"
   }
 }

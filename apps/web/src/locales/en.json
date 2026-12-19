@@ -55,7 +55,8 @@
     "tools": "Tools desk",
     "workshop": "Workshop",
     "billing": "Billing and khata",
-    "outbox": "Outbox"
+    "outbox": "Outbox",
+    "jobs": "My day"
   },
   "shell": {
     "workspace": "Rental workspace",
@@ -203,5 +204,68 @@
       "sent": "Sent",
       "failed": "Failed"
     }
+  },
+  "jobs": {
+    "title": "My day",
+    "job": "Job",
+    "count_one": "{{count}} job",
+    "count_other": "{{count}} jobs",
+    "day": "Day",
+    "empty": "No jobs on this day.",
+    "machine": "Machine {{code}}",
+    "stages": {
+      "not_started": "Not started",
+      "working": "Working",
+      "finished": "Waiting for farmer",
+      "confirmed": "Confirmed"
+    },
+    "notFound": "Job not found",
+    "notFoundText": "This job is not on your list for this day.",
+    "time": "Time",
+    "service": "Work",
+    "field": "Field",
+    "machineLabel": "Machine",
+    "phone": "Farmer's phone",
+    "acres": "{{acres}} acres",
+    "meterStart": "Hour meter at start",
+    "meterEnd": "Hour meter at end",
+    "meterNow": "The machine shows {{reading}}",
+    "start": "Start job",
+    "startedAt": "Started at meter {{reading}}",
+    "finish": "Finish job",
+    "areaCovered": "Area covered (acres)",
+    "areaBooked": "Booked: {{acres}} acres",
+    "stuckMinutes": "Stuck time (minutes)",
+    "stuckReason": "Why was it stuck?",
+    "evidence": "Show the farmer",
+    "takePhoto": "Take a photo of the field",
+    "retakePhoto": "Take the photo again",
+    "photoAlt": "The finished field",
+    "photoFirst": "Take the photo first.",
+    "handOver": "Hand the phone to the farmer. They check the work and confirm.",
+    "farmerConfirms": "Farmer confirms",
+    "farmerDisagrees": "Farmer disagrees",
+    "disputeNote": "What does the farmer disagree with?",
+    "saveDispute": "Save",
+    "disputed": "Farmer disagrees: {{note}}",
+    "confirmedText": "The farmer confirmed this job.",
+    "billable": "Billed",
+    "units": {
+      "hour": "hours",
+      "acre": "acres",
+      "day": "days"
+    },
+    "cash": "Cash from the farmer",
+    "cashHelp": "Only if the farmer paid you in the field. The office receives it from you later.",
+    "cashAmount": "Amount (₹)",
+    "cashSave": "Save cash",
+    "cashSaved": "Cash saved.",
+    "fuel": "Diesel",
+    "fuelHelp": "Diesel put into {{code}}.",
+    "litres": "Litres",
+    "fuelCost": "Cost (₹)",
+    "engineHoursAtFill": "Hour meter at the fill",
+    "fuelSave": "Save diesel",
+    "fuelSaved": "Diesel saved."
   }
 }

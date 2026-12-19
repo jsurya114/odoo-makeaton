@@ -6,6 +6,7 @@ import {
   formatDate,
   formatInstantDate,
   formatInstantDateTime,
+  formatInstantTime,
   formatMoney,
   indiaLocalToInstant,
   instantToIndiaLocal,
@@ -131,5 +132,16 @@ describe('formatInstantDateTime', () => {
 
   it('keeps text it cannot read', () => {
     expect(formatInstantDateTime('soon')).toBe('soon');
+  });
+});
+
+describe('formatInstantTime', () => {
+  it('shows the clock time in India', () => {
+    expect(formatInstantTime('2026-12-19T10:42:00.000Z')).toBe('4:12 pm');
+    expect(formatInstantTime('2026-12-19T03:30:00.000Z')).toBe('9:00 am');
+  });
+
+  it('keeps text it cannot read', () => {
+    expect(formatInstantTime('soon')).toBe('soon');
   });
 });
