@@ -29,6 +29,7 @@ function build(maxFailures = 3, accountMax = 20) {
     limiter: createRateLimiter(maxFailures, 60_000),
     accountLimiter: createRateLimiter(accountMax, 60_000),
     hub: createEventHub(),
+    db: {} as never,
   });
 }
 const login = (app: ReturnType<typeof build>, phone: string, pin: string) => request(app).post('/api/auth/login').send({ phone, secret: pin });

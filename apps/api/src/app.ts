@@ -2,6 +2,8 @@
 
 import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
+import type { Kysely } from 'kysely';
+import type { Database } from './lib/db.ts';
 import type { RateLimiter } from './lib/rate-limit.ts';
 import type { EventHub } from './lib/sse.ts';
 import { requireAuth, type UserLoader } from './middleware/auth.ts';
@@ -9,6 +11,7 @@ import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import type { UserFinder } from './modules/auth/auth.queries.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { eventsRouter } from './modules/events/events.routes.ts';
+import { bookingsRouter } from './modules/bookings/bookings.routes.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
 
 export interface AppDeps {
@@ -19,6 +22,7 @@ export interface AppDeps {
   limiter: RateLimiter;
   accountLimiter: RateLimiter;
   hub: EventHub;
+  db: Kysely<Database>;
 }
 
 /** Without deps only /api/health is mounted, which is enough for tests of the error handling. */
@@ -34,6 +38,7 @@ export function createApp(deps?: AppDeps): Express {
   if (deps) {
     app.use('/api', authRouter(deps));
     app.use('/api', eventsRouter(deps.hub, requireAuth(deps.loadUser, deps.secret)));
+    app.use('/api', bookingsRouter(deps.db, requireAuth(deps.loadUser, deps.secret)));
     // Feature modules are mounted here as they land, for example app.use('/api', farmersRouter(db)).
   }
 

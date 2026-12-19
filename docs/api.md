@@ -25,6 +25,11 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | POST | `/auth/logout` | none | none |
 | GET | `/auth/me` | any signed-in user | none |
 | GET | `/events` | any signed-in user | none |
+| GET | `/availability` | owner, staff | PS-6, PS-7 |
+| POST | `/bookings` | owner, staff | PS-6, PS-7 |
+| GET | `/queue` | owner, staff | PS-8 |
+| POST | `/bookings/:id/queue-jump` | owner, staff | PS-8 |
+| GET | `/schedule` | owner, staff | PS-6 |
 
 Add each route here and below it in the same commit that adds the route.
 
@@ -58,6 +63,41 @@ Returns `200 { id, role }` for the signed-in user, or `401`.
 A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`. Payloads carry ids only; the screen refetches what changed.
 
 Events come from PostgreSQL `LISTEN/NOTIFY` on the channel `dharti_events`, so every API process sends them to its own open screens. A service publishes with `publish(db, { name, data })` from `lib/events.ts` after it writes.
+
+### GET /availability
+
+Query: `serviceId`, `villageId`, `startsAt` (ISO 8601 with offset), `hours` (0.5 to 12, in half hours).
+
+Returns what is free for the slot: `{ service, startsAt, endsAt, requirements: [{ machineType, quantity, options: [{ machineId, code, travelMinutes, hoursLeft }] }], operators: [{ operatorId, fullName }], bookable, problems }`.
+
+- A machine is listed only if it is available, has no live block overlapping the slot (including its travel), and has enough engine hours left before its service for the job (`hoursLeft`, `null` for machines with no engine).
+- `travelMinutes` is the drive from the village of the machine's previous job **that same day** (straight-line distance at 30 km/h, rounded up to 5 minutes). A machine with no earlier job that day starts from the depot with no travel. Both are assumptions until the owner gives real road times.
+- `bookable` is false, with a sentence in `problems`, when any needed machine type or the operator has none free.
+
+### POST /bookings
+
+Body: `{ farmerId, fieldId, serviceId, preferredDate, crop?, estimatedQuantity, slot?: { startsAt, hours } }`.
+
+Creates the booking, prices it from the rate card (the farmer group's own rate first, then the standard rate, for the preferred date) and files it under the season of that date, in one transaction.
+
+- Without `slot` the booking joins the queue: `201 { id, status: "queued", quotedRate, queuePosition }`.
+- With `slot` it also books one free machine for each type the service needs (a tractor and a rotavator for tractor work) and a free operator, then becomes `scheduled`: `201 { id, status: "scheduled", quotedRate, blocks: [{ machineId, code, startsAt, endsAt, travelMinutes }], operatorId }`. Each block starts early by the travel time.
+- `409 SLOT_NOT_FREE` with the reason ("No free tractor at that time") when the slot cannot be filled. `409 MACHINE_BUSY` or `OPERATOR_BUSY` when someone else took it a moment earlier, and `409 MACHINE_SERVICE_DUE` when the job would run a machine past its service. In every case nothing is saved.
+- `400 WRONG_FIELD` when the field belongs to another farmer; `400 NO_RATE` or `NO_SEASON` when the date has no rate or season; `404` for an unknown farmer or service.
+
+### GET /queue
+
+Query: `serviceId` (optional). Returns `{ items: [{ bookingId, serviceId, serviceName, position, farmerId, farmerName, villageName, preferredDate, queuedAt, priority, overrideReason }] }`. Within a service, higher priority first, then the time the farmer first asked.
+
+### POST /bookings/:id/queue-jump
+
+Body: `{ priority: 1..9, reason }`. Moves a queued booking up. The reason is required (at least 5 characters) and, with the staff member's id, is saved on the booking and written to `audit_log` (`action: "queue_jump"`, details with the reason and positions before and after) in the same transaction. Returns `{ bookingId, fromPosition, toPosition, priority }`. `409 NOT_QUEUED` if the booking is no longer waiting, `409 ALREADY_PRIORITISED` if it already has that priority or higher.
+
+### GET /schedule
+
+Query: `date` (`YYYY-MM-DD`, India time). Returns everything the booking board draws for that day: `{ date, machines: [{ id, code, type, status }], machineBlocks: [{ id, machineId, kind, bookingId, farmerName, villageName, startsAt, endsAt, travelMinutes, note }], operatorBlocks: [{ id, operatorId, operatorName, kind, bookingId, startsAt, endsAt, note }] }`. Cancelled blocks are left out.
+
+Creating a booking sends `schedule.changed` (scheduled) or `queue.changed` (queued), and a queue jump sends `queue.changed`, on `GET /events`.
 
 ## Errors from database rules
 

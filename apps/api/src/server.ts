@@ -23,6 +23,7 @@ const app = createApp({
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
+  db,
 });
 
 app.listen(config.PORT, () => {
