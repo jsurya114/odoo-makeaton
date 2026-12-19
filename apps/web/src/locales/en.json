@@ -254,12 +254,11 @@
     "areaBooked": "Booked: {{acres}} acres",
     "stuckMinutes": "Stuck time (minutes)",
     "stuckReason": "Why was it stuck?",
-    "evidence": "Show the farmer",
+    "evidence": "Photos of the finished work",
     "takePhoto": "Take a photo of the field",
     "retakePhoto": "Take the photo again",
     "photoAlt": "Photo {{number}} of the finished field",
     "photoFirst": "Take the photo first.",
-    "handOver": "Hand the phone to the farmer. They check the work and confirm.",
     "farmerConfirms": "Farmer confirms",
     "farmerDisagrees": "Farmer disagrees",
     "disputeNote": "What does the farmer disagree with?",
@@ -300,6 +299,8 @@
     "removeDescription": "The photo is deleted. You can add another one in its place.",
     "removeConfirm": "Remove",
     "photoRemoved": "Photo {{number}} removed.",
+    "savePhotos": "Save",
+    "photosSaved": "Photos saved.",
     "photoNotRemoved": "The photo was not removed. Check the signal and try again."
   },
   "board": {
