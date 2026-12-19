@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-brand-50: #f1f6ed;
+  --color-brand-100: #dce9d3;
+  --color-brand-600: #386b35;
+  --color-brand-700: #2c542b;
+  --color-ink: #1d2a21;
+  --color-muted: #68756b;
+  --color-canvas: #f5f7f2;
+  --color-surface: #ffffff;
+  --color-line: #dfe6dc;
+  --color-danger: #a83232;
+  --color-status-danger-bg: #fef2f2;
+  --color-warning: #8b5e12;
+  --color-status-warning-bg: #fffbeb;
+  --color-status-success-bg: #f1f6ed;
+  --color-status-neutral-bg: #f1f5f9;
+  --color-status-neutral-text: #334155;
+  --color-focus: #6b9a55;
+  --radius-card: 1rem;
+  --font-sans: 'Noto Sans Devanagari', sans-serif;
+}
+
+:root {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: var(--color-canvas);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+* {
+  box-sizing: border-box;
+}
+.login-card {
+  width: min(100%, 28rem);
+  max-width: calc(100vw - 2rem);
+}
+body {
+  min-width: 20rem;
+  min-height: 100vh;
+  margin: 0;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button,
+a,
+input,
+select {
+  outline-offset: 3px;
+}
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+}
