@@ -103,14 +103,11 @@ export function formatInstantDate(instant: string): string {
   return formatDate(parts);
 }
 
-/**
- * Formats a moment as the day and clock time in India: "2026-12-19T10:42:00.000Z" is "19 Dec 2026, 4:12 pm".
- * Used where the time of day matters, such as when a farmer called.
- */
-export function formatInstantDateTime(instant: string): string {
+/** Formats a moment as the clock time in India: "2026-12-19T10:42:00.000Z" is "4:12 pm". */
+export function formatInstantTime(instant: string): string {
   const time = new Date(instant);
   if (Number.isNaN(time.getTime())) return instant;
-  const clock = new Intl.DateTimeFormat('en-IN', {
+  return new Intl.DateTimeFormat('en-IN', {
     timeZone: 'Asia/Kolkata',
     hour: 'numeric',
     minute: '2-digit',
@@ -118,5 +115,13 @@ export function formatInstantDateTime(instant: string): string {
   })
     .format(time)
     .toLowerCase();
-  return `${formatInstantDate(instant)}, ${clock}`;
+}
+
+/**
+ * Formats a moment as the day and clock time in India: "2026-12-19T10:42:00.000Z" is "19 Dec 2026, 4:12 pm".
+ * Used where the time of day matters, such as when a farmer called.
+ */
+export function formatInstantDateTime(instant: string): string {
+  const time = formatInstantTime(instant);
+  return time === instant ? instant : `${formatInstantDate(instant)}, ${time}`;
 }

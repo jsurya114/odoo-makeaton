@@ -1,0 +1,17 @@
+# J-036: Operator phone screens
+
+- Date: 19 December 2026
+- Contributor/agent: Jayasurya, with Claude (AI-assisted)
+- Branch / issue / PR: `feat/operator-web` → `develop`; the screens half of issue #13 (the API is #42). Built on `feat/requests-web` (#52) for its India-time formatter and the card layout of the shared table, so it stays a draft until #52 merges.
+- Summary: Added "My day" for an operator: the day's jobs as large cards (time, farmer, village and field, service, machine, stage), and a job screen whose content follows the stage. Not started: read the hour meter and start. Working: end reading, area covered, stuck minutes and why, finish. Waiting for the farmer: photo of the field, hand the phone over, "Farmer confirms" or "Farmer disagrees" with a note. Confirmed: a summary with the billed quantity and rate. From the moment a job is started it also has a cash form (cash taken from the farmer in the field) and the diesel log for that job's machine. Signing in as an operator opens "My day"; the menu shows only that item for operators.
+- Decisions:
+  - **The same shared schemas run on the phone and in the API.** Each form picks its fields from `jobCardStartSchema`, `jobCardFinishSchema`, `jobCardDisputeSchema`, `fieldCashSchema` and `fuelFillSchema`, so the message beside a field is the one the API would send. API field errors (for example an impossible meter reading) are shown beside the field by one helper, `lib/form-errors.ts`.
+  - **The job screen reads the whole day in one request** (an operator has a handful of jobs) and finds its job there, so there is no new API route. The list screen pages at 20 as usual.
+  - **The day is the Indian day.** The date picker defaults to today in India, not the phone's zone, and times show in IST.
+  - **Photo from the camera.** The file input asks for the rear camera and accepts JPEG, PNG or WebP; the API checks the real file type. The picture is shown after the upload so the farmer sees what was saved, and Confirm stays off until a photo exists (the API would refuse it anyway).
+  - **The diesel log is part of the job.** An operator may only log diesel against their own job (the API refuses anything else), so the form lives on the job screen and sends that job's card and machine. There is no separate fuel list for operators; the API gives that to staff and the owner.
+  - **Two fields once shared an id.** The cash and diesel forms both had a field called `amount`, so one label pointed at the other box. They now have their own ids.
+- Not done, on purpose: staff and owner looking at an operator's day (the API allows it; there is no screen yet), a field-cash list for the office and a diesel list for staff, and offline drafts (#14).
+- Database and migrations: none.
+- Checks and results: `npm run check` passes. Tried in the browser at 375 px in Hindi, signed in as a demo operator: the day list, a bad meter reading refused, a start, stuck time without a reason refused, an impossible end reading refused by the API with its message beside the field, a finish (after moving the start time back to act out a real day), a photo shown after upload, Confirm enabled only after it, a dispute with an empty note refused and then saved, a confirmation showing "3.50 hours × ₹1,000", ₹1,500 cash saved, and a 25.5 L diesel fill saved against the job's machine.
+- Follow-ups: office screens for field cash handover and the diesel list; a day view for staff; the offline drafts in #14.
