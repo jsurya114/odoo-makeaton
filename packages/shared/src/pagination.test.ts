@@ -6,7 +6,7 @@ import {
   dateWindowQuerySchema,
   getOffset,
   listQuerySchema,
-} from '../src/pagination.js';
+} from './pagination.ts';
 
 describe('listQuerySchema', () => {
   it('supplies the standard first page and page size', () => {
