@@ -2,7 +2,7 @@
 
 **Pitch:** from a missed call to the mandi payment, one system where a machine can never be promised to two farmers, and every rupee on a bill traces back to a meter reading the farmer confirmed.
 
-**Decision:** Agri Equipment Rental. The database is ready and tested: `db/schema.sql` (34 tables, 9 views), `db/seed_reference.sql` (fleet, rates, seasons, Hindi messages) and `db/check_constraints.sql` (17 rules the database enforces, all passing on PostgreSQL 15).
+**Decision:** Agri Equipment Rental. The database is ready and tested: [`db/migrations/0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) (34 tables, 10 views), [`db/seeds/0001_reference_data.sql`](../db/seeds/0001_reference_data.sql) (fleet, rates, seasons, Hindi messages) and [`db/checks/check_constraints.sql`](../db/checks/check_constraints.sql) (17 rules the database enforces, all passing on PostgreSQL 15).
 
 The plan uses hours from the start (H+0:00). If you build from 9:00 to 17:00 like last round, H+0:00 is 9:00.
 
@@ -32,14 +32,19 @@ Real SMS or WhatsApp sending (the outbox stands in, as Odoo asks for minimal thi
 
 ## 2. Stack
 
-Same as last round, scaffolded fresh today: React 19 + Vite + Tailwind 4, Express 5, PostgreSQL 15 on port 5432, Prisma 7, Zod, JWT + bcrypt. Photos are saved to a local `uploads/` folder.
+**Confirmed on 19 December 2026.** PostgreSQL is the core: it enforces the rules, calculates the money in views and announces changes. The full table with the reason for each choice, and the rules for reuse, pagination, caching and UI, are in [Engineering standards §1](engineering-standards.md#1-stack).
 
-**The database schema is owned in SQL, not in Prisma.**
+| Layer | Choice |
+|---|---|
+| Database | PostgreSQL 15, local; numbered SQL migrations; Kysely + kysely-codegen |
+| API | Node 22, Express 5, strict TypeScript, Zod in `packages/shared`, pg-boss, `LISTEN/NOTIFY` → SSE, bcrypt + JWT cookie, multer to `uploads/` |
+| Web | React 19, Vite, React Router, TanStack Query, Tailwind 4, shadcn/ui, react-hook-form, Recharts, react-i18next, Noto Sans Devanagari, PWA (Dexie drafts as stretch) |
+| Messages and bills | `notification_outbox` and an outbox screen; HTML print pages |
+| Quality | Vitest, `db/checks/check_constraints.sql`, ESLint, Prettier, git hooks |
 
-1. Apply `schema.sql` and `seed_reference.sql`.
-2. Run `prisma db pull` and `prisma generate`. We tested this: Prisma reads all 34 tables and flags the exclusion constraints.
-3. Never let `prisma migrate dev` change these tables. Change `schema.sql` and pull again.
-4. Map database errors to HTTP in one error middleware. Check which property of the Prisma error carries the Postgres code during your first booking test.
+**Not used:** Neon, Supabase or any hosted database; Prisma or Drizzle; MSG91, WhatsApp, Exotel, Cloudinary, Razorpay; pdfkit; Redis, WebSockets, React Native; hosting.
+
+**Database errors become friendly messages in one error handler:**
 
 | Postgres code | Meaning | HTTP | Message to show |
 |---|---|---|---|
@@ -88,7 +93,7 @@ Fill in names by strength. Each person owns a vertical slice (API, screen and va
 
 | Role | Owner | Owns |
 |---|---|---|
-| A, lead: database and scheduling | Jasil | Schema, seed generator, Prisma, error mapping, availability and booking engine, queue, breakdown reassignment, dashboard queries, merges |
+| A, lead: database and scheduling | Jasil | Schema, migrations, seed generator, Kysely types, error mapping, availability and booking engine, queue, breakdown reassignment, dashboard queries, merges |
 | B: farmers and the field | | Server skeleton and auth, farmers and fields, request inbox, outbox, operator phone screen, photo upload, fuel log |
 | C: money and tools | | Rate lookup, bills from job cards, payments, khata, reminders, tools desk and deposit settlement, stretch money items |
 | D: screens and workshop | | React shell and theme, shared components, booking board screen, workshop screens, straw reaper follow-up, owner dashboard screen, demo video |
@@ -98,7 +103,7 @@ Fill in names by strength. Each person owns a vertical slice (API, screen and va
 | Time | A (lead) | B | C | D |
 |---|---|---|---|---|
 | H+0:00 to 0:20 | Everyone reads this plan and agrees what's in the MVP. Create the repo and `develop`. A applies the schema and seed and runs the check (17 PASS). | | | |
-| H+0:20 to 1:15 | Prisma pull and generate, error middleware, Node seed generator: 40 villages, 1,200 farmers, fields, staff, last season's history | Express skeleton, JWT login, role guard, farmer and field API with bigha conversion | Rate lookup (group rate first, then standard), bill builder from `job_card_billable`, khata API | React shell, theme, role menus, login, shared Table, Field, Badge, Modal, Toast |
+| H+0:20 to 1:15 | Workspace scaffold, migration runner, kysely-codegen, error middleware, Node seed generator: 40 villages, 1,200 farmers, fields, staff, last season's history | Express skeleton, JWT login, role guard, farmer and field API with bigha conversion | Rate lookup (group rate first, then standard), bill builder from `job_card_billable`, khata API | React shell, theme tokens, shadcn/ui, role menus, login, shared DataTable, FormField, StatusBadge, ConfirmDialog, Pagination, i18n |
 | **Checkpoint 1, H+1:15** | Merge into `develop`. Login works and farmers list from the database. | | | |
 | H+1:15 to 3:00 | Availability API (free machines and operators per slot, travel time from village coordinates), create booking with all its schedule rows in one transaction, queue and override with audit | Request inbox, call back, find or create farmer, booking, Hindi confirmation into the outbox, outbox screen | Tools desk: check out, check in, settlement slip, overdue list and reminder | Booking board screen with A: grid, queue panel, conflict toast |
 | **Checkpoint 2, H+3:00** | Scenes 1 and 2 work end to end. Merge `develop` into `main`. | | | |
@@ -119,7 +124,7 @@ Take breaks between checkpoints, not during them. If a slice is late at a checkp
 5. **Whitefly in August:** a sprayer comes back 3 days late with a cracked tank. The slip shows ₹900 late fee and ₹400 damage. The ₹1,000 deposit covers it, with ₹300 added to the khata.
 6. **The wheat harvest:** CH-01 is flagged 80 engine hours overdue for service. Report the snapped belt: the mechanic is alerted and the three waiting farmers get a Hindi message. Finishing a harvest sends the straw reaper offer.
 7. **The owner:** the dashboard shows profit and use per machine, idle machines, and dues by village, with a share link.
-8. **Close:** run `check_constraints.sql` live, and all 17 checks pass.
+8. **Close:** run `db/checks/check_constraints.sql` live, and all 17 checks pass.
 
 ## 7. Questions every one of us must be able to answer
 

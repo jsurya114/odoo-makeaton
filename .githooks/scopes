@@ -1,0 +1,47 @@
+# Allowed commit scopes, one per line (CONTRIBUTING.md §3.3).
+# To add one, also update the table in CONTRIBUTING.md in the same commit.
+
+# Apps and packages
+web
+api
+shared
+
+# Cross-cutting
+auth
+db
+ui
+validation
+realtime
+jobs
+i18n
+pwa
+cache
+
+# Repository
+deps
+config
+repo
+readme
+journal
+
+# Domain modules
+staff
+farmers
+fields
+requests
+bookings
+schedule
+queue
+machines
+operators
+job-cards
+fuel
+tools
+maintenance
+parts
+billing
+payments
+khata
+outbox
+dashboard
+reports

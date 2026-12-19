@@ -1,0 +1,40 @@
+#!/bin/sh
+# Push rules (CONTRIBUTING.md §1 and §6):
+#   - no direct pushes to main
+#   - no direct pushes to an existing develop (creating it once is allowed)
+#   - feature branches are named <type>/<kebab-case>
+#   - npm run check passes, once the workspace defines it
+set -eu
+
+ZERO="0000000000000000000000000000000000000000"
+TYPES="feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
+needs_check=false
+
+fail() { printf '\n✖ %s\n\n' "$1" >&2; exit 1; }
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  branch="${remote_ref#refs/heads/}"
+  [ "$branch" = "$remote_ref" ] && continue          # tags and other refs
+  [ "$local_sha" = "$ZERO" ] && continue             # branch deletion
+
+  case "$branch" in
+    main)
+      fail "Direct pushes to main are blocked. Open a pull request from develop into main." ;;
+    develop)
+      [ "$remote_sha" = "$ZERO" ] && continue        # first creation of develop
+      fail "Direct pushes to develop are blocked. Push a feature branch and open a pull request into develop." ;;
+  esac
+
+  if ! printf '%s' "$branch" | grep -Eq "^($TYPES)/[a-z0-9]+(-[a-z0-9]+)*$"; then
+    fail "Branch '$branch' must be named <type>/<kebab-case>, e.g. feat/booking-board.
+  Types: $(printf '%s' "$TYPES" | tr '|' ' '). Rename with: git branch -m <new-name>"
+  fi
+  needs_check=true
+done
+
+if [ "$needs_check" = true ] && [ -f package.json ] && grep -q '"check"[[:space:]]*:' package.json; then
+  printf '%s\n' 'Running npm run check before pushing...'
+  npm run check || fail "npm run check failed. Fix it before pushing."
+fi
+
+exit 0
