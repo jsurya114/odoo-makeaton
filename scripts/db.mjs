@@ -71,7 +71,20 @@ function run(dir, table) {
   if (count === 0) process.stdout.write(`${dir}: nothing to apply\n`);
 }
 
+// db:reset drops the whole public schema, so it only runs against a local database unless told otherwise.
+function assertSafeToReset() {
+  const host = new URL(url).hostname.replace(/^\[|\]$/g, '');
+  const local = ['localhost', '127.0.0.1', '::1', ''].includes(host);
+  if (!local && process.env.ALLOW_REMOTE_RESET !== '1') {
+    throw new Error(
+      `Refusing to reset "${host}": db:reset drops every table. It only runs on localhost. ` +
+        'To reset a remote database on purpose, run again with ALLOW_REMOTE_RESET=1.',
+    );
+  }
+}
+
 function resetDatabase() {
+  assertSafeToReset();
   psql(['-c', 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;']);
 }
 
@@ -84,8 +97,17 @@ const commands = {
     commands.seed();
   },
   check: () => {
-    // The check script rolls back, so it is safe on a seeded database.
-    process.stdout.write(psql(['-f', join(root, 'db/checks/check_constraints.sql')]));
+    // The check script rolls back, so it is safe on a seeded database. It reports a broken rule as a
+    // FAIL row and still ends normally, so the exit code is decided here from the rows.
+    const output = psql(['-f', join(root, 'db/checks/check_constraints.sql')]);
+    process.stdout.write(output);
+    const rows = output.split('\n');
+    const passed = rows.filter((line) => /^ PASS /.test(line)).length;
+    const failed = rows.filter((line) => /^ FAIL /.test(line)).length;
+    if (failed > 0 || passed === 0) {
+      process.stderr.write(`db:check failed: ${passed} passed, ${failed} failed\n`);
+      process.exit(1);
+    }
   },
 };
 

@@ -67,7 +67,7 @@ export type ToolCondition = "damaged" | "good" | "lost" | "worn";
 
 export type ToolKind = "battery_sprayer" | "water_pump";
 
-export type UserRole = "mechanic" | "office" | "operator" | "owner";
+export type UserRole = "operator" | "owner" | "partner" | "staff";
 
 export interface AppUser {
   created_at: Generated<Timestamp>;
@@ -349,7 +349,7 @@ export interface MaintenanceEvent {
   kind: MaintenanceKind;
   labour_cost: Generated<Numeric>;
   machine_id: number;
-  mechanic_id: Int8 | null;
+  mechanic_contact: string | null;
   reported_at: Generated<Timestamp>;
   reported_by: Int8;
   resolved_at: Timestamp | null;
