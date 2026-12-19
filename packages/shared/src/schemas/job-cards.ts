@@ -134,6 +134,8 @@ export interface OperatorJob {
   machineCode: string;
   machineEngineHours: string;
   jobCardId: number | null;
+  /** The card's start reading, once the job has started. Lets a phone that saved the day finish it offline. */
+  hourMeterStart: string | null;
   /** not_started, working, finished (waiting for the farmer) or confirmed. */
   stage: JobStage;
 }

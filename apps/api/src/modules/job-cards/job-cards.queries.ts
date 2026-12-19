@@ -85,6 +85,7 @@ const toJob = (row: Record<string, unknown>): OperatorJob => ({
   machineCode: String(row.machine_code),
   machineEngineHours: String(row.machine_engine_hours),
   jobCardId: row.job_card_id === null ? null : Number(row.job_card_id),
+  hourMeterStart: (row.hour_meter_start as string | null) ?? null,
   stage: stageOf(row),
 });
 
@@ -102,31 +103,34 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
       const { operator, day } = jobsWhere(filter);
       const rows = await db
         .selectFrom('operator_job')
+        // The start reading travels with the day, so a phone that saved the day can finish a started job offline.
+        .leftJoin('job_card as jc', 'jc.id', 'operator_job.job_card_id')
         .select([
-          'operator_id',
-          'booking_id',
-          'starts_at',
-          'ends_at',
-          'farmer_name',
-          'farmer_phone',
-          'field_label',
-          numberText('area_acres', 'area_acres'),
-          'village_name',
-          'village_name_hi',
-          'service_name',
-          'service_name_hi',
-          'billing_unit',
-          'machine_id',
-          'machine_code',
-          numberText('machine_engine_hours', 'machine_engine_hours'),
-          'job_card_id',
-          'job_ended_at',
-          'job_confirmed_at',
+          'operator_job.operator_id',
+          'operator_job.booking_id',
+          'operator_job.starts_at',
+          'operator_job.ends_at',
+          'operator_job.farmer_name',
+          'operator_job.farmer_phone',
+          'operator_job.field_label',
+          numberText('operator_job.area_acres', 'area_acres'),
+          'operator_job.village_name',
+          'operator_job.village_name_hi',
+          'operator_job.service_name',
+          'operator_job.service_name_hi',
+          'operator_job.billing_unit',
+          'operator_job.machine_id',
+          'operator_job.machine_code',
+          numberText('operator_job.machine_engine_hours', 'machine_engine_hours'),
+          'operator_job.job_card_id',
+          'operator_job.job_ended_at',
+          'operator_job.job_confirmed_at',
+          numberText<string | null>('jc.hour_meter_start', 'hour_meter_start'),
         ])
-        .where(sql<boolean>`(starts_at AT TIME ZONE 'Asia/Kolkata')::date = ${day}`)
-        .$call((qb) => (operator === undefined ? qb : qb.where('operator_id', '=', operator)))
-        .orderBy('starts_at')
-        .orderBy('booking_id')
+        .where(sql<boolean>`(operator_job.starts_at AT TIME ZONE 'Asia/Kolkata')::date = ${day}`)
+        .$call((qb) => (operator === undefined ? qb : qb.where('operator_job.operator_id', '=', operator)))
+        .orderBy('operator_job.starts_at')
+        .orderBy('operator_job.booking_id')
         .limit(page.pageSize)
         .offset(getOffset(page))
         .execute();

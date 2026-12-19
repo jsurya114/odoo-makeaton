@@ -16,8 +16,9 @@ import { FuelForm } from '../components/FuelForm';
 import { JobStageBadge } from '../components/JobStageBadge';
 import { StartJobForm } from '../components/StartJobForm';
 import { WHOLE_DAY, useJobCard, useJobs } from '../jobs.api';
+import { finishTarget } from '../offline/finish-target';
 import { draftStore } from '../offline/offline.db';
-import { useDrafts } from '../offline/use-offline';
+import { isNetworkError, useDrafts } from '../offline/use-offline';
 
 export function JobPage() {
   const { t, i18n } = useTranslation();
@@ -72,6 +73,11 @@ export function JobPage() {
   const startedOnPhone = waitingOnPhone && draft.start !== undefined && job.stage === 'not_started';
   const finishedOnPhone = waitingOnPhone && draft.finish !== undefined;
   const stage = job.stage;
+  // A started job is finished against its card. The day carries the card id and start reading, so this works
+  // without signal even if the job was never opened before.
+  const finishOn =
+    !draft?.failed && stage === 'working' && !finishedOnPhone ? finishTarget(job, cardData) : null;
+  const cardUnreachable = card.isError && isNetworkError(card.error);
   return (
     <section className="mx-auto grid max-w-2xl gap-6">
       <Link
@@ -172,12 +178,12 @@ export function JobPage() {
           />
         </dl>
       )}
-      {job.jobCardId !== null && card.isPending && (
+      {job.jobCardId !== null && card.isLoading && !finishOn && (
         <p role="status" className="text-sm text-muted">
           {t('common.loading')}
         </p>
       )}
-      {job.jobCardId !== null && card.isError && (
+      {job.jobCardId !== null && card.isError && !(cardUnreachable && finishOn) && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
           <p>{t('common.error')}</p>
           <button
@@ -189,9 +195,9 @@ export function JobPage() {
           </button>
         </div>
       )}
-      {cardData && !draft?.failed && stage === 'working' && !finishedOnPhone && (
+      {finishOn && (
         <div className="rounded-card border border-line bg-surface shadow-card p-4">
-          <FinishJobForm job={job} hourMeterStart={cardData.hourMeterStart} cardId={cardData.id} />
+          <FinishJobForm job={job} hourMeterStart={finishOn.hourMeterStart} cardId={finishOn.cardId} />
         </div>
       )}
       {cardData && stage === 'finished' && (
