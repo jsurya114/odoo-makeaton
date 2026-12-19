@@ -16,14 +16,19 @@ import type { VillagesService } from './villages.service.ts';
 export function villagesRouter(service: VillagesService, authenticate: RequestHandler): Router {
   const router = Router();
   // The same people who add farmers; the browser never calls the map service itself.
-  router.use('/villages', authenticate, requireRole('owner', 'staff'), noStore);
+  const frontDesk = [authenticate, requireRole('owner', 'staff'), noStore];
 
-  router.get('/villages/lookup', validate(villageLookupQuerySchema, 'query'), async (req, res) => {
-    const { q } = req.validated?.query as VillageLookupQuery;
-    res.json(await service.lookup(q));
-  });
+  router.get(
+    '/villages/lookup',
+    ...frontDesk,
+    validate(villageLookupQuerySchema, 'query'),
+    async (req, res) => {
+      const { q } = req.validated?.query as VillageLookupQuery;
+      res.json(await service.lookup(q));
+    },
+  );
 
-  router.post('/villages', validate(villageCreateSchema), async (req, res) => {
+  router.post('/villages', ...frontDesk, validate(villageCreateSchema), async (req, res) => {
     const { village, created } = await service.add(req.validated?.body as VillageCreateInput);
     res.status(created ? 201 : 200).json(village);
   });

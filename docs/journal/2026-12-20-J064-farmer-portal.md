@@ -1,0 +1,18 @@
+# J-064: Farmer portal
+
+- Date: 20 December 2026
+- Contributor/agent: Yadhu Krishna with Claude Code (AI-assisted)
+- Branch / issue / PR: `feat/farmer-portal` / #80 / PR to `develop`
+- Summary: A farmer signs in on the same login page and sees only their own records: khata, fields and bookings. They book a machine themselves, which joins the fair queue, and they look at the photos of the finished field and confirm the work or say what is wrong. New farmers make an account at `/signup`; the office gives a login or a new PIN from the farmer's profile. Once the office bills the confirmed work, the farmer sees the bill and what they owe, and reports a UPI payment with its amount and reference. The owner or staff accept or reject it at `/payments`.
+- Decisions:
+  - **No claiming of an existing khata.** There is no OTP in this project (no third-party services), so a phone number typed on the sign-up page proves nothing. A number that is already in the farmer book is refused there and gets its PIN from the office.
+  - **The farmer comes from the login.** No portal route takes a farmer id, every booking query is limited to that farmer, and another farmer's booking or job card answers "not found".
+  - **No slot for the farmer.** They ask for a day and join the queue like a caller, so the portal cannot jump the fair order. At most five bookings may wait at once.
+  - **Reused, not copied.** Booking rules, the profile, fields, job summary, photos and the confirm panel are the office's own code. The farmer's id is looked up by a function injected into the job card service.
+  - `GET /villages` is now open to everyone, because a farmer picks their village before having a login. It returns names and districts only.
+  - **A reported payment is a claim, not a payment.** It has its own table, because the khata view reads `payment`: a claim cannot change the khata by mistake. Accepting adds one ordinary payment in the same transaction, with the row locked, so two office users cannot both accept it.
+  - **A reference is used once, for good.** Unique indexes on claims and on UPI payments hold this, not only the API. A rejected reference stays used; if the farmer only typed the wrong amount, the office records the payment from the job's bill panel.
+  - **No more than is owed.** A farmer can report up to the khata balance less what is already waiting.
+- Database and migrations: `0010_farmer_accounts.sql` adds the `farmer` role and `farmer_account`, with two new check cases. `0011_payment_claims.sql` adds `payment_claim` and a unique index on UPI references in `payment`, with five new check cases; it stops if a database already holds one UPI reference twice. PR #75 also adds a migration numbered `0010`; whichever merges second renumbers its own.
+- Checks and results: `npm run check` passes. All API tests pass against PostgreSQL; the booking suite ran on a database without demo data, because it empties tables. The 80 database checks pass on an empty and on a seeded database. In the browser on demo data: gave a login, signed in as the farmer, booked, confirmed a job, reported two UPI payments, accepted one (the khata fell by that amount) and rejected the other (no change). Payment screens were checked in Hindi at phone width. Not tried in the browser: submitting the sign-up form, and viewing photos, because the demo data has no photo files.
+- Follow-ups: A farmer cannot cancel a booking in the portal yet; they call the office. A stranger can sign up with a phone number that is not theirs when it is not in the farmer book; the office sees the new farmer and can change the PIN.

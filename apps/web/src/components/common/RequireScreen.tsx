@@ -16,6 +16,10 @@ export const SCREEN_PATHS: Record<Screen, string> = {
   workshop: '/workshop',
   review: '/review',
   jobs: '/jobs',
+  myBookings: '/my',
+  myFields: '/my/fields',
+  myPayments: '/my/payments',
+  payments: '/payments',
 };
 
 export function RequireScreen({ screen }: { screen: Screen }) {

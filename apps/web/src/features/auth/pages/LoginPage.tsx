@@ -2,7 +2,7 @@
 // Every role signs in with the same form: the API reads the role from the database and returns it.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { ArrowRight, CalendarDays, Languages, ListOrdered, Lock, Phone } from 'lucide-react';
@@ -169,6 +169,12 @@ export function LoginPage() {
               {!isSubmitting && <ArrowRight className="size-5" aria-hidden />}
             </button>
           </form>
+          <p className="mt-6 text-center text-sm text-muted">
+            {t('portal.newFarmer')}{' '}
+            <Link to="/signup" className="font-semibold text-brand-700">
+              {t('portal.createAccount')}
+            </Link>
+          </p>
           <p className="mt-8 text-center text-xs text-muted">{t('auth.footer')}</p>
         </div>
       </section>

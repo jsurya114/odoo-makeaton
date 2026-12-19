@@ -10,6 +10,10 @@ import { createPhotoStorage } from './lib/uploads.ts';
 import { createEventHub } from './lib/sse.ts';
 import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
+import { hashSecret } from './modules/auth/auth.service.ts';
+import { createBooking } from './modules/bookings/bookings.service.ts';
+import { createFarmerPortalStore } from './modules/farmer-portal/farmer-portal.queries.ts';
+import { createFarmerPortalService } from './modules/farmer-portal/farmer-portal.service.ts';
 import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
 import { createMachinesStore } from './modules/machines/machines.queries.ts';
@@ -34,6 +38,8 @@ import { createInvoiceQueries } from './modules/billing/invoices.queries.ts';
 import { createInvoiceService } from './modules/billing/invoices.service.ts';
 import { createKhataQueries } from './modules/khata/khata.queries.ts';
 import { createKhataService } from './modules/khata/khata.service.ts';
+import { createPaymentClaimsStore } from './modules/payment-claims/payment-claims.queries.ts';
+import { createPaymentClaimsService } from './modules/payment-claims/payment-claims.service.ts';
 import { createPaymentQueries } from './modules/payments/payments.queries.ts';
 import { createPaymentService } from './modules/payments/payments.service.ts';
 import { createToolCheckoutQueries } from './modules/tools/tool-checkouts.queries.ts';
@@ -61,12 +67,16 @@ const villages = createVillagesService(
     : undefined,
 );
 
+const farmerPortalStore = createFarmerPortalStore(db);
+const invoiceQueries = createInvoiceQueries(db);
+
 const jobCards = createJobCardsService(
   createJobCardsStore(db),
   createPhotoStorage(config.UPLOAD_DIR),
   notify,
   () => new Date(),
   requests.offerStrawReaper,
+  farmerPortalStore.findFarmerId,
 );
 
 const app = createApp({
@@ -75,15 +85,31 @@ const app = createApp({
   secureCookie: process.env.NODE_ENV === 'production',
   findUser: createUserFinder(db),
   loadUser: createUserLoader(db),
-  invoices: createInvoiceService(createInvoiceQueries(db), notify),
+  invoices: createInvoiceService(invoiceQueries, notify),
   payments: createPaymentService(createPaymentQueries(db), notify),
   khata: createKhataService(createKhataQueries(db)),
+  paymentClaims: createPaymentClaimsService({
+    store: createPaymentClaimsStore(db),
+    findFarmerId: farmerPortalStore.findFarmerId,
+    findInvoice: invoiceQueries.get,
+    notify,
+  }),
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
   db,
   toolCheckouts,
   farmers,
+  farmerPortal: {
+    service: createFarmerPortalService({
+      store: farmerPortalStore,
+      farmers,
+      createBooking: (input, actor) => createBooking(db, input, actor),
+      hashSecret,
+      notify,
+    }),
+    signupLimiter: createRateLimiter(5, 60 * 60 * 1000),
+  },
   villages,
   outbox,
   requests,

@@ -2,8 +2,8 @@
 // screen calls, so a role never lands on a page whose data the server will refuse with 403.
 import type { UserRole } from './enums.ts';
 
-/** Office screens call owner and staff routes, the dashboard owner routes and the job screens operator routes.
- * Partners have none yet. */
+/** Office screens call owner and staff routes, the dashboard owner routes, the job screens operator routes and
+ * the portal screens the farmer's own routes. Partners have none yet. */
 export const SCREEN_ROLES = {
   home: ['owner', 'staff'],
   dashboard: ['owner'],
@@ -16,7 +16,13 @@ export const SCREEN_ROLES = {
   workshop: ['owner', 'staff'],
   // Confirming for the farmer, billing and payments are owner and staff routes.
   review: ['owner', 'staff'],
+  // Accepting or rejecting a payment a farmer reported.
+  payments: ['owner', 'staff'],
   jobs: ['operator'],
+  // The farmer's portal: their own bookings, fields and payments, never another farmer's.
+  myBookings: ['farmer'],
+  myFields: ['farmer'],
+  myPayments: ['farmer'],
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type Screen = keyof typeof SCREEN_ROLES;
@@ -29,5 +35,6 @@ export function canOpenScreen(role: UserRole, screen: Screen): boolean {
 export function homeScreen(role: UserRole): Screen | null {
   if (canOpenScreen(role, 'home')) return 'home';
   if (canOpenScreen(role, 'jobs')) return 'jobs';
+  if (canOpenScreen(role, 'myBookings')) return 'myBookings';
   return null;
 }

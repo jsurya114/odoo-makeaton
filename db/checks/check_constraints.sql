@@ -516,6 +516,43 @@ SELECT 'Hours left use the machine''s own interval, and the machine type''s when
        string_agg(code || ' left=' || hours_left, ', ' ORDER BY code)
 FROM machine_service_budget WHERE code IN ('OWN-100', 'OWN-TYPE');
 
+-- ---------- Migration 0010: farmer logins ----------
+INSERT INTO app_user (full_name, phone, role, password_hash) VALUES
+    ('Farmer Login A', '9000000081', 'farmer', 'test-hash'),
+    ('Farmer Login B', '9000000082', 'farmer', 'test-hash'),
+    ('Not A Farmer',   '9000000083', 'staff',  'test-hash');
+INSERT INTO farmer_account (user_id, farmer_id)
+SELECT u.id, (SELECT min(id) FROM farmer) FROM app_user u WHERE u.phone = '9000000081';
+
+SELECT pg_temp.expect_error('A farmer has at most one login',
+    $$INSERT INTO farmer_account (user_id, farmer_id)
+      SELECT id, (SELECT min(id) FROM farmer) FROM app_user WHERE phone = '9000000082'$$, '23505');
+SELECT pg_temp.expect_error('Only a user with the farmer role can be linked to a farmer',
+    $$INSERT INTO farmer_account (user_id, farmer_id)
+      SELECT id, (SELECT max(id) FROM farmer) FROM app_user WHERE phone = '9000000083'$$, '23503');
+
+-- ---------- Migration 0011: payments a farmer reports ----------
+INSERT INTO payment_claim (farmer_id, amount, reference) SELECT min(id), 100, 'CHECKREF0001' FROM farmer;
+INSERT INTO payment (farmer_id, amount, method, reference, received_by)
+SELECT (SELECT min(id) FROM farmer), 100, 'upi', 'CHECKREF0002', (SELECT min(id) FROM app_user);
+
+INSERT INTO check_result
+SELECT 'A payment waiting for the office does not change the khata', total_paid =
+       (SELECT coalesce(sum(p.amount), 0) FROM payment p WHERE p.farmer_id = fb.farmer_id), 'paid ' || total_paid
+FROM farmer_balance fb WHERE fb.farmer_id = (SELECT min(id) FROM farmer);
+
+SELECT pg_temp.expect_error('A UPI reference cannot be reported twice',
+    $$INSERT INTO payment_claim (farmer_id, amount, reference) SELECT max(id), 50, 'CHECKREF0001' FROM farmer$$, '23505');
+SELECT pg_temp.expect_error('A UPI reference cannot be recorded twice, even typed with spaces or small letters',
+    $$INSERT INTO payment (farmer_id, amount, method, reference, received_by)
+      SELECT (SELECT max(id) FROM farmer), 50, 'upi', 'checkref 0002', (SELECT min(id) FROM app_user)$$, '23505');
+SELECT pg_temp.expect_error('An accepted payment claim needs its payment',
+    $$UPDATE payment_claim SET status = 'accepted', reviewed_at = now(),
+        reviewed_by = (SELECT min(id) FROM app_user) WHERE reference = 'CHECKREF0001'$$, '23514');
+SELECT pg_temp.expect_error('A rejected payment claim needs a reason',
+    $$UPDATE payment_claim SET status = 'rejected', reviewed_at = now(),
+        reviewed_by = (SELECT min(id) FROM app_user) WHERE reference = 'CHECKREF0001'$$, '23514');
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='
