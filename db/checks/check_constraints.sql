@@ -124,8 +124,8 @@ SELECT pg_temp.expect_error('Farmer cannot confirm a job without the field photo
     FROM machine m, app_user u WHERE m.code = 'TR-01' AND u.phone = '9000000002' $q$, '23514');
 
 SELECT pg_temp.expect_error('Stuck time cannot exceed the meter reading', $q$
-    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, hour_meter_start, hour_meter_end, downtime_minutes, downtime_reason)
-    SELECT (SELECT min(id) FROM booking), m.id, u.id, '2026-06-20 06:00+05:30', 1200, 1201, 90, 'Stuck in black soil'
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end, downtime_minutes, downtime_reason)
+    SELECT (SELECT min(id) FROM booking), m.id, u.id, '2026-06-20 06:00+05:30', '2026-06-20 07:10+05:30', 1200, 1201, 90, 'Stuck in black soil'
     FROM machine m, app_user u WHERE m.code = 'TR-01' AND u.phone = '9000000002' $q$, '23514');
 
 SELECT pg_temp.expect_ok('Complete job card: 4.5 meter hours, 1 hour stuck in mud', $q$
@@ -152,6 +152,130 @@ SELECT pg_temp.expect_ok('SPR-01 back 3 days late with a cracked tank', $q$
         checked_in_by = (SELECT id FROM app_user WHERE phone = '9000000001')
     WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$);
 
+-- ---------- Scene 5: service hours and travel (migration 0003) ----------
+-- TR-03 has run 245 of its 250 hours since the last service: 5 hours left.
+UPDATE machine SET engine_hours = 1245, last_service_engine_hours = 1000 WHERE code = 'TR-03';
+
+SELECT pg_temp.expect_ok('TR-03 with 5 hours left takes a 4-hour job', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', b.id, '2026-06-24 06:00+05:30', '2026-06-24 10:00+05:30'
+    FROM machine m, booking b JOIN farmer f ON f.id = b.farmer_id
+    WHERE m.code = 'TR-03' AND f.phone = '9000000010' $q$);
+
+SELECT pg_temp.expect_error('TR-03 then refuses a 3-hour job: 1 hour left, counting the booked job', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', b.id, '2026-06-24 11:00+05:30', '2026-06-24 14:00+05:30'
+    FROM machine m, booking b JOIN farmer f ON f.id = b.farmer_id
+    WHERE m.code = 'TR-03' AND f.phone = '9000000011' $q$, '23514');
+
+SELECT pg_temp.expect_ok('TR-03 takes a 1-hour job that fits exactly; the 30-minute drive is not engine work', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at, travel_minutes)
+    SELECT m.id, 'job', b.id, '2026-06-24 14:00+05:30', '2026-06-24 15:30+05:30', 30
+    FROM machine m, booking b JOIN farmer f ON f.id = b.farmer_id
+    WHERE m.code = 'TR-03' AND f.phone = '9000000011' $q$);
+
+SELECT pg_temp.expect_error('TR-03 at 0 hours left refuses even a 30-minute job', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', b.id, '2026-06-25 06:00+05:30', '2026-06-25 06:30+05:30'
+    FROM machine m, booking b JOIN farmer f ON f.id = b.farmer_id
+    WHERE m.code = 'TR-03' AND f.phone = '9000000010' $q$, '23514');
+
+SELECT pg_temp.expect_ok('A service block can still go on TR-03', $q$
+    INSERT INTO machine_schedule (machine_id, kind, starts_at, ends_at, note)
+    SELECT id, 'service', '2026-06-25 08:00+05:30', '2026-06-25 12:00+05:30', '250-hour service'
+    FROM machine WHERE code = 'TR-03' $q$);
+
+SELECT pg_temp.expect_error('A service entry with no service block on the calendar is refused', $q$
+    INSERT INTO maintenance_event (machine_id, kind, reported_at, reported_by, engine_hours, description, resolved_at)
+    SELECT m.id, 'scheduled_service', '2026-07-10 08:00+05:30', u.id, 1245, 'Invented service', '2026-07-10 12:00+05:30'
+    FROM machine m, app_user u WHERE m.code = 'TR-03' AND u.phone = '9000000003' $q$, '23514');
+
+SELECT pg_temp.expect_error('A service reading ahead of the meter is refused', $q$
+    INSERT INTO maintenance_event (machine_id, kind, reported_at, reported_by, engine_hours, description, resolved_at)
+    SELECT m.id, 'scheduled_service', '2026-06-25 08:00+05:30', u.id, 1500, 'Reading too high', '2026-06-25 12:00+05:30'
+    FROM machine m, app_user u WHERE m.code = 'TR-03' AND u.phone = '9000000003' $q$, '23514');
+
+SELECT pg_temp.expect_ok('Logging the service resets TR-03''s budget', $q$
+    INSERT INTO maintenance_event (machine_id, kind, reported_at, reported_by, engine_hours, description, mechanic_contact, resolved_at)
+    SELECT m.id, 'scheduled_service', '2026-06-25 08:00+05:30', u.id, 1245, '250-hour service', 'Workshop mechanic', '2026-06-25 12:00+05:30'
+    FROM machine m, app_user u WHERE m.code = 'TR-03' AND u.phone = '9000000003' $q$);
+
+SELECT pg_temp.expect_ok('After its service TR-03 takes the 3-hour job', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', b.id, '2026-06-26 06:00+05:30', '2026-06-26 09:00+05:30'
+    FROM machine m, booking b JOIN farmer f ON f.id = b.farmer_id
+    WHERE m.code = 'TR-03' AND f.phone = '9000000011' $q$);
+
+SELECT pg_temp.expect_error('An overdue harvester cannot take a job', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', (SELECT min(id) FROM booking), '2026-10-20 07:00+05:30', '2026-10-20 09:00+05:30'
+    FROM machine m WHERE m.code = 'CH-01' $q$, '23514');
+
+-- TR-05 has 2 hours left; Suresh's second job overruns to 3 meter hours.
+UPDATE machine SET engine_hours = 1248, last_service_engine_hours = 1000 WHERE code = 'TR-05';
+INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, crop, preferred_date, queued_at, quoted_rate, estimated_quantity, created_by)
+SELECT f.id, fl.id, rs.id, s.id, 'soybean', DATE '2026-06-27', TIMESTAMPTZ '2026-06-26 07:00+05:30', 1000, 2,
+       (SELECT id FROM app_user WHERE phone = '9000000001')
+FROM farmer f JOIN field fl ON fl.farmer_id = f.id
+JOIN rental_service rs ON rs.code = 'tractor_rotavator'
+JOIN season s ON s.name = 'Kharif 2026'
+WHERE f.phone = '9000000011';
+
+SELECT pg_temp.expect_ok('A job card ending past the service moves TR-05''s meter to 1251', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
+    SELECT b.id, m.id, u.id, '2026-06-27 06:00+05:30', '2026-06-27 09:00+05:30', 1248, 1251
+    FROM booking b, machine m, app_user u
+    WHERE b.queued_at = '2026-06-26 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' $q$);
+
+SELECT pg_temp.expect_error('A mistyped end reading (12450 for a 3-hour job) is refused', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
+    SELECT b.id, m.id, u.id, '2026-06-28 06:00+05:30', '2026-06-28 09:00+05:30', 1251, 12450
+    FROM booking b, machine m, app_user u
+    WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
+
+SELECT pg_temp.expect_error('A start reading far ahead of the machine meter is refused', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
+    SELECT b.id, m.id, u.id, '2026-06-28 06:00+05:30', '2026-06-28 09:00+05:30', 12000, 12003
+    FROM booking b, machine m, app_user u
+    WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
+
+SELECT pg_temp.expect_error('An end reading with no end time is refused', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, hour_meter_start, hour_meter_end)
+    SELECT b.id, m.id, u.id, '2026-06-28 06:00+05:30', 1251, 1252
+    FROM booking b, machine m, app_user u
+    WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
+
+SELECT pg_temp.expect_error('After the overrun TR-05 refuses its next job until serviced', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', (SELECT min(id) FROM booking), '2026-06-28 06:00+05:30', '2026-06-28 07:00+05:30'
+    FROM machine m WHERE m.code = 'TR-05' $q$, '23514');
+
+SELECT pg_temp.expect_ok('Cancelling a booking frees its machine slot', $q$
+    UPDATE booking SET status = 'cancelled', cancel_reason = 'Rain'
+    WHERE id = (SELECT booking_id FROM machine_schedule ms JOIN machine m ON m.id = ms.machine_id
+                WHERE m.code = 'TR-03' AND ms.starts_at = '2026-06-26 06:00+05:30') $q$);
+
+SELECT pg_temp.expect_ok('The freed TR-03 slot can be booked again', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', b.id, '2026-06-26 06:00+05:30', '2026-06-26 09:00+05:30'
+    FROM machine m, booking b JOIN farmer f ON f.id = b.farmer_id
+    WHERE m.code = 'TR-03' AND f.phone = '9000000010' AND b.status <> 'cancelled' LIMIT 1 $q$);
+
+SELECT pg_temp.expect_ok('TR-04 booked 06:00-09:00 in the first village', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', (SELECT min(id) FROM booking), '2026-06-29 06:00+05:30', '2026-06-29 09:00+05:30'
+    FROM machine m WHERE m.code = 'TR-04' $q$);
+
+SELECT pg_temp.expect_error('TR-04 cannot start a 09:00 job 30 minutes away: the drive overlaps', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at, travel_minutes)
+    SELECT m.id, 'job', (SELECT max(id) FROM booking), '2026-06-29 08:30+05:30', '2026-06-29 11:00+05:30', 30
+    FROM machine m WHERE m.code = 'TR-04' $q$, '23P01');
+
+SELECT pg_temp.expect_error('Travel must fit inside its block', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at, travel_minutes)
+    SELECT m.id, 'job', (SELECT max(id) FROM booking), '2026-06-30 06:00+05:30', '2026-06-30 07:00+05:30', 90
+    FROM machine m WHERE m.code = 'TR-06' $q$, '23514');
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='
@@ -165,6 +289,10 @@ SELECT late_days, late_fee, damage_charge, deposit_amount, refund_due, shortfall
 
 \echo '== Service due by engine hours (expect harvesters 80 hours overdue) =='
 SELECT code, hours_since_service, service_interval_hours, hours_overdue, is_due FROM machine_service_due WHERE is_due;
+
+\echo '== Service budget (expect TR-01 meter at 1204.5 from its job card, TR-03 reset with 8 hours booked, TR-05 and CH-01 overdue) =='
+SELECT code, service_interval_hours, hours_since_service, planned_hours, hours_left
+FROM machine_service_budget WHERE code IN ('TR-01', 'TR-03', 'TR-05', 'CH-01') ORDER BY code;
 
 \echo '== Fair queue =='
 SELECT queue_position, booking_id, queued_at, queue_priority, queue_override_reason FROM booking_queue;

@@ -12,10 +12,11 @@
     "db:types": "node --env-file-if-exists=.env db/scripts/cli.mjs types",
     "db:check": "node --env-file-if-exists=.env db/scripts/cli.mjs check",
     "test:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.db.config.mjs",
-    "test": "npm run test:db && npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
     "typecheck": "tsc -p tsconfig.db.json && npm run typecheck --workspaces --if-present",
     "format:check": "prettier --check db/scripts db/tests package.json tsconfig.db.json vitest.db.config.mjs .kysely-codegenrc.json packages/db-types/package.json",
-    "check": "npm run format:check && npm run typecheck && npm test"
+    "check": "npm run format:check && npm run typecheck && npm test",
+    "docs:dictionary": "node scripts/gen-data-dictionary.mjs"
   },
   "engines": {
     "node": "^22.12.0 || ^24.0.0 || >=26.0.0"

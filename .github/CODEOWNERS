@@ -1,0 +1,3 @@
+# Only these two people review and merge. GitHub counts an approval on develop
+# only when it comes from an owner listed here (see CONTRIBUTING.md section 1).
+* @jsurya114 @jasilmeledath
