@@ -48,6 +48,31 @@ const MESSAGES: Record<string, Mapped> = {
     code: 'CANCEL_REASON',
     field: 'cancelReason',
   },
+  job_card_booking_id_key: {
+    message: 'This job already has a job card',
+    code: 'JOB_STARTED',
+    field: 'bookingId',
+  },
+  job_card_check: {
+    message: 'The end time must be after the start time',
+    code: 'BAD_END_TIME',
+    field: 'endedAt',
+  },
+  job_card_check1: {
+    message: 'The end reading cannot be lower than the start reading',
+    code: 'METER_ORDER',
+    field: 'hourMeterEnd',
+  },
+  job_card_area_covered_acres_check: {
+    message: 'The area must be more than 0',
+    code: 'BAD_AREA',
+    field: 'areaCoveredAcres',
+  },
+  job_card_operator_fkey: {
+    message: 'Only an operator can have a job card',
+    code: 'NOT_AN_OPERATOR',
+    field: 'operatorId',
+  },
   farmer_phone_check: {
     message: 'Enter a valid 10-digit Indian mobile number',
     code: 'BAD_PHONE',
