@@ -13,7 +13,7 @@ import { FieldCashForm } from '../components/FieldCashForm';
 import { FinishJobForm } from '../components/FinishJobForm';
 import { FuelForm } from '../components/FuelForm';
 import { JobStageBadge } from '../components/JobStageBadge';
-import { JobSummary } from '../components/JobSummary';
+import { JobSummary, Row } from '../components/JobSummary';
 import { StartJobForm } from '../components/StartJobForm';
 import { WHOLE_DAY, useJobCard, useJobs } from '../jobs.api';
 import { finishTarget } from '../offline/finish-target';
