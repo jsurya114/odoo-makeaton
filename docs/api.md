@@ -18,53 +18,63 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 
 ## Route map
 
-| Method | Path                             | Auth                   | Refs         |
-| ------ | -------------------------------- | ---------------------- | ------------ |
-| GET    | `/health`                        | none                   | none         |
-| POST   | `/auth/login`                    | none                   | none         |
-| POST   | `/auth/logout`                   | none                   | none         |
-| GET    | `/auth/me`                       | any signed-in user     | none         |
-| GET    | `/events`                        | any signed-in user     | none         |
-| GET    | `/farmers`                       | owner, staff           | PS-2         |
-| POST   | `/farmers`                       | owner, staff           | PS-2         |
-| GET    | `/farmers/:id`                   | owner, staff           | PS-2         |
-| GET    | `/farmers/:id/fields`            | owner, staff           | PS-2, PS-4   |
-| POST   | `/farmers/:id/fields`            | owner, staff           | PS-4         |
-| GET    | `/villages`                      | owner, staff           | PS-2         |
-| GET    | `/services`                      | owner, staff           | PS-6         |
-| GET    | `/availability`                  | owner, staff           | PS-6, PS-7   |
-| POST   | `/bookings`                      | owner, staff           | PS-6, PS-7   |
-| GET    | `/queue`                         | owner, staff           | PS-8         |
-| POST   | `/bookings/:id/queue-jump`       | owner, staff           | PS-8         |
-| GET    | `/schedule`                      | owner, staff           | PS-6         |
-| POST   | `/bookings/:id/cancel`           | owner, staff           | PS-10        |
-| POST   | `/bookings/:id/reschedule`       | owner, staff           | PS-10        |
-| POST   | `/operators/:id/leave`           | owner, staff           | PS-7         |
-| POST   | `/machines/:id/breakdown`        | owner, staff           | PS-21        |
-| GET    | `/tool-checkouts`                | owner, staff           | PS-16, PS-18 |
-| POST   | `/tool-checkouts`                | owner, staff           | PS-16        |
-| GET    | `/tool-checkouts/:id/settlement` | owner, staff           | PS-17        |
-| POST   | `/tool-checkouts/:id/return`     | owner, staff           | PS-16, PS-17 |
-| GET    | `/outbox`                        | owner, staff           | PS-5         |
-| POST   | `/outbox/:id/sent`               | owner, staff           | PS-5         |
-| POST   | `/outbox/:id/failed`             | owner, staff           | PS-5         |
-| GET    | `/requests`                      | owner, staff           | PS-1         |
-| POST   | `/requests/missed-call`          | owner, staff           | PS-1         |
-| POST   | `/requests`                      | owner, staff           | PS-1         |
-| POST   | `/requests/:id/call-back`        | owner, staff           | PS-1, PS-2   |
-| GET    | `/jobs`                          | owner, staff, operator | PS-11        |
-| POST   | `/job-cards`                     | operator               | PS-11        |
-| GET    | `/job-cards/:id`                 | owner, staff, operator | PS-11        |
-| POST   | `/job-cards/:id/finish`          | operator               | PS-11, PS-14 |
-| POST   | `/job-cards/:id/photo`           | operator               | PS-12        |
-| GET    | `/job-cards/:id/photo`           | owner, staff, operator | PS-12        |
-| POST   | `/job-cards/:id/confirm`         | operator               | PS-12        |
-| POST   | `/job-cards/:id/dispute`         | operator               | PS-12        |
-| POST   | `/field-cash`                    | operator               | none         |
-| GET    | `/field-cash`                    | owner, staff           | none         |
-| POST   | `/field-cash/:id/handover`       | owner, staff           | none         |
-| POST   | `/fuel`                          | owner, staff, operator | PS-15        |
-| GET    | `/fuel`                          | owner, staff           | PS-15        |
+| Method | Path                                  | Auth                   | Refs         |
+| ------ | ------------------------------------- | ---------------------- | ------------ |
+| GET    | `/health`                             | none                   | none         |
+| POST   | `/auth/login`                         | none                   | none         |
+| POST   | `/auth/logout`                        | none                   | none         |
+| GET    | `/auth/me`                            | any signed-in user     | none         |
+| GET    | `/events`                             | any signed-in user     | none         |
+| GET    | `/farmers`                            | owner, staff           | PS-2         |
+| POST   | `/farmers`                            | owner, staff           | PS-2         |
+| GET    | `/farmers/:id`                        | owner, staff           | PS-2         |
+| GET    | `/farmers/:id/fields`                 | owner, staff           | PS-2, PS-4   |
+| POST   | `/farmers/:id/fields`                 | owner, staff           | PS-4         |
+| GET    | `/villages`                           | owner, staff           | PS-2         |
+| GET    | `/villages/lookup`                    | owner, staff           | PS-2         |
+| POST   | `/villages`                           | owner, staff           | PS-2, PS-4   |
+| GET    | `/services`                           | owner, staff           | PS-6         |
+| GET    | `/availability`                       | owner, staff           | PS-6, PS-7   |
+| POST   | `/bookings`                           | owner, staff           | PS-6, PS-7   |
+| GET    | `/queue`                              | owner, staff           | PS-8         |
+| POST   | `/bookings/:id/queue-jump`            | owner, staff           | PS-8         |
+| GET    | `/schedule`                           | owner, staff           | PS-6         |
+| POST   | `/bookings/:id/cancel`                | owner, staff           | PS-10        |
+| POST   | `/bookings/:id/reschedule`            | owner, staff           | PS-10        |
+| POST   | `/operators/:id/leave`                | owner, staff           | PS-7         |
+| POST   | `/machines/:id/breakdown`             | owner, staff           | PS-21        |
+| GET    | `/tool-checkouts`                     | owner, staff           | PS-16, PS-18 |
+| POST   | `/tool-checkouts`                     | owner, staff           | PS-16        |
+| GET    | `/tool-checkouts/:id/settlement`      | owner, staff           | PS-17        |
+| POST   | `/tool-checkouts/:id/return`          | owner, staff           | PS-16, PS-17 |
+| GET    | `/outbox`                             | owner, staff           | PS-5         |
+| POST   | `/outbox/:id/sent`                    | owner, staff           | PS-5         |
+| POST   | `/outbox/:id/failed`                  | owner, staff           | PS-5         |
+| GET    | `/requests`                           | owner, staff           | PS-1         |
+| POST   | `/requests/missed-call`               | owner, staff           | PS-1         |
+| POST   | `/requests`                           | owner, staff           | PS-1         |
+| POST   | `/requests/:id/call-back`             | owner, staff           | PS-1, PS-2   |
+| POST   | `/requests/straw-reaper-offer`        | owner, staff           | PS-22        |
+| GET    | `/machines/service-due`               | owner, staff           | PS-19        |
+| GET    | `/spare-parts`                        | owner, staff           | PS-20        |
+| POST   | `/spare-parts/:id/purchases`          | owner, staff           | PS-20        |
+| GET    | `/dashboard`                          | owner                  | PS-29        |
+| GET    | `/dashboard/machines`                 | owner                  | PS-29        |
+| GET    | `/dashboard/dues`                     | owner                  | PS-29        |
+| GET    | `/jobs`                               | owner, staff, operator | PS-11        |
+| POST   | `/job-cards`                          | operator               | PS-11        |
+| GET    | `/job-cards/:id`                      | owner, staff, operator | PS-11        |
+| POST   | `/job-cards/:id/finish`               | operator               | PS-11, PS-14 |
+| POST   | `/job-cards/:id/photos`               | operator               | PS-12        |
+| GET    | `/job-cards/:id/photos`               | owner, staff, operator | PS-12        |
+| GET    | `/job-cards/:id/photos/:photoId/file` | owner, staff, operator | PS-12        |
+| POST   | `/job-cards/:id/confirm`              | operator, owner, staff | PS-12        |
+| POST   | `/job-cards/:id/dispute`              | operator, owner, staff | PS-12        |
+| POST   | `/field-cash`                         | operator               | none         |
+| GET    | `/field-cash`                         | owner, staff           | none         |
+| POST   | `/field-cash/:id/handover`            | owner, staff           | none         |
+| POST   | `/fuel`                               | owner, staff, operator | PS-15        |
+| GET    | `/fuel`                               | owner, staff           | PS-15        |
 
 Add each route here and below it in the same commit that adds the route.
 
@@ -74,7 +84,7 @@ Returns `200 { "status": "ok", "time": "<ISO 8601>" }`. Used by the demo and mon
 
 ### POST /auth/login
 
-Staff sign in with a password and operators with a PIN; both use the phone number as the user name.
+Staff sign in with a password and operators with a PIN; both use the phone number as the user name. The client sends no role: the login page has one form for every role, and the response's `role` decides where the app goes next.
 
 Request: `{ "phone": "9876543210", "secret": "…" }`. `phone` is 10 digits starting with 6 to 9. `secret` is 4 to 72 characters.
 
@@ -94,10 +104,7 @@ Returns `200 { id, role }` for the signed-in user, or `401`.
 
 ### GET /events
 
-A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `tools.changed`. Payloads carry ids only; the screen refetches what changed.
-A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `farmer.changed`, `outbox.changed`. Payloads carry ids only; the screen refetches what changed.
-A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `farmer.changed`, `outbox.changed`, `request.changed`. Payloads carry ids only; the screen refetches what changed.
-A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `farmer.changed`, `outbox.changed`, `request.changed`, `job-card.changed`, `field-cash.changed`, `fuel.changed`, `tools.changed`. Payloads carry ids only; the screen refetches what changed.
+A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `farmer.changed`, `outbox.changed`, `request.changed`, `job-card.changed`, `field-cash.changed`, `fuel.changed`, `tools.changed`, `parts.changed`. Payloads carry ids only; the screen refetches what changed.
 
 Events come from PostgreSQL `LISTEN/NOTIFY` on the channel `dharti_events`, so every API process sends them to its own open screens. A service publishes with `publish(db, { name, data })` from `lib/events.ts` after it writes.
 
@@ -153,9 +160,9 @@ Body: `{ from, to, note?, reassign? }`. Puts leave on the operator's calendar, s
 
 ### POST /machines/:id/breakdown
 
-Body: `{ description, startsAt?, hours? }` (starts now, 24 hours by default, at most 240). Records a breakdown in the workshop log and blocks the machine's calendar. Every booked job in that time moves to a free machine of the same type for the same hours (and the farmer gets the breakdown text in the outbox); a job with no replacement goes back in the queue at its original place and is listed in `backInQueue` with the farmer's name and phone so staff can call. Returns `201 { maintenanceEventId, machine, from, to, moved, backInQueue }`. `409 JOB_IN_PROGRESS` if the machine is in the middle of a job.
+Body: `{ description, startsAt?, hours? }` (starts now, 24 hours by default, at most 240). Records a breakdown in the workshop log and blocks the machine's calendar. Every booked job in that time moves to a free machine of the same type for the same hours (and the farmer gets the breakdown text in the outbox); a job with no replacement goes back in the queue at its original place and is listed in `backInQueue` with the farmer's name and phone so staff can call. Every active owner and staff member gets the `breakdown_alert` text in English, naming the machine, the village of its last job that day (or the yard), what broke and the engine hours, once per breakdown. Returns `201 { maintenanceEventId, machine, from, to, moved, backInQueue, alerted }`, where `alerted` counts those alerts. `409 JOB_IN_PROGRESS` if the machine is in the middle of a job.
 
-Messages are queued in `notification_outbox`; sending them is issue #12. Cancel and reschedule send `schedule.changed` and `queue.changed`, leave and breakdown send the same, on `GET /events`.
+Messages are queued in `notification_outbox`; sending them is issue #12. Cancel and reschedule send `schedule.changed` and `queue.changed`, leave and breakdown send the same (breakdown also sends `outbox.changed`), on `GET /events`.
 
 Creating a booking sends `schedule.changed` (scheduled) or `queue.changed` (queued), and a queue jump sends `queue.changed`, on `GET /events`.
 
@@ -171,6 +178,10 @@ Every farmers response sends `Cache-Control: no-store`, because it holds phone n
 
 **`GET /villages?q=&page=&pageSize=`** returns an offset page of `{ id, name, nameHi, districtName }` for the village pickers, ordered by name. `q` (two or more letters) matches the English or Hindi name, and `%` and `_` are searched as text. Staff and the owner only.
 
+**`GET /villages/lookup?q=`** searches OpenStreetMap for villages, hamlets and towns in India that are not saved yet, for the farmer form. `q` is 2 to 60 characters. Returns `{ available, items }`, at most 8 items of `{ key, name, districtId, districtName, stateName, latitude, longitude }`. `districtId` is set when the place is in one of our districts (matched by name) and is `null` otherwise; those come last and can't be saved. Places already in the `village` table are left out, because `GET /villages` lists them. The API calls Photon (`PLACE_SEARCH_URL`), never the browser: answers are cached for a day and calls are at least a second apart. When the search is switched off (`PLACE_SEARCH_URL=` empty), slow (over 4 seconds), busy or failing, the answer is `200` with `{ available: false, items: [] }`, so the picker keeps working from our own villages. Staff and the owner only; `Cache-Control: no-store`.
+
+**`POST /villages`** with `{ name, districtId, latitude, longitude }` saves a place picked from the map as a village and returns `201` with `{ id, name, nameHi, districtName }`. If the district already has a village with that name (in any case), it returns `200` with that village instead of a second one. A district we don't serve gives `400 BAD_DISTRICT` on `districtId`; coordinates outside India give `400` on `latitude` or `longitude`. Staff and the owner only.
+
 **`GET /farmers/:id/fields?page=&pageSize=`** returns an offset page of `{ id, villageId, label, areaAcres, enteredArea, enteredUnit }`.
 
 **`POST /farmers/:id/fields`** with `{ villageId, label, enteredArea, enteredUnit }` (`acre` or `bigha`) returns `201` and the saved field. The area is saved once in acres, converted with the village's district `acres_per_bigha`, and the entered size and unit are kept: `12` bigha in Indore saves as `"3.00"` acres. A result over 500 acres, or under 0.01 acre, gives `400 BAD_AREA` on `enteredArea`. A second field with the same name for one farmer gives `409 FIELD_NAME_TAKEN` on `label`.
@@ -183,8 +194,8 @@ An operator only ever sees and changes their own jobs: for another operator's jo
 **`GET /jobs?date=&operatorId=&page=&pageSize=`** returns an offset page of an operator's jobs for one business day (IST; today when `date` is left out), earliest first, from the `operator_job` view: `{ bookingId, operatorId, startsAt, endsAt, farmerName, farmerPhone, fieldLabel, areaAcres, villageName, serviceName, billingUnit, machineId, machineCode, machineEngineHours, jobCardId, hourMeterStart, stage }`. `hourMeterStart` is the job card's start reading once the job has started (null before), so a phone that saved the day can finish the job without signal. `stage` is `not_started`, `working`, `finished` (waiting for the farmer) or `confirmed`. An operator always gets their own day; staff and the owner see every operator, or one with `operatorId`.
 **`POST /job-cards`** with `{ bookingId, hourMeterStart, startedAt? }` starts the job on the machine of its schedule and returns `201` and the job card. `startedAt` is when the operator really started (an ISO time with a zone; now when left out); a time more than 5 minutes ahead or 7 days ago gives `400 BAD_START_TIME`. A job already started gives `409 JOB_STARTED`. `clientUuid` (a UUID the phone makes) is for starts saved without signal: sending the same one again for the same job returns the same card (`200`, nothing is added), and a UUID already used for another job gives `409 CLIENT_UUID_TAKEN`. It needs the `client_uuid` column on `job_card` (issue #4, PR #46).
 **`POST /job-cards/:id/finish`** with `{ hourMeterEnd, endedAt?, downtimeMinutes?, downtimeReason?, areaCoveredAcres }` finishes the job once. Stuck time needs a reason (on `downtimeReason`). The database refuses an end reading that is impossible for the time worked (`400 METER_IMPLAUSIBLE`) or stuck time longer than the meter hours (`400 DOWNTIME_TOO_LONG`); an end reading below the start gives `400 METER_ORDER`. A finished or confirmed job gives `409`.
-**`POST /job-cards/:id/photo`** takes `multipart/form-data` with one file in the part `photo` (JPEG, PNG or WebP, at most 5 MB) and keeps it as the finished-field photo. The type comes from the file's first bytes, not its name: anything else gives `400 BAD_PHOTO`, and a larger file `413 TOO_LARGE`. A new photo replaces the old one until the farmer confirms. **`GET /job-cards/:id/photo`** returns the image.
-**`POST /job-cards/:id/confirm`** records the farmer's confirmation on the operator's phone. It needs end readings and a photo first (`400 EVIDENCE_MISSING`). **`POST /job-cards/:id/dispute`** with `{ note }` records what the farmer disagrees with, and the job stays unconfirmed.
+**`POST /job-cards/:id/photos`** takes `multipart/form-data` with one file in the part `photo` (JPEG, PNG or WebP, at most 5 MB, nothing else in the form) and adds it to the job card. It answers `201` with `{ id, jobCardId, takenAt }`. The type comes from the file's first bytes, not its name: anything else gives `400 BAD_PHOTO`, and a larger file `413 TOO_LARGE`. A job card holds at most 10 photos (`409 TOO_MANY_PHOTOS`), and none can be added once the farmer confirmed (`409 JOB_CONFIRMED`). The first photo is the card's evidence (`job_card.finished_field_photo_path`), which the database needs before a confirmation. **`GET /job-cards/:id/photos`** lists them as a page, oldest first, and **`GET /job-cards/:id/photos/:photoId/file`** returns one image. An operator reads only their own cards' photos.
+**`POST /job-cards/:id/confirm`** records the farmer's confirmation, given on the operator's phone or to the office, who confirm for the farmer on the finished-jobs screen (owner and staff may call it too). Who confirmed or disputed, and in which role, is written to `audit_log` (`job_confirmed`, `job_disputed`) in the same transaction. It needs end readings and a photo first (`400 EVIDENCE_MISSING`). **`POST /job-cards/:id/dispute`** (same callers) with `{ note }` records what the farmer disagrees with, and the job stays unconfirmed. A job that is not finished gets `409 JOB_NOT_FINISHED`.
 A job card is `{ id, bookingId, machineId, machineCode, operatorId, startedAt, endedAt, hourMeterStart, hourMeterEnd, downtimeMinutes, downtimeReason, areaCoveredAcres, hasPhoto, farmerConfirmedAt, farmerDisputeNote, billableQuantity, billingUnit, quotedRate }`. A dispute note stays on the card after the farmer later confirms. `billableQuantity` appears once the farmer has confirmed, from the `job_card_billable` view: a 4.5-hour meter difference with 60 minutes stuck gives `"3.50"` hours at `"1000.00"`.
 **`POST /field-cash`** with `{ jobCardId, amount }` records cash the operator took from the farmer on site. **`GET /field-cash`** lists cash still with operators, oldest first, and **`POST /field-cash/:id/handover`** marks it handed over to the signed-in office user (`409 CASH_HANDED_OVER` if it already was). This is not a payment and does not change khata.
 **`POST /fuel`** with `{ machineId, jobCardId?, litres, amount, engineHoursAtFill }` logs a diesel fill. An operator must give their own job card, and its machine must match (`400 WRONG_MACHINE`); staff may log any fill. **`GET /fuel?machineId=&page=&pageSize=`** lists fills, newest first, for staff and the owner.
@@ -257,7 +268,33 @@ Calls, missed calls, voice notes and walk-ins wait here until staff call the far
 
 **`POST /requests/:id/call-back`** with `{ fullName?, villageId? }` records that staff called the farmer back. It uses the farmer who owns the caller's number; when there is none it needs both `fullName` and `villageId` (`400 FARMER_NEEDED` otherwise) and creates the farmer. It returns the request as `called_back` with `farmerId` set, and the screen then moves on to a booking. A request that is no longer `new` gives `409 REQUEST_HANDLED`; the person who handled it is recorded from the sign-in, never from the body.
 
+**`POST /requests/straw-reaper-offer`** with `{ bookingId }` follows a finished harvest (PS-22). It starts a `system_followup` request for the straw reaper, linked to the harvest by `parent_booking_id`, and queues the `straw_reaper_offer` message in the farmer's language. It answers `201 { request, created: true }`, or `200` with `created: false` when the harvest already has its follow-up; nothing is sent twice. A booking that is not a combine harvester job gives `409 NOT_A_HARVEST`, a harvest whose job card has no end time `409 HARVEST_NOT_FINISHED`, an unknown booking `404`. The job-cards module calls the same service method when a harvest job finishes.
+
 Every change sends the live event `request.changed` with `{ id }`.
+
+### Workshop: service due
+
+The response sends `Cache-Control: no-store`: service hours change as jobs finish.
+
+**`GET /machines/service-due?dueOnly=&page=&pageSize=`** returns an offset page of engines, the fewest hours left first: `{ machineId, code, machineType, status, engineHours, serviceIntervalHours, hoursSinceService, hoursOverdue, isDue, plannedHours, hoursLeft }`. The numbers come from the `machine_service_due` and `machine_service_budget` views, as decimal strings; `hoursLeft` counts hours already booked. `dueOnly=true` lists only engines at or past their service (CH-01 and CH-02 at 80 hours overdue in the demo data); `dueOnly` accepts only `true` or `false`.
+
+### Workshop: spare parts
+
+**`GET /spare-parts?reorderOnly=&q=&page=&pageSize=`** returns an offset page, parts to reorder first, then by part number: `{ id, partNo, name, machineType, onHand, reorderLevel, needsReorder, unitCost }`. Stock is the sum of movements (the `spare_part_stock` view). `q` matches the part number or name; `reorderOnly=true` lists only parts at or below their reorder level.
+
+**`POST /spare-parts/:id/purchases`** with `{ quantity, unitCost }` records parts that arrived (a `purchase` movement, by the signed-in user) and returns `201` with the part and its new stock. `quantity` is a whole number from 1 to 1000; `unitCost` has up to 2 decimals. An unknown part gives `404`. Sends `parts.changed` with `{ id }`.
+
+### Owner dashboard
+
+The owner's numbers for a period (PS-29). Only the owner may call these; every response sends `Cache-Control: no-store`, because it is money. Amounts and hours are decimal strings, calculated in SQL by `machine_profit_between` (migration `0007`) and `dues_by_village`.
+
+`period` is `today` (the default), `week` (the last 7 days, today included) or `season`. A season without `seasonId` is the season running today, or the latest one that has started. Days are calendar days in India. An unknown `seasonId`, or a season period before any season has started, gives `404 SEASON_NOT_FOUND`.
+
+**`GET /dashboard?period=&seasonId=`** returns `{ range, seasons, income, runningCost, profit, bookedHours, jobs, machines, idleMachines, amountOwed, farmersOwing, villagesOwing }`. `range` is `{ period, from, until, season }`; `seasons` lists the six latest seasons that have started, for the picker. `runningCost` is diesel, repairs and other machine costs. A machine is idle when it has no job on the calendar and no meter hours in the period; retired machines are left out of `machines` and `idleMachines`. The dues are today's khata, whatever the period.
+
+**`GET /dashboard/machines?period=&seasonId=&idleOnly=&page=&pageSize=`** returns an offset page of `{ id, code, machineType, status, income, dieselCost, repairCost, otherCost, profit, hoursWorked, bookedHours, jobs }`, the highest profit first. `hoursWorked` is engine meter hours (0 for an implement); `bookedHours` is job time on the calendar, travel left out. `idleOnly=true` lists only idle machines.
+
+**`GET /dashboard/dues?page=&pageSize=`** returns an offset page of villages that owe money, the largest amount first: `{ id, name, nameHi, farmersOwing, amountOwed }`.
 
 ## Errors from database rules
 

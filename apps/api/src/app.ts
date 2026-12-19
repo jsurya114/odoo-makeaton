@@ -21,8 +21,12 @@ import { eventsRouter } from './modules/events/events.routes.ts';
 import { bookingsRouter } from './modules/bookings/bookings.routes.ts';
 import { farmersRouter } from './modules/farmers/farmers.routes.ts';
 import type { FarmersService } from './modules/farmers/farmers.service.ts';
+import { villagesRouter } from './modules/farmers/villages.routes.ts';
+import type { VillagesService } from './modules/farmers/villages.service.ts';
 import { fieldCashRouter } from './modules/field-cash/field-cash.routes.ts';
 import type { FieldCashService } from './modules/field-cash/field-cash.service.ts';
+import { dashboardRouter } from './modules/dashboard/dashboard.routes.ts';
+import type { DashboardService } from './modules/dashboard/dashboard.service.ts';
 import { fuelRouter } from './modules/fuel/fuel.routes.ts';
 import type { FuelService } from './modules/fuel/fuel.service.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
@@ -33,6 +37,10 @@ import { outboxRouter } from './modules/outbox/outbox.routes.ts';
 import type { OutboxService } from './modules/outbox/outbox.service.ts';
 import { requestsRouter } from './modules/requests/requests.routes.ts';
 import type { RequestsService } from './modules/requests/requests.service.ts';
+import { maintenanceRouter } from './modules/maintenance/maintenance.routes.ts';
+import type { MaintenanceService } from './modules/maintenance/maintenance.service.ts';
+import { partsRouter } from './modules/parts/parts.routes.ts';
+import type { PartsService } from './modules/parts/parts.service.ts';
 
 export interface AppDeps {
   secret: string;
@@ -51,12 +59,16 @@ export interface AppDeps {
   db?: Kysely<Database>;
   /** Each feature module is optional here so its tests mount only what they need. */
   farmers?: FarmersService;
+  villages?: VillagesService;
   toolCheckouts?: ToolCheckoutService;
   outbox?: OutboxService;
   requests?: RequestsService;
   jobCards?: JobCardsService;
   fieldCash?: FieldCashService;
   fuel?: FuelService;
+  maintenance?: MaintenanceService;
+  parts?: PartsService;
+  dashboard?: DashboardService;
 }
 
 /** Without deps only /api/health is mounted, which is enough for tests of the error handling. */
@@ -87,6 +99,7 @@ export function createApp(deps?: AppDeps): Express {
       app.use('/api', khataRouter({ service: deps.khata, loadUser: deps.loadUser, secret: deps.secret }));
     app.use('/api', eventsRouter(deps.hub, requireAuth(deps.loadUser, deps.secret)));
     const authenticate = requireAuth(deps.loadUser, deps.secret);
+    if (deps.villages) app.use('/api', villagesRouter(deps.villages, authenticate));
     if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
     if (deps.db) app.use('/api', bookingsRouter(deps.db, authenticate));
     if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));
@@ -95,6 +108,9 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.jobCards) app.use('/api', jobCardsRouter(deps.jobCards, authenticate));
     if (deps.fieldCash) app.use('/api', fieldCashRouter(deps.fieldCash, authenticate));
     if (deps.fuel) app.use('/api', fuelRouter(deps.fuel, authenticate));
+    if (deps.maintenance) app.use('/api', maintenanceRouter(deps.maintenance, authenticate));
+    if (deps.parts) app.use('/api', partsRouter(deps.parts, authenticate));
+    if (deps.dashboard) app.use('/api', dashboardRouter(deps.dashboard, authenticate));
     // Feature modules are mounted here as they land.
   }
 

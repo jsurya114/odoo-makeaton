@@ -11,6 +11,7 @@ import { sql } from 'kysely';
 import type { Database } from '../../lib/db.ts';
 import { withTransaction } from '../../lib/db.ts';
 import { HttpError } from '../../lib/http-error.ts';
+import { containsPattern } from '../../lib/search.ts';
 import { assertToolUsable } from './tools.rules.ts';
 
 export interface ToolCheckoutTerms {
@@ -188,7 +189,7 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
       }
 
       if (query.q) {
-        const escaped = `%${query.q.replace(/[\\%_]/g, '\\$&')}%`;
+        const escaped = containsPattern(query.q);
         itemsQuery = itemsQuery.where((expression) =>
           expression.or([
             expression('t.code', 'ilike', escaped),

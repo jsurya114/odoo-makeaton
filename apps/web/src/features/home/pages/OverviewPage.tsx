@@ -2,7 +2,7 @@
 // Every number comes from the live API (schedule, queue, khata, requests, outbox); nothing here is made up.
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   CalendarDays,
@@ -32,8 +32,6 @@ import { useTopDues } from '../home.api';
 export function OverviewPage() {
   const { t } = useTranslation();
   const { data: session } = useCurrentUser();
-  // An operator's home is their day of jobs.
-  if (session?.user.role === 'operator') return <Navigate to="/jobs" replace />;
   const name = session?.user.fullName?.split(' ')[0];
   return (
     <div className="grid gap-6">

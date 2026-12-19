@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { canOpenScreen, homeScreen, SCREEN_ROLES, type Screen } from './access.ts';
+import { USER_ROLES } from './enums.ts';
+
+const OFFICE_SCREENS: Screen[] = ['home', 'bookings', 'farmers', 'requests', 'outbox', 'workshop', 'review'];
+
+describe('screen access', () => {
+  it('opens the office screens to the owner and staff only, as their API routes allow', () => {
+    for (const screen of OFFICE_SCREENS) {
+      expect(canOpenScreen('owner', screen)).toBe(true);
+      expect(canOpenScreen('staff', screen)).toBe(true);
+      expect(canOpenScreen('operator', screen)).toBe(false);
+    }
+  });
+
+  it('opens the dashboard to the owner only, as its API routes allow', () => {
+    expect(canOpenScreen('owner', 'dashboard')).toBe(true);
+    expect(canOpenScreen('staff', 'dashboard')).toBe(false);
+    expect(canOpenScreen('operator', 'dashboard')).toBe(false);
+  });
+
+  it('opens the job screens to operators only, because starting and finishing a job is operator-only', () => {
+    expect(canOpenScreen('operator', 'jobs')).toBe(true);
+    expect(canOpenScreen('owner', 'jobs')).toBe(false);
+    expect(canOpenScreen('staff', 'jobs')).toBe(false);
+  });
+
+  it('opens nothing to a partner, who has no permissions yet', () => {
+    for (const screen of Object.keys(SCREEN_ROLES) as Screen[]) {
+      expect(canOpenScreen('partner', screen)).toBe(false);
+    }
+    expect(homeScreen('partner')).toBeNull();
+  });
+
+  it('sends each role to a home screen it may open', () => {
+    expect(homeScreen('owner')).toBe('home');
+    expect(homeScreen('staff')).toBe('home');
+    expect(homeScreen('operator')).toBe('jobs');
+    for (const role of USER_ROLES) {
+      const home = homeScreen(role);
+      if (home) expect(canOpenScreen(role, home)).toBe(true);
+    }
+  });
+});

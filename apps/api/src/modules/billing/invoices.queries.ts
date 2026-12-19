@@ -211,6 +211,8 @@ export function createInvoiceQueries(db: Kysely<Database>) {
                 ? [
                     {
                       invoice_id: inserted.id,
+                      // Linked to the job, so machine_profit counts it as that machine's income.
+                      job_card_id: line.jobCardId,
                       description: `${line.description} - न्यूनतम शुल्क समायोजन`,
                       quantity: '1',
                       unit: 'item' as const,
