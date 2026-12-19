@@ -2,12 +2,12 @@
 
 | Field             | Value                                                                                                                                                                                                                           |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Version           | 0.7                                                                                                                                                                                                                             |
+| Version           | 0.8                                                                                                                                                                                                                             |
 | Owner             | Database owner (Jasil M)                                                                                                                                                                                                        |
 | Last updated      | 20 December 2026                                                                                                                                                                                                                |
 | Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql), and [`0007_dashboard_periods.sql`](../db/migrations/0007_dashboard_periods.sql): 35 tables and 12 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 69 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql), [`0007_dashboard_periods.sql`](../db/migrations/0007_dashboard_periods.sql), [`0008_job_card_photos.sql`](../db/migrations/0008_job_card_photos.sql), [`0009_machine_service_interval.sql`](../db/migrations/0009_machine_service_interval.sql), and [`0010_partner_equipment.sql`](../db/migrations/0010_partner_equipment.sql): 40 tables and 14 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 85 check cases.
 
 This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
 
@@ -266,6 +266,22 @@ erDiagram
         uuid token PK
         bigint created_by FK
     }
+    partner {
+        bigint user_id PK, FK
+        user_role user_role FK
+        integer village_id FK
+    }
+    partner_equipment {
+        integer id PK
+        bigint partner_id FK
+        smallint machine_type_id FK
+        bigint reviewed_by FK
+    }
+    partner_payout {
+        bigint id PK
+        bigint partner_id FK
+        bigint recorded_by FK
+    }
 
     %% People and places
     district ||..o{ village : "district_id"
@@ -345,6 +361,16 @@ erDiagram
     message_template ||..o{ notification_outbox : "template_code, language"
     app_user |o..o{ audit_log : "actor_id"
     app_user ||..o{ report_share : "created_by"
+
+    %% Partners and their equipment
+    app_user ||..o| partner : "user_id, user_role"
+    village |o..o{ partner : "village_id"
+    partner ||..o{ partner_equipment : "partner_id"
+    machine_type ||..o{ partner_equipment : "machine_type_id"
+    app_user |o..o{ partner_equipment : "reviewed_by"
+    partner_equipment |o..o{ machine : "partner_equipment_id"
+    partner ||..o{ partner_payout : "partner_id"
+    app_user ||..o{ partner_payout : "recorded_by"
 ```
 
 ### Composite keys and relationship limits
@@ -481,3 +507,20 @@ Update the diagram, relationship notes, and view list in the same change as each
 | `check_machine_service_budget()`                | Function | The booking rule that refuses a job past the next service uses the same interval, so a machine with a shorter interval is refused sooner.                         |
 
 **Rule for the machines module:** a service is recorded as a `service` block on the machine calendar plus a resolved `scheduled_service` maintenance event, in one transaction, because `check_scheduled_service` requires both. The reading must lie between the last service and the meter.
+
+## Migration 0010: partners lend their equipment
+
+[`0010_partner_equipment.sql`](../db/migrations/0010_partner_equipment.sql) covers [issue #73](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/73). A partner signs up, lists the machines they own, and the owner or staff approve each listing before it can be booked.
+
+| Object                                                                   | Kind    | Rule it enforces                                                                                                                                                                                                   |
+| ------------------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `partner`                                                                | Table   | One row per partner user: village and UPI id for payouts. `(user_id, user_role)` references `app_user (id, role)` with `user_role = 'partner'`, so only a partner can be one.                                      |
+| `partner_equipment`                                                      | Table   | A listing: type, make and model, quantity 1 to 20, year, registration number, condition, and for an engine the meter and last service. The last service lies within the meter and not after the day it was listed. |
+| `review_names_reviewer`, `approval_sets_share`, `rejection_is_explained` | Checks  | A reviewed listing names who reviewed it and when; an approval carries the partner's share (above 0, at most 100%); a rejection carries a reason.                                                                  |
+| `equipment_meter_needs_engine`, `equipment_review_is_final`              | Trigger | A meter or service only on a type with an engine; once approved or rejected, a listing and its share never change, so past earnings never move.                                                                    |
+| `machine.partner_equipment_id`                                           | Column  | Each unit of an approved listing is one ordinary machine, so booking, service due and the dashboard need no change. Empty for our own fleet.                                                                       |
+| `partner_payout`                                                         | Table   | Money paid to a partner: amount above 0, date, method, and a reference unless paid in cash (`payout_has_reference`).                                                                                               |
+| `partner_wallet_line`                                                    | View    | Each line of a valid bill for a job a partner machine worked on: the line is split evenly between the machines on that job, and the partner earns their share of their machine's part. A void bill earns nothing.  |
+| `partner_wallet`                                                         | View    | Per partner: earned, paid out, and the balance (earned less paid out).                                                                                                                                             |
+
+**Rule for the partners module:** approving creates the machine rows and marks the listing approved in one transaction, and a payout is refused when it is more than the balance, checked with the partner row locked so two payouts at once cannot overdraw it.

@@ -152,6 +152,16 @@ FROM (VALUES
     ('Harish Mukati',      '9000000039', 'operator', 180,  true)
 ) AS u(full_name, phone, role, wage, active);
 
+-- The partner Mahesh lends his tractor through us; it waits for the office to approve it (migration 0010).
+INSERT INTO partner (user_id, village_id, upi_id)
+SELECT pg_temp.demo_user('9000000023'), v.id, 'mahesh.patidar@upi' FROM village v WHERE v.name = 'Rau';
+
+INSERT INTO partner_equipment (partner_id, machine_type_id, make_model, quantity, purchase_year, registration_no,
+                               condition, engine_hours, last_service_on, last_service_engine_hours, notes)
+SELECT pg_temp.demo_user('9000000023'), mt.id, 'Mahindra 575 DI', 1, 2021, 'MP09 AB 4521',
+       'good', 2150.0, pg_temp.demo_today() - 20, 2010.0, 'Comes with a trolley hitch'
+FROM machine_type mt WHERE mt.code = 'tractor';
+
 -- ---------- Farmers ----------
 -- The demo script's farmers first, by name and field.
 INSERT INTO farmer (full_name, phone, village_id, preferred_language, created_at)
