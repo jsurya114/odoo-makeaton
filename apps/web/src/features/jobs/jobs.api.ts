@@ -2,8 +2,6 @@
 // Everything refreshes on a mutation and on the live job-card.changed event.
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  FieldCashInput,
-  FieldCashItem,
   FuelFillInput,
   FuelFillItem,
   JobCardDisputeInput,
@@ -116,12 +114,6 @@ export function useDisputeJob(cardId: number) {
   return useMutation({
     mutationFn: (input: JobCardDisputeInput) => postJson<JobCardItem>(`/job-cards/${cardId}/dispute`, input),
     onSuccess: refresh,
-  });
-}
-
-export function useRecordCash() {
-  return useMutation({
-    mutationFn: (input: FieldCashInput) => postJson<FieldCashItem>('/field-cash', input),
   });
 }
 

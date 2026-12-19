@@ -286,11 +286,6 @@
       "acre": "acres",
       "day": "days"
     },
-    "cash": "Cash from the farmer",
-    "cashHelp": "Only if the farmer paid you in the field. The office receives it from you later.",
-    "cashAmount": "Amount (₹)",
-    "cashSave": "Save cash",
-    "cashSaved": "Cash saved.",
     "fuel": "Diesel",
     "fuelHelp": "Diesel put into {{code}}.",
     "litres": "Litres",
