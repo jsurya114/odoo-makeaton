@@ -1,4 +1,5 @@
 // Requests: query keys, queries and mutations. The inbox refreshes on mutations and on the live request.changed event.
+import { indiaLocalToInstant } from '@dharti/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CallBackInput,
@@ -38,9 +39,13 @@ export function useLogContact() {
   const queryClient = useQueryClient();
   return useMutation({
     /** A missed call has its own route; the other channels share one. */
-    mutationFn: ({ channel, callerPhone, note }: ContactLogInput) =>
+    mutationFn: ({ channel, callerPhone, note, calledAt }: ContactLogInput) =>
       channel === 'missed_call'
-        ? postJson<LoggedRequest>('/requests/missed-call', { phone: callerPhone })
+        ? postJson<LoggedRequest>('/requests/missed-call', {
+            phone: callerPhone,
+            // The time is kept as the person typed it, so a late entry is queued at the real call time.
+            ...(calledAt ? { calledAt: indiaLocalToInstant(calledAt) } : {}),
+          })
         : postJson<LoggedRequest>('/requests', { channel, callerPhone, ...(note ? { note } : {}) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: requestKeys.all }),
   });

@@ -37,6 +37,23 @@ export function JobPage() {
         {t('common.loading')}
       </p>
     );
+  // A failed load is not a missing job: the operator may just have no signal, so offer a retry.
+  if (jobs.isError && !job)
+    return (
+      <section className="mx-auto max-w-2xl">
+        <PageHeader title={t('jobs.job')} backTo={back} />
+        <div role="alert" className="grid justify-items-start gap-3 rounded-card bg-surface p-6 text-sm">
+          <p className="text-danger">{t('common.error')}</p>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg border border-line px-4 font-medium"
+            onClick={() => void jobs.refetch()}
+          >
+            {t('common.retry')}
+          </button>
+        </div>
+      </section>
+    );
   if (!job)
     return (
       <section className="mx-auto max-w-2xl">
@@ -118,9 +135,16 @@ export function JobPage() {
         </p>
       )}
       {job.jobCardId !== null && card.isError && (
-        <p role="alert" className="text-sm text-danger">
-          {t('common.error')}
-        </p>
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
+          <p>{t('common.error')}</p>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg border border-line px-4 font-medium text-ink"
+            onClick={() => void card.refetch()}
+          >
+            {t('common.retry')}
+          </button>
+        </div>
       )}
       {cardData && !draft?.failed && stage === 'working' && !finishedOnPhone && (
         <div className="rounded-card border border-line bg-surface p-4">

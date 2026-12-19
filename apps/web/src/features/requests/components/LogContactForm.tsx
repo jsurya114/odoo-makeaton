@@ -15,7 +15,7 @@ export function LogContactForm() {
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const form = useForm<ContactLogInput>({
     resolver: zodResolver(contactLogSchema),
-    defaultValues: { channel: 'missed_call', callerPhone: '', note: '' },
+    defaultValues: { channel: 'missed_call', callerPhone: '', note: '', calledAt: '' },
   });
   const { errors } = form.formState;
   // A missed call carries no note, so the box is hidden rather than taking text that would be thrown away.
@@ -26,10 +26,12 @@ export function LogContactForm() {
     try {
       const logged = await logContact.mutateAsync(values);
       setMessage({ text: t(logged.merged ? 'requests.merged' : 'requests.logged'), failed: false });
-      form.reset({ channel: values.channel, callerPhone: '', note: '' });
+      form.reset({ channel: values.channel, callerPhone: '', note: '', calledAt: '' });
     } catch (error: unknown) {
       if (error instanceof ApiError && error.fields.callerPhone)
         return form.setError('callerPhone', { type: 'server', message: error.fields.callerPhone });
+      if (error instanceof ApiError && error.fields.calledAt)
+        return form.setError('calledAt', { type: 'server', message: error.fields.calledAt });
       if (error instanceof ApiError && error.fields.phone)
         return form.setError('callerPhone', { type: 'server', message: error.fields.phone });
       setMessage({ text: error instanceof ApiError ? error.message : t('common.error'), failed: true });
@@ -59,7 +61,13 @@ export function LogContactForm() {
         {...form.register('callerPhone')}
       />
       {isMissedCall ? (
-        <span aria-hidden="true" className="hidden md:block" />
+        <FormField
+          label={t('requests.callTime')}
+          type="datetime-local"
+          hint={t('requests.callTimeHint')}
+          error={errors.calledAt?.message}
+          {...form.register('calledAt')}
+        />
       ) : (
         <FormField
           label={t('requests.note')}

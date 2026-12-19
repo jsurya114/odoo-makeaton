@@ -11,6 +11,7 @@
   - **Cards on a phone.** The shared `DataTable` now stacks each row as a card with the column heading before each value below the tablet width, so the Call back and Sent buttons no longer sit off-screen in a sideways-scrolling table. The farmer list gets the same layout. The table roles are set so screen readers still read it as a table.
   - **Live refresh.** `request.changed` and `outbox.changed` refresh their screens through `lib/sse.ts`. Marking a message or calling back also refreshes the lists straight away.
   - **The outbox is a cursor list.** It follows the API (`{ items, nextCursor }`) with an infinite query and a "Load more" button. There is no total, so the page shows none.
+  - **A missed call keeps the time it came in.** The log form has a "Time of the call" box for missed calls (India time; empty means now). It is sent as `calledAt` so a call logged late is queued at its real time, not at the time of logging. The API's limits show beside the box: not in the future, not more than 7 days ago. Tried with two calls logged out of order: the earlier call is listed first.
 - Not done, on purpose:
   - **"→ booking"** after a call back. It needs the booking engine (#8 and #38); the dialog links to the farmer's profile for now.
   - **Choosing the rental service** when logging a contact. There is no route that lists services yet; the service shows once a contact carries one.

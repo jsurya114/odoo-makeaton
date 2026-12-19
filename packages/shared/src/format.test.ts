@@ -8,6 +8,8 @@ import {
   formatInstantDateTime,
   formatInstantTime,
   formatMoney,
+  indiaLocalToInstant,
+  instantToIndiaLocal,
   toAcres,
 } from './format.ts';
 
@@ -100,6 +102,25 @@ describe('formatInstantDate', () => {
 
   it('keeps text it cannot read', () => {
     expect(formatInstantDate('soon')).toBe('soon');
+  });
+});
+
+describe('instantToIndiaLocal and indiaLocalToInstant', () => {
+  it('reads a moment as India time for a date-and-time input', () => {
+    expect(instantToIndiaLocal('2026-12-19T10:42:00.000Z')).toBe('2026-12-19T16:12');
+    expect(instantToIndiaLocal('2026-12-19T19:00:00.000Z')).toBe('2026-12-20T00:30');
+    expect(instantToIndiaLocal('soon')).toBe('');
+  });
+
+  it('reads what was typed as India time', () => {
+    expect(indiaLocalToInstant('2026-12-19T16:12')).toBe('2026-12-19T10:42:00.000Z');
+    expect(indiaLocalToInstant('2026-12-20T00:30')).toBe('2026-12-19T19:00:00.000Z');
+  });
+
+  it('refuses a value that is not a date and time', () => {
+    expect(indiaLocalToInstant('')).toBeUndefined();
+    expect(indiaLocalToInstant('2026-13-40T99:99')).toBeUndefined();
+    expect(indiaLocalToInstant('yesterday')).toBeUndefined();
   });
 });
 
