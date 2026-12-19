@@ -36,7 +36,8 @@ jobs:
         env:
           SOURCE: ${{ github.head_ref }}
           TARGET: ${{ github.base_ref }}
-        run: scripts/ci/check-target.sh "$SOURCE" "$TARGET"
+          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: scripts/ci/check-target.sh "$SOURCE" "$TARGET" "$SOURCE_REPO" "$GITHUB_REPOSITORY"
 
       - name: Pull request title
         if: github.event_name == 'pull_request' && !cancelled()
@@ -50,7 +51,7 @@ jobs:
 
       - name: No secrets or generated files
         if: ${{ !cancelled() }}
-        run: scripts/ci/check-files.sh
+        run: scripts/ci/check-files.sh "$BASE"
 
       # Only a change going into develop has a base to compare with. A release pull request
       # and a merge check the files as they stand.

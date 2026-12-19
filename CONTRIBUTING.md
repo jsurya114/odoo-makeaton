@@ -327,6 +327,6 @@ printf 'feat(bookings): add booking board\n\nWhy.\n\n- What\n' > /tmp/msg && .gi
 | Hook rejected your message | Read the reasons, fix the message and commit again. |
 | Typo in the last commit message, **not pushed yet** | `git commit --amend` |
 | Typo in a commit that's **already pushed** | Leave it. Don't rewrite pushed history. |
-| CI rejects a commit message you already pushed | The one exception: reword it on **your own feature branch**, then `git push --force-with-lease`. Never on `develop` or `main`. |
-| Committed a secret | Tell the lead **straight away**. Rotate the secret, then remove it in a new commit. |
+| CI rejects a commit message you already pushed | An exception to the row above: reword it on **your own feature branch**, then `git push --force-with-lease`. Never on `develop` or `main`. |
+| Committed a secret | Tell the lead **straight away**. Rotate the secret. If the branch isn't merged yet, drop the commit from it and `git push --force-with-lease`, because deleting the file leaves it in the history. If it's merged, remove it in a new commit. |
 | Broke `develop` or `main` | Fix it right away on a new branch, or `git revert <sha>`, and open a pull request. Tell the team. |
