@@ -57,6 +57,7 @@ const jobCards = createJobCardsService(
 
 const app = createApp({
   secret: config.JWT_SECRET,
+  webOrigin: config.WEB_ORIGIN,
   secureCookie: process.env.NODE_ENV === 'production',
   findUser: createUserFinder(db),
   loadUser: createUserLoader(db),
@@ -66,6 +67,7 @@ const app = createApp({
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
+  db,
   toolCheckouts,
   farmers,
   outbox,

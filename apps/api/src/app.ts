@@ -2,9 +2,12 @@
 
 import cookieParser from 'cookie-parser';
 import express, { type Express } from 'express';
+import type { Kysely } from 'kysely';
+import type { Database } from './lib/db.ts';
 import type { RateLimiter } from './lib/rate-limit.ts';
 import type { EventHub } from './lib/sse.ts';
 import { requireAuth, type UserLoader } from './middleware/auth.ts';
+import { allowWebOrigin } from './middleware/cors.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import type { UserFinder } from './modules/auth/auth.queries.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
@@ -15,6 +18,7 @@ import type { KhataService } from './modules/khata/khata.service.ts';
 import { paymentsRouter } from './modules/payments/payments.routes.ts';
 import type { PaymentService } from './modules/payments/payments.service.ts';
 import { eventsRouter } from './modules/events/events.routes.ts';
+import { bookingsRouter } from './modules/bookings/bookings.routes.ts';
 import { farmersRouter } from './modules/farmers/farmers.routes.ts';
 import type { FarmersService } from './modules/farmers/farmers.service.ts';
 import { fieldCashRouter } from './modules/field-cash/field-cash.routes.ts';
@@ -36,6 +40,8 @@ import type { PartsService } from './modules/parts/parts.service.ts';
 
 export interface AppDeps {
   secret: string;
+  /** The web app's origin, the only one given CORS headers. Leave out in tests that do not need CORS. */
+  webOrigin?: string;
   secureCookie: boolean;
   findUser: UserFinder;
   loadUser: UserLoader;
@@ -45,6 +51,8 @@ export interface AppDeps {
   payments?: PaymentService;
   khata?: KhataService;
   hub: EventHub;
+  /** Mounts the booking routes; leave out in tests that do not need them. */
+  db?: Kysely<Database>;
   /** Each feature module is optional here so its tests mount only what they need. */
   farmers?: FarmersService;
   toolCheckouts?: ToolCheckoutService;
@@ -61,8 +69,10 @@ export interface AppDeps {
 export function createApp(deps?: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
-  // The web app is served from the same origin (a dev proxy or the production server), so no CORS is needed.
   app.set('trust proxy', 'loopback');
+  // The web app usually reaches the API through the same origin (the Vite proxy in dev). When it is
+  // served from its own origin instead, only that origin may call the API from a browser.
+  if (deps?.webOrigin) app.use(allowWebOrigin(deps.webOrigin));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
@@ -84,6 +94,7 @@ export function createApp(deps?: AppDeps): Express {
     app.use('/api', eventsRouter(deps.hub, requireAuth(deps.loadUser, deps.secret)));
     const authenticate = requireAuth(deps.loadUser, deps.secret);
     if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
+    if (deps.db) app.use('/api', bookingsRouter(deps.db, authenticate));
     if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));
     if (deps.outbox) app.use('/api', outboxRouter(deps.outbox, authenticate));
     if (deps.requests) app.use('/api', requestsRouter(deps.requests, authenticate));

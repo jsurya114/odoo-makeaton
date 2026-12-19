@@ -1,4 +1,4 @@
-# J-036: Close workshop API review comments
+# J-042: Close workshop API review comments
 
 - Date: 19 December 2026
 - Contributor/agent: Manoj PN with Codex (AI-assisted)
