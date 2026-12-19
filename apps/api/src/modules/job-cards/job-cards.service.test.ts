@@ -27,12 +27,14 @@ function card(overrides: Partial<OwnedJobCard> = {}): OwnedJobCard {
     downtimeReason: null,
     areaCoveredAcres: null,
     hasPhoto: false,
+    photoCount: 0,
+    farmerId: 7,
+    invoiceId: null,
     farmerConfirmedAt: null,
     farmerDisputeNote: null,
     billableQuantity: null,
     billingUnit: 'hour',
     quotedRate: '1000.00',
-    photoPath: null,
     ...overrides,
   };
 }
@@ -49,7 +51,13 @@ function fakeStore(current: OwnedJobCard | undefined = card(), overrides: Partia
         : ({ outcome: 'not_assigned' } as const),
     ),
     finishCard: vi.fn(async () => true),
-    setPhotoPath: vi.fn(async () => true),
+    addPhoto: vi.fn(async ({ jobCardId }) => ({
+      outcome: 'added' as const,
+      photo: { id: 5, jobCardId, takenAt: '2026-12-19T10:00:00.000Z' },
+    })),
+    listPhotos: vi.fn(async () => [{ id: 5, jobCardId: 1, takenAt: '2026-12-19T10:00:00.000Z' }]),
+    countPhotos: async () => 1,
+    findPhotoPath: async (_cardId, photoId) => (photoId === 5 ? 'job-cards/1-a.png' : undefined),
     confirmCard: vi.fn(async () => true),
     disputeCard: vi.fn(async () => true),
     ...overrides,
@@ -249,12 +257,17 @@ describe('finish', () => {
 });
 
 describe('savePhoto', () => {
-  it('stores a real image and keeps its path', async () => {
+  it('stores a real image and records it as a photo of the card', async () => {
     const storage = fakeStorage();
     const store = fakeStore();
-    await build(store, storage).savePhoto(suresh, 1, png);
+    const photo = await build(store, storage).savePhoto(suresh, 1, png);
     expect(storage.saved).toEqual(['job-cards/1-new.png']);
-    expect(store.setPhotoPath).toHaveBeenCalledWith(1, 'job-cards/1-new.png');
+    expect(store.addPhoto).toHaveBeenCalledWith({
+      jobCardId: 1,
+      photoPath: 'job-cards/1-new.png',
+      uploadedBy: 3,
+    });
+    expect(photo).toEqual({ id: 5, jobCardId: 1, takenAt: '2026-12-19T10:00:00.000Z' });
   });
 
   it('refuses a file that is not an image, whatever it was called', async () => {
@@ -265,16 +278,34 @@ describe('savePhoto', () => {
     expect(storage.saved).toHaveLength(0);
   });
 
-  it('removes the replaced photo', async () => {
+  it('refuses the eleventh photo and removes the file it had saved', async () => {
     const storage = fakeStorage();
-    await build(fakeStore(card({ photoPath: 'job-cards/1-old.png' })), storage).savePhoto(suresh, 1, png);
-    expect(storage.removed).toEqual(['job-cards/1-old.png']);
+    const store = fakeStore(card(), { addPhoto: async () => ({ outcome: 'limit' }) });
+    await expect(build(store, storage).savePhoto(suresh, 1, png)).rejects.toMatchObject({
+      status: 409,
+      code: 'TOO_MANY_PHOTOS',
+    });
+    expect(storage.removed).toEqual(['job-cards/1-new.png']);
   });
 
   it('cleans up the new file when the card was confirmed meanwhile', async () => {
     const storage = fakeStorage();
-    const store = fakeStore(card(), { setPhotoPath: async () => false });
-    await expect(build(store, storage).savePhoto(suresh, 1, png)).rejects.toMatchObject({ status: 409 });
+    const store = fakeStore(card(), { addPhoto: async () => ({ outcome: 'confirmed' }) });
+    await expect(build(store, storage).savePhoto(suresh, 1, png)).rejects.toMatchObject({
+      status: 409,
+      code: 'JOB_CONFIRMED',
+    });
+    expect(storage.removed).toEqual(['job-cards/1-new.png']);
+  });
+
+  it('cleans up the new file when the database fails', async () => {
+    const storage = fakeStorage();
+    const store = fakeStore(card(), {
+      addPhoto: async () => {
+        throw new Error('database down');
+      },
+    });
+    await expect(build(store, storage).savePhoto(suresh, 1, png)).rejects.toThrow('database down');
     expect(storage.removed).toEqual(['job-cards/1-new.png']);
   });
 
@@ -283,24 +314,46 @@ describe('savePhoto', () => {
       build(fakeStore(card({ farmerConfirmedAt: '2026-12-19T09:30:00.000Z' }))).savePhoto(suresh, 1, png),
     ).rejects.toMatchObject({ status: 409 });
   });
+
+  it("does not let an operator add to another operator's card", async () => {
+    await expect(build(fakeStore()).savePhoto(other, 1, png)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('listPhotos', () => {
+  it('lists the photos of a card as a page', async () => {
+    expect(await build(fakeStore()).listPhotos(staff, 1, { page: 1, pageSize: 20 })).toMatchObject({
+      items: [{ id: 5 }],
+      total: 1,
+    });
+  });
+
+  it("hides another operator's photos", async () => {
+    await expect(build(fakeStore()).listPhotos(other, 1, { page: 1, pageSize: 20 })).rejects.toMatchObject({
+      status: 404,
+    });
+  });
 });
 
 describe('photoFile', () => {
-  it('answers 404 when there is no photo', async () => {
-    await expect(build(fakeStore()).photoFile(suresh, 1)).rejects.toMatchObject({ status: 404 });
+  it('answers 404 for a photo the card does not have', async () => {
+    await expect(build(fakeStore()).photoFile(suresh, 1, 99)).rejects.toMatchObject({ status: 404 });
   });
 
   it('gives the file and its type', async () => {
-    expect(await build(fakeStore(card({ photoPath: 'job-cards/1-a.png' }))).photoFile(suresh, 1)).toEqual({
+    expect(await build(fakeStore()).photoFile(suresh, 1, 5)).toEqual({
       path: '/uploads/job-cards/1-a.png',
       contentType: 'image/png',
     });
   });
 
   it('refuses a stored path that leaves the upload folder', async () => {
-    await expect(
-      build(fakeStore(card({ photoPath: '../../etc/passwd' }))).photoFile(suresh, 1),
-    ).rejects.toMatchObject({ status: 404 });
+    const store = fakeStore(card(), { findPhotoPath: async () => '../../etc/passwd' });
+    await expect(build(store).photoFile(suresh, 1, 5)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("lets staff open any card's photo", async () => {
+    expect((await build(fakeStore()).photoFile(staff, 1, 5)).contentType).toBe('image/png');
   });
 });
 

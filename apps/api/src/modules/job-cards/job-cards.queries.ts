@@ -2,8 +2,8 @@
 // module never reads the booking, schedule or farmer tables. Meters, areas and amounts leave SQL as exact text.
 
 import { sql, type Kysely } from 'kysely';
-import type { JobCardItem, JobListQuery, JobStage, OperatorJob } from '@dharti/shared';
-import { getOffset } from '@dharti/shared';
+import type { JobCardItem, JobCardPhotoItem, JobListQuery, JobStage, OperatorJob } from '@dharti/shared';
+import { MAX_JOB_PHOTOS, getOffset } from '@dharti/shared';
 import { withTransaction, type Database } from '../../lib/db.ts';
 import { moneyText, numberText } from '../../lib/sql.ts';
 
@@ -33,7 +33,10 @@ export interface JobCardFinish {
 }
 
 /** A job card with the operator who owns it, which the service needs to check who may touch it. */
-export type OwnedJobCard = JobCardItem & { photoPath: string | null };
+export type OwnedJobCard = JobCardItem;
+
+export type AddPhotoResult =
+  { outcome: 'added'; photo: JobCardPhotoItem } | { outcome: 'confirmed' } | { outcome: 'limit' };
 
 /** Everything the job-cards service needs from the database. Tests replace it with a fake. */
 export interface JobCardsStore {
@@ -47,8 +50,15 @@ export interface JobCardsStore {
   findCard(id: number): Promise<OwnedJobCard | undefined>;
   /** Only an open, unconfirmed card can be finished. Returns false otherwise. */
   finishCard(id: number, finish: JobCardFinish): Promise<boolean>;
-  /** Only an unconfirmed card can change its photo. Returns false otherwise. */
-  setPhotoPath(id: number, photoPath: string): Promise<boolean>;
+  /**
+   * Adds a photo in one transaction: locks the card, refuses a confirmed card or one that already has
+   * MAX_JOB_PHOTOS, and makes the first photo the card's evidence (the database needs it to confirm).
+   */
+  addPhoto(photo: { jobCardId: number; photoPath: string; uploadedBy: number }): Promise<AddPhotoResult>;
+  listPhotos(jobCardId: number, page: PageParameters): Promise<JobCardPhotoItem[]>;
+  countPhotos(jobCardId: number): Promise<number>;
+  /** The stored path of one photo of this card, or undefined when the card has no such photo. */
+  findPhotoPath(jobCardId: number, photoId: number): Promise<string | undefined>;
   confirmCard(id: number): Promise<boolean>;
   disputeCard(id: number, note: string): Promise<boolean>;
 }
@@ -159,6 +169,12 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
           'jc.downtime_reason',
           numberText<string | null>('jc.area_covered_acres', 'area_covered_acres'),
           'jc.finished_field_photo_path',
+          'b.farmer_id',
+          sql<number>`(SELECT count(*) FROM job_card_photo p WHERE p.job_card_id = jc.id)`.as('photo_count'),
+          sql<number | null>`(
+            SELECT il.invoice_id FROM invoice_line il JOIN invoice i ON i.id = il.invoice_id
+            WHERE il.job_card_id = jc.id AND NOT i.is_void LIMIT 1
+          )`.as('invoice_id'),
           'jc.farmer_confirmed_at',
           'jc.farmer_dispute_note',
           numberText<string | null>('bill.billable_quantity', 'billable_quantity'),
@@ -182,12 +198,14 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
         downtimeReason: row.downtime_reason,
         areaCoveredAcres: row.area_covered_acres ?? null,
         hasPhoto: row.finished_field_photo_path !== null,
+        photoCount: Number(row.photo_count),
+        farmerId: Number(row.farmer_id),
+        invoiceId: row.invoice_id === null ? null : Number(row.invoice_id),
         farmerConfirmedAt: isoOrNull(row.farmer_confirmed_at),
         farmerDisputeNote: row.farmer_dispute_note,
         billableQuantity: row.billable_quantity ?? null,
         billingUnit: row.billing_unit as JobCardItem['billingUnit'],
         quotedRate: String(row.quoted_rate),
-        photoPath: row.finished_field_photo_path,
       };
     },
 
@@ -236,15 +254,72 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
       return row !== undefined;
     },
 
-    async setPhotoPath(id, photoPath) {
+    addPhoto({ jobCardId, photoPath, uploadedBy }) {
+      return withTransaction(db, async (trx): Promise<AddPhotoResult> => {
+        const card = await trx
+          .selectFrom('job_card')
+          .select(['farmer_confirmed_at', 'finished_field_photo_path'])
+          .where('id', '=', jobCardId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!card || card.farmer_confirmed_at) return { outcome: 'confirmed' };
+        const count = await trx
+          .selectFrom('job_card_photo')
+          .select((eb) => eb.fn.countAll().as('total'))
+          .where('job_card_id', '=', jobCardId)
+          .executeTakeFirstOrThrow();
+        if (Number(count.total) >= MAX_JOB_PHOTOS) return { outcome: 'limit' };
+        const row = await trx
+          .insertInto('job_card_photo')
+          .values({ job_card_id: jobCardId, photo_path: photoPath, uploaded_by: uploadedBy })
+          .returning(['id', 'taken_at'])
+          .executeTakeFirstOrThrow();
+        if (card.finished_field_photo_path === null)
+          await trx
+            .updateTable('job_card')
+            .set({ finished_field_photo_path: photoPath })
+            .where('id', '=', jobCardId)
+            .execute();
+        return {
+          outcome: 'added',
+          photo: { id: Number(row.id), jobCardId, takenAt: new Date(row.taken_at).toISOString() },
+        };
+      });
+    },
+
+    async listPhotos(jobCardId, page) {
+      const rows = await db
+        .selectFrom('job_card_photo')
+        .select(['id', 'taken_at'])
+        .where('job_card_id', '=', jobCardId)
+        .orderBy('id')
+        .limit(page.pageSize)
+        .offset(getOffset(page))
+        .execute();
+      return rows.map((row: { id: string; taken_at: string }) => ({
+        id: Number(row.id),
+        jobCardId,
+        takenAt: new Date(row.taken_at).toISOString(),
+      }));
+    },
+
+    async countPhotos(jobCardId) {
       const row = await db
-        .updateTable('job_card')
-        .set({ finished_field_photo_path: photoPath })
-        .where('id', '=', id)
-        .where('farmer_confirmed_at', 'is', null)
-        .returning('id')
+        .selectFrom('job_card_photo')
+        .select((eb) => eb.fn.countAll().as('total'))
+        .where('job_card_id', '=', jobCardId)
+        .executeTakeFirstOrThrow();
+      return Number(row.total);
+    },
+
+    async findPhotoPath(jobCardId, photoId) {
+      const row = await db
+        .selectFrom('job_card_photo')
+        .select('photo_path')
+        .where('job_card_id', '=', jobCardId)
+        .where('id', '=', photoId)
         .executeTakeFirst();
-      return row !== undefined;
+      return row?.photo_path;
     },
 
     async confirmCard(id) {
