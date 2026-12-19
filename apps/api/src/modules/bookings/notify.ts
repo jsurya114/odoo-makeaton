@@ -51,6 +51,53 @@ export async function queueMessage(
   return inserted.rows.length > 0;
 }
 
+/**
+ * Alerts every active owner and staff member that a machine broke down (PS-21), in English, the office's language.
+ * The place is the village of the machine's last job that day, or the yard. One message per person and breakdown.
+ */
+export async function queueBreakdownAlert(
+  trx: Kysely<Database>,
+  alert: {
+    eventId: number;
+    machineId: number;
+    machineCode: string;
+    from: Date;
+    description: string;
+    engineHours: number;
+  },
+): Promise<number> {
+  const template = (
+    await sql<Row>`SELECT body FROM message_template WHERE code = 'breakdown_alert' AND language = 'en'`.execute(
+      trx,
+    )
+  ).rows[0];
+  if (!template) return 0;
+  const place = (
+    await sql<Row>`
+      SELECT v.name FROM machine_schedule ms
+      JOIN booking b ON b.id = ms.booking_id
+      JOIN field f ON f.id = b.field_id
+      JOIN village v ON v.id = f.village_id
+      WHERE ms.machine_id = ${alert.machineId} AND ms.kind = 'job' AND NOT ms.is_cancelled
+        AND ms.starts_at <= ${alert.from}::timestamptz
+        AND (ms.starts_at AT TIME ZONE 'Asia/Kolkata')::date = (${alert.from}::timestamptz AT TIME ZONE 'Asia/Kolkata')::date
+      ORDER BY ms.starts_at DESC LIMIT 1`.execute(trx)
+  ).rows[0];
+  const body = renderTemplate(String(template.body), {
+    machine_name: alert.machineCode,
+    village_name: place ? String(place.name) : 'the yard',
+    description: alert.description,
+    engine_hours: String(alert.engineHours),
+  });
+  const inserted = await sql<Row>`
+    INSERT INTO notification_outbox (channel, to_phone, template_code, language, body, dedupe_key)
+    SELECT 'sms', u.phone, 'breakdown_alert', 'en', ${body}, ${`breakdown:${alert.eventId}:alert:`} || u.phone
+    FROM app_user u
+    WHERE u.is_active AND u.role IN ('owner', 'staff')
+    ON CONFLICT (dedupe_key) DO NOTHING RETURNING id`.execute(trx);
+  return inserted.rows.length;
+}
+
 /** The booking_confirmed message with everything the farmer needs: when, where, and who is coming. */
 export async function queueBookingConfirmed(trx: Kysely<Database>, bookingId: number): Promise<void> {
   const row = (
