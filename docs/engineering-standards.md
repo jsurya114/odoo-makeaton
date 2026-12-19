@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.1 |
+| Version | 1.2 |
 | Owner | Team lead (Jasil M) |
 | Last updated | 19 December 2026 |
 | Related documents | [CONTRIBUTING.md](../CONTRIBUTING.md) · [Naming conventions](naming-conventions.md) · [Documentation rules](documentation-rules.md) · [Implementation plan](implementation-plan.md) |
@@ -60,6 +60,7 @@ PostgreSQL is the core of the application. It enforces the rules that must never
 | Bills | HTML print pages | The browser shapes Hindi correctly; PDF libraries don't |
 | Tests | Vitest, plus `db/checks/check_constraints.sql` | Money and booking rules are proven |
 | Style | ESLint + Prettier | One code style |
+| CI and delivery | GitHub Actions, on the GitHub we already use | Every pull request meets the same rules ([CONTRIBUTING.md §6](../CONTRIBUTING.md#what-ci-enforces)). No deployment, because we don't host the app. |
 
 Adding a dependency that isn't listed here needs the lead's approval in the pull request, with a one-line reason why a small helper of our own wouldn't do.
 
@@ -100,6 +101,7 @@ db/
   seeds/                       reference data, then demo data
   checks/                      check_constraints.sql
 docs/                          the documents listed in docs/README.md
+scripts/ci/                    one script per repository rule, run by CI and by hand
 ```
 
 **Modules match the business:** `farmers`, `fields`, `requests`, `bookings`, `schedule`, `queue`, `machines`, `operators`, `job-cards`, `fuel`, `tools`, `maintenance`, `parts`, `billing`, `payments`, `khata`, `outbox`, `dashboard`, `reports`, `auth`, `staff`. Each member owns whole modules end to end (route, service, queries, schema, page), so everyone's commits stay in separate files.
@@ -383,6 +385,8 @@ The organizers ask us to understand AI-generated code before using it.
 5. The screen looks right at 375 px and 1280 px; the console shows no errors.
 
 **Automated tests** (Vitest) cover the money and booking services first: rate lookup by date and group, billable hours, deposit settlement, bill totals, and the `23P01` → `409` mapping. `db/checks/check_constraints.sql` proves the database rules and runs in `npm run db:reset`.
+
+**CI** repeats the automated part on every pull request. A new rule gets its own script in `scripts/ci/` and one step in `ci.yml`, so the workflow never holds logic.
 
 **Debugging.** Reproduce first, then read the evidence: the network tab, the API's request log line, the error handler's stack trace, and the table itself in `psql`. Use `EXPLAIN ANALYZE` for slow queries. Fix the cause, and say what it was in the `fix` commit body.
 

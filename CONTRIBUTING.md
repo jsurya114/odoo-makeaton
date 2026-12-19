@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.0 |
+| Version | 1.1 |
 | Owner | Team lead (Jasil M) |
 | Last updated | 19 December 2026 |
 | Applies to | Every commit, branch and pull request in this repository, by every team member and every AI assistant |
@@ -239,6 +239,21 @@ All work reaches `develop` and `main` through pull requests.
 
 The only direct push the hooks allow to a protected branch is creating `develop` on GitHub the first time.
 
+### What CI enforces
+
+Hooks only run in clones that turned them on, so GitHub Actions repeats the checks on every pull request and every merge ([`ci.yml`](.github/workflows/ci.yml)). Merge only when every job is green.
+
+| Job | Checks | Run it locally |
+|---|---|---|
+| Repository rules | Source and target branch, title, commit messages, no secrets or generated files, journal entry and numbering, migration numbering and immutability, `data-model.md` updated with the schema | The scripts in [`scripts/ci/`](scripts/ci) |
+| Types, tests and build | `npm ci`, `npm run check`, and the build once a workspace has one | `npm run check` |
+| Database rules | Migrations and seeds apply to an empty PostgreSQL 15, and every hard rule passes | `PGDATABASE=<empty database> scripts/ci/check-database.sh` |
+| Deliver the build | On `main` only, after the other jobs pass: saves the tested code and build as a download on the workflow run | |
+
+- A pull request that conflicts with `develop` gets no CI run. Merge `origin/develop` into it first.
+- Two open pull requests can each pass and still clash on a journal or migration number. After one merges, update the other from `develop` so CI checks it again.
+- CI can't judge design, duplication, UI quality or clear messages. The reviewer still does.
+
 ---
 
 ## 7. Quick reference
@@ -312,5 +327,6 @@ printf 'feat(bookings): add booking board\n\nWhy.\n\n- What\n' > /tmp/msg && .gi
 | Hook rejected your message | Read the reasons, fix the message and commit again. |
 | Typo in the last commit message, **not pushed yet** | `git commit --amend` |
 | Typo in a commit that's **already pushed** | Leave it. Don't rewrite pushed history. |
+| CI rejects a commit message you already pushed | The one exception: reword it on **your own feature branch**, then `git push --force-with-lease`. Never on `develop` or `main`. |
 | Committed a secret | Tell the lead **straight away**. Rotate the secret, then remove it in a new commit. |
 | Broke `develop` or `main` | Fix it right away on a new branch, or `git revert <sha>`, and open a pull request. Tell the team. |
