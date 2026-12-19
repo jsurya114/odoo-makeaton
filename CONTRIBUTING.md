@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.2 |
+| Version | 1.3 |
 | Owner | Team lead (Jasil M) |
 | Last updated | 19 December 2026 |
 | Applies to | Every commit, branch and pull request in this repository, by every team member and every AI assistant |
@@ -44,8 +44,8 @@ Work moves in one direction: **feature branch → `develop` → `main`**.
 
 GitHub enforces this as well as the hooks:
 
-- `develop` takes only pull requests with one approval. The rule binds everyone, admins included, so nobody merges their own work unreviewed.
-- Only Jayasurya (`jsurya114`) and Jasil (`jasilmeledath`) can push or merge into `main`. The `pre-push` hook still refuses a direct push to `main` in every clone, so the normal way is a pull request from `develop`.
+- Anyone on the team can open a pull request into `develop`. Only Jayasurya (`jsurya114`) and Jasil (`jasilmeledath`) review and merge it, and an approval counts only if one of them gives it ([`CODEOWNERS`](.github/CODEOWNERS)). The rule binds them too, so nobody merges their own work unreviewed.
+- `main` takes only pull requests from `develop`, and only those two can merge them. GitHub can't stop someone else from opening such a pull request, but they can't merge it. The `pre-push` hook still refuses a direct push to `main` in every clone.
 - Neither branch accepts force-pushes or deletion.
 - Pull requests merge with **Create a merge commit**. Squash and rebase are switched off.
 
