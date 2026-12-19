@@ -1,6 +1,8 @@
 # Checks every pull request and every merge into develop and main (CONTRIBUTING.md §6),
 # then delivers a tested build from main. Every rule lives in a script or npm command
 # that also runs locally; this file only decides when each one runs.
+# Actions are pinned to a full commit, so a moved tag cannot change what runs. Update the
+# commit and the version comment together.
 name: CI
 
 on:
@@ -26,7 +28,7 @@ jobs:
       # A pull request is checked out as a merge commit; its first parent is the target.
       BASE: HEAD^1
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -49,7 +51,7 @@ jobs:
         if: github.base_ref == 'develop' && !cancelled()
         run: scripts/ci/check-commits.sh "$BASE"
 
-      - name: No secrets or generated files
+      - name: No forbidden files
         if: ${{ !cancelled() }}
         run: scripts/ci/check-files.sh "$BASE"
 
@@ -63,14 +65,18 @@ jobs:
         if: ${{ !cancelled() }}
         run: scripts/ci/check-migrations.sh ${{ github.base_ref == 'develop' && '"$BASE"' || '' }}
 
+      - name: The checks above refuse what they should
+        if: ${{ !cancelled() }}
+        run: scripts/ci/test.sh
+
   quality:
     name: Types, tests and build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -98,7 +104,7 @@ jobs:
       PGPASSWORD: postgres # throwaway database that exists only for this job
       PGDATABASE: agri_rental
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: scripts/ci/check-database.sh
@@ -109,17 +115,17 @@ jobs:
     needs: [rules, quality, database]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run build --if-present
       - run: tar --exclude=node_modules --exclude=.git -czf "$RUNNER_TEMP/agri-rental-mgmt.tar.gz" .
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: agri-rental-mgmt-${{ github.sha }}
           path: ${{ runner.temp }}/agri-rental-mgmt.tar.gz

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.3 |
+| Version | 1.4 |
 | Owner | Team lead (Jasil M) |
 | Last updated | 19 December 2026 |
 | Applies to | Every commit, branch and pull request in this repository, by every team member and every AI assistant |
@@ -252,13 +252,14 @@ Hooks only run in clones that turned them on, so GitHub Actions repeats the chec
 
 | Job | Checks | Run it locally |
 |---|---|---|
-| Repository rules | Source and target branch, title, commit messages, no secrets or generated files, journal entry and numbering, migration numbering and immutability, `data-model.md` updated with the schema | The scripts in [`scripts/ci/`](scripts/ci) |
+| Repository rules | Source and target branch, title, commit messages, no forbidden files, journal entry and numbering, migrations that continue the numbering and never change, `data-model.md` updated with the schema | The scripts in [`scripts/ci/`](scripts/ci); `scripts/ci/test.sh` proves they refuse what they should |
 | Types, tests and build | `npm ci`, `npm run check`, and the build once a workspace has one | `npm run check` |
 | Database rules | Migrations and seeds apply to an empty PostgreSQL 15, and every hard rule passes | `PGDATABASE=<empty database> scripts/ci/check-database.sh` |
 | Deliver the build | On `main` only, after the other jobs pass: saves the tested code and build as a download on the workflow run | |
 
 - A pull request that conflicts with `develop` gets no CI run. Merge `origin/develop` into it first.
 - Two open pull requests can each pass and still clash on a journal or migration number. After one merges, update the other from `develop` so CI checks it again.
+- The forbidden-file check looks at file names only (`.env`, `node_modules`, `dist`, `uploads`). It does not read contents, so it won't find a password written into ordinary code or `.env.example`. The reviewer looks for that.
 - CI can't judge design, duplication, UI quality or clear messages. The reviewer still does.
 
 ---

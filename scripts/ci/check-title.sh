@@ -3,6 +3,14 @@
 # Usage: scripts/ci/check-title.sh "<title>"
 set -eu
 
+# The hook lets through the messages Git writes itself (merges, reverts, autosquash). A person
+# types a title, so those forms are refused here.
+case "$1" in
+  "Merge "* | "Revert \""* | "fixup! "* | "squash! "* | "amend! "*)
+    echo "✖ A pull request title follows the commit format, for example: feat(bookings): add the booking board" >&2
+    exit 1 ;;
+esac
+
 message="$(mktemp)"
 trap 'rm -f "$message"' EXIT
 

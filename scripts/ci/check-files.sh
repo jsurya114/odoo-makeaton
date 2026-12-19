@@ -1,6 +1,8 @@
 #!/bin/sh
-# Refuses secrets and generated output in git (CONTRIBUTING.md §4). With a base, also checks
-# every new commit, because a secret that was added and then deleted stays in the history.
+# Refuses files that must not be in git, by name: .env files, dependencies, build output and
+# uploads (CONTRIBUTING.md §4). It does not read file contents, so it is not a secret scanner:
+# a credential written into ordinary source or .env.example would pass. With a base, it also
+# checks every new commit, because a file that was added and then deleted stays in the history.
 # Usage: scripts/ci/check-files.sh [base]
 set -eu
 
