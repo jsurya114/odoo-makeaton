@@ -18,34 +18,133 @@ interface Mapped {
 
 const MESSAGES: Record<string, Mapped> = {
   machine_no_double_booking: { message: 'That machine is already booked at that time', code: 'MACHINE_BUSY' },
-  operator_no_double_booking: { message: 'That operator is already booked or on leave at that time', code: 'OPERATOR_BUSY' },
+  operator_no_double_booking: {
+    message: 'That operator is already booked or on leave at that time',
+    code: 'OPERATOR_BUSY',
+  },
   rate_card_no_overlap: { message: 'Another rate already covers these dates', code: 'RATE_OVERLAP' },
   tool_checkout_one_open_per_tool: { message: 'That tool is already checked out', code: 'TOOL_OUT' },
-  override_is_explained: { message: 'Give a reason for moving this farmer up the queue', code: 'QUEUE_REASON', field: 'queueOverrideReason' },
-  confirm_needs_evidence: { message: 'The job needs end readings and a finished-field photo before the farmer confirms', code: 'EVIDENCE_MISSING' },
-  downtime_within_meter: { message: 'Stuck time cannot be longer than the meter hours', code: 'DOWNTIME_TOO_LONG', field: 'downtimeMinutes' },
-  downtime_is_explained: { message: 'Say why the machine was stuck', code: 'DOWNTIME_REASON', field: 'downtimeReason' },
-  cancel_is_explained: { message: 'Give a reason for cancelling', code: 'CANCEL_REASON', field: 'cancelReason' },
-  farmer_phone_key: { message: 'A farmer with this phone number already exists', code: 'PHONE_TAKEN', field: 'phone' },
-  farmer_village_id_fkey: { message: 'Choose a village from the list', code: 'BAD_VILLAGE', field: 'villageId' },
-  farmer_farmer_group_id_fkey: { message: 'Choose a group from the list', code: 'BAD_GROUP', field: 'farmerGroupId' },
-  field_village_id_fkey: { message: 'Choose a village from the list', code: 'BAD_VILLAGE', field: 'villageId' },
-  field_farmer_id_label_key: { message: 'This farmer already has a field with that name', code: 'FIELD_NAME_TAKEN', field: 'label' },
-  field_area_acres_check: { message: 'A field can be at most 500 acres', code: 'BAD_AREA', field: 'enteredArea' },
-  job_card_booking_id_key: { message: 'This job already has a job card', code: 'JOB_STARTED', field: 'bookingId' },
-  job_card_check: { message: 'The end time must be after the start time', code: 'BAD_END_TIME', field: 'endedAt' },
-  job_card_check1: { message: 'The end reading cannot be lower than the start reading', code: 'METER_ORDER', field: 'hourMeterEnd' },
-  job_card_area_covered_acres_check: { message: 'The area must be more than 0', code: 'BAD_AREA', field: 'areaCoveredAcres' },
-  job_card_operator_fkey: { message: 'Only an operator can have a job card', code: 'NOT_AN_OPERATOR', field: 'operatorId' },
-  farmer_phone_check: { message: 'Enter a valid 10-digit Indian mobile number', code: 'BAD_PHONE', field: 'phone' },
-  booking_field_of_farmer_fkey: { message: 'That field does not belong to this farmer', code: 'WRONG_FIELD', field: 'fieldId' },
-  operator_schedule_operator_fkey: { message: 'Only an operator can be put on the operator calendar', code: 'NOT_AN_OPERATOR', field: 'operatorId' },
-  machine_within_service_hours: { message: 'That machine does not have enough hours left before its service', code: 'MACHINE_SERVICE_DUE' },
-  meter_within_elapsed_time: { message: 'That end reading is not possible for the time worked. Check the reading and the end time', code: 'METER_IMPLAUSIBLE', field: 'hourMeterEnd' },
-  meter_start_matches_machine: { message: 'That start reading is ahead of the machine meter. Check the reading', code: 'METER_START', field: 'hourMeterStart' },
-  travel_fits_in_block: { message: 'Travel time must be shorter than the booked slot', code: 'TRAVEL_TOO_LONG', field: 'travelMinutes' },
-  service_reading_matches_meter: { message: 'The service reading must be between the last service and the machine meter', code: 'SERVICE_READING' },
-  service_needs_calendar_block: { message: 'A scheduled service needs a service block on the machine calendar', code: 'SERVICE_NEEDS_BLOCK' },
+  override_is_explained: {
+    message: 'Give a reason for moving this farmer up the queue',
+    code: 'QUEUE_REASON',
+    field: 'queueOverrideReason',
+  },
+  confirm_needs_evidence: {
+    message: 'The job needs end readings and a finished-field photo before the farmer confirms',
+    code: 'EVIDENCE_MISSING',
+  },
+  downtime_within_meter: {
+    message: 'Stuck time cannot be longer than the meter hours',
+    code: 'DOWNTIME_TOO_LONG',
+    field: 'downtimeMinutes',
+  },
+  downtime_is_explained: {
+    message: 'Say why the machine was stuck',
+    code: 'DOWNTIME_REASON',
+    field: 'downtimeReason',
+  },
+  cancel_is_explained: {
+    message: 'Give a reason for cancelling',
+    code: 'CANCEL_REASON',
+    field: 'cancelReason',
+  },
+  farmer_phone_key: {
+    message: 'A farmer with this phone number already exists',
+    code: 'PHONE_TAKEN',
+    field: 'phone',
+  },
+  farmer_village_id_fkey: {
+    message: 'Choose a village from the list',
+    code: 'BAD_VILLAGE',
+    field: 'villageId',
+  },
+  farmer_farmer_group_id_fkey: {
+    message: 'Choose a group from the list',
+    code: 'BAD_GROUP',
+    field: 'farmerGroupId',
+  },
+  field_village_id_fkey: {
+    message: 'Choose a village from the list',
+    code: 'BAD_VILLAGE',
+    field: 'villageId',
+  },
+  field_farmer_id_label_key: {
+    message: 'This farmer already has a field with that name',
+    code: 'FIELD_NAME_TAKEN',
+    field: 'label',
+  },
+  field_area_acres_check: {
+    message: 'A field can be at most 500 acres',
+    code: 'BAD_AREA',
+    field: 'enteredArea',
+  },
+  job_card_booking_id_key: {
+    message: 'This job already has a job card',
+    code: 'JOB_STARTED',
+    field: 'bookingId',
+  },
+  job_card_check: {
+    message: 'The end time must be after the start time',
+    code: 'BAD_END_TIME',
+    field: 'endedAt',
+  },
+  job_card_check1: {
+    message: 'The end reading cannot be lower than the start reading',
+    code: 'METER_ORDER',
+    field: 'hourMeterEnd',
+  },
+  job_card_area_covered_acres_check: {
+    message: 'The area must be more than 0',
+    code: 'BAD_AREA',
+    field: 'areaCoveredAcres',
+  },
+  job_card_operator_fkey: {
+    message: 'Only an operator can have a job card',
+    code: 'NOT_AN_OPERATOR',
+    field: 'operatorId',
+  },
+  farmer_phone_check: {
+    message: 'Enter a valid 10-digit Indian mobile number',
+    code: 'BAD_PHONE',
+    field: 'phone',
+  },
+  booking_field_of_farmer_fkey: {
+    message: 'That field does not belong to this farmer',
+    code: 'WRONG_FIELD',
+    field: 'fieldId',
+  },
+  operator_schedule_operator_fkey: {
+    message: 'Only an operator can be put on the operator calendar',
+    code: 'NOT_AN_OPERATOR',
+    field: 'operatorId',
+  },
+  machine_within_service_hours: {
+    message: 'That machine does not have enough hours left before its service',
+    code: 'MACHINE_SERVICE_DUE',
+  },
+  meter_within_elapsed_time: {
+    message: 'That end reading is not possible for the time worked. Check the reading and the end time',
+    code: 'METER_IMPLAUSIBLE',
+    field: 'hourMeterEnd',
+  },
+  meter_start_matches_machine: {
+    message: 'That start reading is ahead of the machine meter. Check the reading',
+    code: 'METER_START',
+    field: 'hourMeterStart',
+  },
+  travel_fits_in_block: {
+    message: 'Travel time must be shorter than the booked slot',
+    code: 'TRAVEL_TOO_LONG',
+    field: 'travelMinutes',
+  },
+  service_reading_matches_meter: {
+    message: 'The service reading must be between the last service and the machine meter',
+    code: 'SERVICE_READING',
+  },
+  service_needs_calendar_block: {
+    message: 'A scheduled service needs a service block on the machine calendar',
+    code: 'SERVICE_NEEDS_BLOCK',
+  },
 };
 
 const FALLBACK: Record<string, { status: number; message: string; code: string }> = {
@@ -66,9 +165,10 @@ export function mapDatabaseError(error: unknown): HttpError | null {
   const known = pgError.constraint ? MESSAGES[pgError.constraint] : undefined;
   if (known) {
     // A rule raised by a trigger carries the database's own sentence, which names the machine and the hours.
-    const message = sqlstate === '23514' && pgError.constraint === 'machine_within_service_hours' && pgError.message
-      ? pgError.message
-      : known.message;
+    const message =
+      sqlstate === '23514' && pgError.constraint === 'machine_within_service_hours' && pgError.message
+        ? pgError.message
+        : known.message;
     return new HttpError(
       sqlstate === '23514' && pgError.constraint === 'machine_within_service_hours' ? 409 : STATUS[sqlstate]!,
       message,

@@ -74,7 +74,8 @@ export function createJobCardsService(
   // An operator sees only their own cards; for anyone else's the answer is "not found", never "not yours".
   async function load(actor: Actor, id: number): Promise<OwnedJobCard> {
     const card = await store.findCard(id);
-    if (!card || (actor.role === 'operator' && card.operatorId !== actor.id)) throw new HttpError(404, 'Job card not found');
+    if (!card || (actor.role === 'operator' && card.operatorId !== actor.id))
+      throw new HttpError(404, 'Job card not found');
     return card;
   }
 
@@ -87,7 +88,10 @@ export function createJobCardsService(
   return {
     async listJobs(actor, query) {
       // An operator can only ever ask for their own day, whatever operatorId they send.
-      const filter = { operatorId: actor.role === 'operator' ? actor.id : query.operatorId, date: query.date };
+      const filter = {
+        operatorId: actor.role === 'operator' ? actor.id : query.operatorId,
+        date: query.date,
+      };
       const [items, total] = await Promise.all([store.listJobs(filter, query), store.countJobs(filter)]);
       return createPageResult(items, total, query);
     },
@@ -151,7 +155,12 @@ export function createJobCardsService(
         throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       }
       // The replaced photo is no longer referenced by anything. Failing to delete it must not fail the upload.
-      if (card.photoPath) await storage.remove(card.photoPath).catch((error: unknown) => logger.warn('Could not remove an old photo', { id, error: String(error) }));
+      if (card.photoPath)
+        await storage
+          .remove(card.photoPath)
+          .catch((error: unknown) =>
+            logger.warn('Could not remove an old photo', { id, error: String(error) }),
+          );
       return reload(actor, id);
     },
 
@@ -167,14 +176,16 @@ export function createJobCardsService(
       const card = await load(actor, id);
       if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       // The database refuses confirmation until the job has end readings and a photo (confirm_needs_evidence).
-      if (!(await store.confirmCard(id))) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      if (!(await store.confirmCard(id)))
+        throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       return reload(actor, id);
     },
 
     async dispute(actor, id, input) {
       const card = await load(actor, id);
       if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
-      if (!(await store.disputeCard(id, input.note))) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      if (!(await store.disputeCard(id, input.note)))
+        throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       return reload(actor, id);
     },
   };

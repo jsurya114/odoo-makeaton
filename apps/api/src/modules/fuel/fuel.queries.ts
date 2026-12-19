@@ -35,9 +35,14 @@ export function createFuelStore(db: Kysely<Database>): FuelStore {
       .selectFrom('fuel_log')
       .innerJoin('machine', 'machine.id', 'fuel_log.machine_id')
       .select([
-        'fuel_log.id', 'fuel_log.machine_id', 'machine.code as machine_code', 'fuel_log.job_card_id',
-        numberText('fuel_log.litres', 'litres'), moneyText('fuel_log.amount', 'amount'),
-        numberText('fuel_log.engine_hours_at_fill', 'engine_hours_at_fill'), 'fuel_log.filled_at',
+        'fuel_log.id',
+        'fuel_log.machine_id',
+        'machine.code as machine_code',
+        'fuel_log.job_card_id',
+        numberText('fuel_log.litres', 'litres'),
+        moneyText('fuel_log.amount', 'amount'),
+        numberText('fuel_log.engine_hours_at_fill', 'engine_hours_at_fill'),
+        'fuel_log.filled_at',
       ]);
 
   return {

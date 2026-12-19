@@ -22,11 +22,16 @@ const loadUser: UserLoader = async (id) => users.get(id);
 function app() {
   const a = express();
   a.use(cookieParser());
-  a.get('/owner', requireAuth(loadUser, secret), requireRole('owner'), (req, res) => res.json({ id: req.user?.id, role: req.user?.role }));
+  a.get('/owner', requireAuth(loadUser, secret), requireRole('owner'), (req, res) =>
+    res.json({ id: req.user?.id, role: req.user?.role }),
+  );
   a.use(errorHandler);
   return a;
 }
-const asUser = (id: number, key = secret) => request(app()).get('/owner').set('Cookie', `${AUTH_COOKIE}=${signSession(id, key)}`);
+const asUser = (id: number, key = secret) =>
+  request(app())
+    .get('/owner')
+    .set('Cookie', `${AUTH_COOKIE}=${signSession(id, key)}`);
 
 describe('auth', () => {
   it('refuses a request with no session', async () => {

@@ -97,10 +97,25 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
       const rows = await db
         .selectFrom('operator_job')
         .select([
-          'operator_id', 'booking_id', 'starts_at', 'ends_at', 'farmer_name', 'farmer_phone', 'field_label',
-          numberText('area_acres', 'area_acres'), 'village_name', 'village_name_hi', 'service_name', 'service_name_hi',
-          'billing_unit', 'machine_id', 'machine_code', numberText('machine_engine_hours', 'machine_engine_hours'),
-          'job_card_id', 'job_ended_at', 'job_confirmed_at',
+          'operator_id',
+          'booking_id',
+          'starts_at',
+          'ends_at',
+          'farmer_name',
+          'farmer_phone',
+          'field_label',
+          numberText('area_acres', 'area_acres'),
+          'village_name',
+          'village_name_hi',
+          'service_name',
+          'service_name_hi',
+          'billing_unit',
+          'machine_id',
+          'machine_code',
+          numberText('machine_engine_hours', 'machine_engine_hours'),
+          'job_card_id',
+          'job_ended_at',
+          'job_confirmed_at',
         ])
         .where(sql<boolean>`(starts_at AT TIME ZONE 'Asia/Kolkata')::date = ${day}`)
         .$call((qb) => (operator === undefined ? qb : qb.where('operator_id', '=', operator)))
@@ -124,8 +139,18 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
     },
 
     async findJobForStart(bookingId) {
-      const row = await db.selectFrom('operator_job').select(['operator_id', 'machine_id', 'job_card_id']).where('booking_id', '=', bookingId).executeTakeFirst();
-      return row ? { operatorId: Number(row.operator_id), machineId: Number(row.machine_id), jobCardId: row.job_card_id === null ? null : Number(row.job_card_id) } : undefined;
+      const row = await db
+        .selectFrom('operator_job')
+        .select(['operator_id', 'machine_id', 'job_card_id'])
+        .where('booking_id', '=', bookingId)
+        .executeTakeFirst();
+      return row
+        ? {
+            operatorId: Number(row.operator_id),
+            machineId: Number(row.machine_id),
+            jobCardId: row.job_card_id === null ? null : Number(row.job_card_id),
+          }
+        : undefined;
     },
 
     async findCard(id) {
@@ -136,11 +161,24 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
         .innerJoin('rental_service as rs', 'rs.id', 'b.rental_service_id')
         .leftJoin('job_card_billable as bill', 'bill.job_card_id', 'jc.id')
         .select([
-          'jc.id', 'jc.booking_id', 'jc.machine_id', 'm.code as machine_code', 'jc.operator_id', 'jc.started_at', 'jc.ended_at',
-          numberText('jc.hour_meter_start', 'hour_meter_start'), numberText<string | null>('jc.hour_meter_end', 'hour_meter_end'),
-          'jc.downtime_minutes', 'jc.downtime_reason', numberText<string | null>('jc.area_covered_acres', 'area_covered_acres'),
-          'jc.finished_field_photo_path', 'jc.farmer_confirmed_at', 'jc.farmer_dispute_note',
-          numberText<string | null>('bill.billable_quantity', 'billable_quantity'), 'rs.billing_unit', moneyText('b.quoted_rate', 'quoted_rate'),
+          'jc.id',
+          'jc.booking_id',
+          'jc.machine_id',
+          'm.code as machine_code',
+          'jc.operator_id',
+          'jc.started_at',
+          'jc.ended_at',
+          numberText('jc.hour_meter_start', 'hour_meter_start'),
+          numberText<string | null>('jc.hour_meter_end', 'hour_meter_end'),
+          'jc.downtime_minutes',
+          'jc.downtime_reason',
+          numberText<string | null>('jc.area_covered_acres', 'area_covered_acres'),
+          'jc.finished_field_photo_path',
+          'jc.farmer_confirmed_at',
+          'jc.farmer_dispute_note',
+          numberText<string | null>('bill.billable_quantity', 'billable_quantity'),
+          'rs.billing_unit',
+          moneyText('b.quoted_rate', 'quoted_rate'),
         ])
         .where('jc.id', '=', id)
         .executeTakeFirst();

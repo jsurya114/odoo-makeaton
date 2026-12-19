@@ -22,6 +22,7 @@ import { outboxRouter } from './modules/outbox/outbox.routes.ts';
 import type { OutboxService } from './modules/outbox/outbox.service.ts';
 import { requestsRouter } from './modules/requests/requests.routes.ts';
 import type { RequestsService } from './modules/requests/requests.service.ts';
+import { toolsRouter, type ToolCheckoutService } from './modules/tools/tools.routes.ts';
 
 export interface AppDeps {
   secret: string;
@@ -38,6 +39,7 @@ export interface AppDeps {
   jobCards?: JobCardsService;
   fieldCash?: FieldCashService;
   fuel?: FuelService;
+  toolCheckouts?: ToolCheckoutService;
 }
 
 /** Without deps only /api/health is mounted, which is enough for tests of the error handling. */
@@ -60,6 +62,7 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.jobCards) app.use('/api', jobCardsRouter(deps.jobCards, authenticate));
     if (deps.fieldCash) app.use('/api', fieldCashRouter(deps.fieldCash, authenticate));
     if (deps.fuel) app.use('/api', fuelRouter(deps.fuel, authenticate));
+    if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));
     // Feature modules are mounted here as they land.
   }
 

@@ -6,7 +6,15 @@ import { HttpError } from '../../lib/http-error.ts';
 import type { FieldCashStore } from './field-cash.queries.ts';
 import { FIELD_CASH_CHANGED, createFieldCashService } from './field-cash.service.ts';
 
-const item: FieldCashItem = { id: 9, jobCardId: 1, amount: '3500.00', collectedAt: '2026-12-19T10:00:00.000Z', operatorName: 'Suresh', farmerName: 'Ramesh', handedOverAt: null };
+const item: FieldCashItem = {
+  id: 9,
+  jobCardId: 1,
+  amount: '3500.00',
+  collectedAt: '2026-12-19T10:00:00.000Z',
+  operatorName: 'Suresh',
+  farmerName: 'Ramesh',
+  handedOverAt: null,
+};
 
 function fakeStore(overrides: Partial<FieldCashStore> = {}): FieldCashStore {
   return {
@@ -24,29 +32,52 @@ const operator = { id: 3, role: 'operator' as const };
 describe('record', () => {
   it('records the amount against the job card, with the operator from the sign-in', async () => {
     const store = fakeStore();
-    expect(await createFieldCashService(store, ownCard, async () => {}).record(operator, { jobCardId: 1, amount: '3500' })).toEqual(item);
+    expect(
+      await createFieldCashService(store, ownCard, async () => {}).record(operator, {
+        jobCardId: 1,
+        amount: '3500',
+      }),
+    ).toEqual(item);
     expect(store.insert).toHaveBeenCalledWith(1, '3500', 3);
   });
 
   it('records nothing for a job card that is not the operator’s', async () => {
     const store = fakeStore();
-    const notMine = { get: async () => { throw new HttpError(404, 'Job card not found'); } };
-    await expect(createFieldCashService(store, notMine, async () => {}).record(operator, { jobCardId: 1, amount: '3500' })).rejects.toMatchObject({ status: 404 });
+    const notMine = {
+      get: async () => {
+        throw new HttpError(404, 'Job card not found');
+      },
+    };
+    await expect(
+      createFieldCashService(store, notMine, async () => {}).record(operator, {
+        jobCardId: 1,
+        amount: '3500',
+      }),
+    ).rejects.toMatchObject({ status: 404 });
     expect(store.insert).not.toHaveBeenCalled();
   });
 
   it('announces the change, and survives a lost announcement', async () => {
     const notify = vi.fn(async () => {});
-    await createFieldCashService(fakeStore(), ownCard, notify).record(operator, { jobCardId: 1, amount: '3500' });
+    await createFieldCashService(fakeStore(), ownCard, notify).record(operator, {
+      jobCardId: 1,
+      amount: '3500',
+    });
     expect(notify).toHaveBeenCalledWith({ name: FIELD_CASH_CHANGED, data: { id: 9 } });
-    const lost = async () => { throw new Error('connection lost'); };
-    await expect(createFieldCashService(fakeStore(), ownCard, lost).record(operator, { jobCardId: 1, amount: '3500' })).resolves.toEqual(item);
+    const lost = async () => {
+      throw new Error('connection lost');
+    };
+    await expect(
+      createFieldCashService(fakeStore(), ownCard, lost).record(operator, { jobCardId: 1, amount: '3500' }),
+    ).resolves.toEqual(item);
   });
 });
 
 describe('listOpen', () => {
   it('describes the page with its total', async () => {
-    expect(await createFieldCashService(fakeStore(), ownCard, async () => {}).listOpen({ page: 2, pageSize: 20 })).toMatchObject({ total: 41, pages: 3, page: 2 });
+    expect(
+      await createFieldCashService(fakeStore(), ownCard, async () => {}).listOpen({ page: 2, pageSize: 20 }),
+    ).toMatchObject({ total: 41, pages: 3, page: 2 });
   });
 });
 

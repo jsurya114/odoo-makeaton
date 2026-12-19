@@ -20,7 +20,11 @@ export interface FieldCashService {
   handOver(id: number, receivedBy: number): Promise<void>;
 }
 
-export function createFieldCashService(store: FieldCashStore, jobCards: JobCardLookup, notify: Notifier): FieldCashService {
+export function createFieldCashService(
+  store: FieldCashStore,
+  jobCards: JobCardLookup,
+  notify: Notifier,
+): FieldCashService {
   async function announce(id: number): Promise<void> {
     try {
       await notify({ name: FIELD_CASH_CHANGED, data: { id } });

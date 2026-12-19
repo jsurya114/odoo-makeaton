@@ -66,7 +66,12 @@ export function createRequestsService(
     },
 
     // PS-1: the call keeps the time it came in, not the time staff typed it, so its place in the queue is fair.
-    logMissedCall: async (input) => logContact({ channel: 'missed_call', callerPhone: input.phone, receivedAt: resolveMoment(input.calledAt, now(), CALL_TIME) }),
+    logMissedCall: async (input) =>
+      logContact({
+        channel: 'missed_call',
+        callerPhone: input.phone,
+        receivedAt: resolveMoment(input.calledAt, now(), CALL_TIME),
+      }),
 
     log: (input) =>
       logContact({
@@ -79,7 +84,8 @@ export function createRequestsService(
 
     async callBack(id, userId, input) {
       const request = await load(id);
-      if (request.status !== 'new') throw new HttpError(409, 'This request has already been handled', undefined, 'REQUEST_HANDLED');
+      if (request.status !== 'new')
+        throw new HttpError(409, 'This request has already been handled', undefined, 'REQUEST_HANDLED');
 
       let farmerId = request.farmerId ?? (await farmers.findIdByPhone(request.callerPhone));
       if (farmerId === undefined) {
@@ -87,7 +93,14 @@ export function createRequestsService(
           const message = 'This number is not a farmer yet. Enter the name and village';
           throw new HttpError(400, message, { fullName: message }, 'FARMER_NEEDED');
         }
-        farmerId = (await farmers.create({ fullName: input.fullName, phone: request.callerPhone, villageId: input.villageId, preferredLanguage: 'hi' })).id;
+        farmerId = (
+          await farmers.create({
+            fullName: input.fullName,
+            phone: request.callerPhone,
+            villageId: input.villageId,
+            preferredLanguage: 'hi',
+          })
+        ).id;
       }
       if (!(await store.markCalledBack(id, userId, farmerId))) {
         throw new HttpError(409, 'This request has already been handled', undefined, 'REQUEST_HANDLED');

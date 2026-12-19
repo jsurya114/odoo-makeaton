@@ -17,13 +17,19 @@ interface MomentOptions {
 }
 
 /** Returns the time the client gave, or `now` when it gave none. */
-export function resolveMoment(value: string | undefined, now: Date, { field, code, subject }: MomentOptions): Date {
+export function resolveMoment(
+  value: string | undefined,
+  now: Date,
+  { field, code, subject }: MomentOptions,
+): Date {
   if (value === undefined) return now;
   const time = new Date(value);
   const refuse = (message: string): never => {
     throw new HttpError(400, message, { [field]: message }, code);
   };
-  if (time.getTime() > now.getTime() + MAX_FUTURE_MINUTES * MINUTE_MS) refuse(`The ${subject} time is in the future`);
-  if (time.getTime() < now.getTime() - MAX_AGE_DAYS * DAY_MS) refuse(`The ${subject} time is more than ${MAX_AGE_DAYS} days ago`);
+  if (time.getTime() > now.getTime() + MAX_FUTURE_MINUTES * MINUTE_MS)
+    refuse(`The ${subject} time is in the future`);
+  if (time.getTime() < now.getTime() - MAX_AGE_DAYS * DAY_MS)
+    refuse(`The ${subject} time is more than ${MAX_AGE_DAYS} days ago`);
   return time;
 }

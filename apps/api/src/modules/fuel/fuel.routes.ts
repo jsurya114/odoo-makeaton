@@ -15,13 +15,23 @@ export function fuelRouter(service: FuelService, authenticate: RequestHandler): 
   const router = Router();
   router.use('/fuel', authenticate, noStore);
 
-  router.post('/fuel', requireRole('owner', 'staff', 'operator'), validate(fuelFillSchema), async (req, res) => {
-    res.status(201).json(await service.record(req.user!, req.validated?.body as FuelFillInput));
-  });
+  router.post(
+    '/fuel',
+    requireRole('owner', 'staff', 'operator'),
+    validate(fuelFillSchema),
+    async (req, res) => {
+      res.status(201).json(await service.record(req.user!, req.validated?.body as FuelFillInput));
+    },
+  );
 
-  router.get('/fuel', requireRole('owner', 'staff'), validate(fuelListQuerySchema, 'query'), async (req, res) => {
-    res.json(await service.list(req.validated?.query as FuelListQuery));
-  });
+  router.get(
+    '/fuel',
+    requireRole('owner', 'staff'),
+    validate(fuelListQuerySchema, 'query'),
+    async (req, res) => {
+      res.json(await service.list(req.validated?.query as FuelListQuery));
+    },
+  );
 
   return router;
 }

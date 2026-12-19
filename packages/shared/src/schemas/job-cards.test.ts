@@ -1,13 +1,22 @@
 // Tests for the operator's input rules, shared by the phone form and the API.
 
 import { describe, expect, it } from 'vitest';
-import { fieldCashSchema, fuelFillSchema, jobCardFinishSchema, jobCardStartSchema, jobListQuerySchema } from './job-cards.ts';
+import {
+  fieldCashSchema,
+  fuelFillSchema,
+  jobCardFinishSchema,
+  jobCardStartSchema,
+  jobListQuerySchema,
+} from './job-cards.ts';
 
 const finish = { hourMeterEnd: '1204.5', areaCoveredAcres: '3' };
 
 describe('jobCardStartSchema', () => {
   it('reads the meter as text, exactly as the dial shows it', () => {
-    expect(jobCardStartSchema.parse({ bookingId: '12', hourMeterStart: 1200 })).toEqual({ bookingId: 12, hourMeterStart: '1200' });
+    expect(jobCardStartSchema.parse({ bookingId: '12', hourMeterStart: 1200 })).toEqual({
+      bookingId: 12,
+      hourMeterStart: '1200',
+    });
   });
 
   it.each(['12x', '1200.55', '-5', '', '1,200'])('refuses the reading %j', (hourMeterStart) => {
@@ -17,17 +26,27 @@ describe('jobCardStartSchema', () => {
 
 describe('jobCardFinishSchema', () => {
   it('takes no stuck time unless it is given', () => {
-    expect(jobCardFinishSchema.parse(finish)).toMatchObject({ hourMeterEnd: '1204.5', areaCoveredAcres: '3', downtimeMinutes: 0 });
+    expect(jobCardFinishSchema.parse(finish)).toMatchObject({
+      hourMeterEnd: '1204.5',
+      areaCoveredAcres: '3',
+      downtimeMinutes: 0,
+    });
   });
 
   it('asks why the machine was stuck, beside that field', () => {
     const result = jobCardFinishSchema.safeParse({ ...finish, downtimeMinutes: '60' });
     expect(result.success).toBe(false);
-    expect(result.error?.issues[0]).toMatchObject({ path: ['downtimeReason'], message: 'Say why the machine was stuck' });
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ['downtimeReason'],
+      message: 'Say why the machine was stuck',
+    });
   });
 
   it('accepts stuck time with a reason', () => {
-    expect(jobCardFinishSchema.parse({ ...finish, downtimeMinutes: '60', downtimeReason: 'Stuck in mud' }).downtimeMinutes).toBe(60);
+    expect(
+      jobCardFinishSchema.parse({ ...finish, downtimeMinutes: '60', downtimeReason: 'Stuck in mud' })
+        .downtimeMinutes,
+    ).toBe(60);
   });
 
   it.each([
@@ -44,7 +63,10 @@ describe('jobCardFinishSchema', () => {
 
 describe('fieldCashSchema', () => {
   it('keeps the amount as text so no paise are lost', () => {
-    expect(fieldCashSchema.parse({ jobCardId: '3', amount: 3500.5 })).toEqual({ jobCardId: 3, amount: '3500.5' });
+    expect(fieldCashSchema.parse({ jobCardId: '3', amount: 3500.5 })).toEqual({
+      jobCardId: 3,
+      amount: '3500.5',
+    });
   });
 
   it.each(['0', '-1', '12.345', 'abc', '100000000'])('refuses the amount %j', (amount) => {
@@ -59,7 +81,11 @@ describe('fuelFillSchema', () => {
     expect(fuelFillSchema.parse(fill)).toEqual(fill);
   });
 
-  it.each([['600', 'more than a tank'], ['0', 'no diesel'], ['22.55', 'two decimals of a litre']])('refuses %s litres (%s)', (litres) => {
+  it.each([
+    ['600', 'more than a tank'],
+    ['0', 'no diesel'],
+    ['22.55', 'two decimals of a litre'],
+  ])('refuses %s litres (%s)', (litres) => {
     expect(fuelFillSchema.safeParse({ ...fill, litres }).success).toBe(false);
   });
 });

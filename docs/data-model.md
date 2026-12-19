@@ -2,12 +2,12 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.3 |
+| Version | 0.4 |
 | Owner | Database owner (Jasil M) |
 | Last updated | 19 December 2026 |
 | Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql) and [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql): 34 tables and 11 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 37 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql) and [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql) and [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql): 34 tables and 11 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 42 check cases.
 
 This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
 
@@ -392,8 +392,8 @@ Views calculate values from the tables above and do not introduce foreign-key re
 | `machine_within_service_hours` | `BEFORE` trigger on `machine_schedule` | A job may not take an engine past its service: hours run since the last service + hours already booked + this job's work hours ≤ `service_interval_hours`. It locks the machine row first, so simultaneous bookings are checked one after the other. Raises `23514` with constraint name `machine_within_service_hours`. |
 | `travel_fits_in_block` | Check on `machine_schedule` | `starts_at` is departure, so the drive sits inside the block and the exclusion constraint covers it; travel must be shorter than the block |
 | `meter_within_elapsed_time` | Check on `job_card` | An end reading needs an end time, and the meter hours it adds cannot exceed the elapsed time by more than 0.5 h. A mistyped reading such as 12450 for 1245 is refused, so it cannot push a machine's meter far past its service. |
-| `job_card_start_matches_machine` | `BEFORE` trigger on `job_card` | The start reading cannot be more than 1 h ahead of the machine's own meter (`meter_start_matches_machine`, `23514`), so a made-up start cannot be used to move the meter |
-| `job_card_advances_engine_hours` | `AFTER` trigger on `job_card` | An end meter reading moves `machine.engine_hours` forward (never back). An overrun past the interval makes the machine due at once. |
+| `job_card_advances_engine_hours` | `BEFORE` trigger on `job_card` | Moves `machine.engine_hours` only by changes to the hours this card has counted (`job_card.counted_engine_hours`): a new card adds its hours, a correction adds the difference, a change of machine moves the hours across (not once the farmer has confirmed). A wrong start reading cannot give free hours, and late or out-of-order cards give the same total (migration `0004`). |
+| `job_card_history_kept` | `BEFORE DELETE` trigger on `job_card` | A card that has added engine hours cannot be deleted; operational history is corrected, not removed (`job_card_history_kept`, `23514`). A card the farmer has confirmed also cannot have its hours lowered or moved to another machine (`job_card_confirmed_hours_kept`), and a card that has added hours cannot move to another booking (`job_card_booking_kept`). |
 | `scheduled_service_is_genuine` | `BEFORE` trigger on `maintenance_event` | A resolved `scheduled_service` needs a reading between the last service and the meter, and a service block on the machine calendar (`service_reading_matches_meter`, `service_needs_calendar_block`, both `23514`) |
 | `scheduled_service_resets_budget` | `AFTER` trigger on `maintenance_event` | A genuine resolved `scheduled_service` sets `last_service_engine_hours` to the reading at service |
 | `cancelled_booking_releases_calendar` | `AFTER` trigger on `booking` | Cancelling a booking cancels its machine and operator blocks, so the slots are free again |
@@ -402,7 +402,7 @@ Views calculate values from the tables above and do not introduce foreign-key re
 | `schedule_work_hours()` | Function | A block's length minus its travel, in hours |
 | `rental_service.engine_hours_per_acre` | Column | Sizes per-acre jobs on the calendar; only for acre-billed services |
 
-**Booked hours are planned, not actual.** A block counts its work time, unrounded, until a closed job card overlaps that block's own time; then the meter counts instead. Blocks of cancelled bookings are released.
+**Booked hours are planned, not actual.** A booking's blocks on a machine count their work time, unrounded, added up, minus the hours already counted from that booking's job card on that machine (taken off once for the booking, never below zero); the meter counts those hours instead (migration `0004`). Travel to the field is in the block but is not engine work.
 
 **Rule for the booking service:** write the operator's job block with the same `starts_at` (departure) and `ends_at` as the machine block.
 

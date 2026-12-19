@@ -233,11 +233,69 @@ SELECT pg_temp.expect_error('A mistyped end reading (12450 for a 3-hour job) is 
     FROM booking b, machine m, app_user u
     WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
 
-SELECT pg_temp.expect_error('A start reading far ahead of the machine meter is refused', $q$
-    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
-    SELECT b.id, m.id, u.id, '2026-06-28 06:00+05:30', '2026-06-28 09:00+05:30', 12000, 12003
-    FROM booking b, machine m, app_user u
-    WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
+SELECT pg_temp.expect_ok('A fake start reading gives no free hours: the meter moves by the 3 hours worked', $q$
+    DO $do$
+    DECLARE before numeric; after numeric;
+    BEGIN
+        SELECT engine_hours INTO before FROM machine WHERE code = 'TR-05';
+        INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
+        SELECT b.id, m.id, u.id, '2026-06-28 06:00+05:30', '2026-06-28 09:00+05:30', 0, 3
+        FROM booking b, machine m, app_user u
+        WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1;
+        SELECT engine_hours INTO after FROM machine WHERE code = 'TR-05';
+        IF after <> before + 3 THEN RAISE EXCEPTION 'meter moved by %, expected 3', after - before; END IF;
+    END $do$ $q$);
+
+SELECT pg_temp.expect_ok('Correcting that card to 2 hours takes 1 hour back off the meter', $q$
+    DO $do$
+    DECLARE before numeric; after numeric;
+    BEGIN
+        SELECT engine_hours INTO before FROM machine WHERE code = 'TR-05';
+        UPDATE job_card SET hour_meter_end = 2, ended_at = '2026-06-28 08:00+05:30'
+        WHERE machine_id = (SELECT id FROM machine WHERE code = 'TR-05') AND hour_meter_start = 0 AND hour_meter_end = 3;
+        SELECT engine_hours INTO after FROM machine WHERE code = 'TR-05';
+        IF after <> before - 1 THEN RAISE EXCEPTION 'meter moved by %, expected -1', after - before; END IF;
+    END $do$ $q$);
+
+SELECT pg_temp.expect_error('A card that has added hours cannot be moved to another booking', $q$
+    UPDATE job_card SET booking_id = (SELECT max(id) FROM booking)
+    WHERE machine_id = (SELECT id FROM machine WHERE code = 'TR-05') AND hour_meter_start = 0 AND hour_meter_end = 2
+      AND booking_id <> (SELECT max(id) FROM booking) $q$, '23514');
+
+SELECT pg_temp.expect_error('A card that has added hours cannot be deleted', $q$
+    DELETE FROM job_card
+    WHERE machine_id = (SELECT id FROM machine WHERE code = 'TR-05') AND hour_meter_start = 0 AND hour_meter_end = 2 $q$, '23514');
+
+SELECT pg_temp.expect_error('A card the farmer has confirmed cannot be lowered', $q$
+    DO $do$
+    BEGIN
+        UPDATE job_card SET farmer_confirmed_at = now(), finished_field_photo_path = 'photo.jpg'
+        WHERE machine_id = (SELECT id FROM machine WHERE code = 'TR-05') AND hour_meter_start = 0 AND hour_meter_end = 2;
+        UPDATE job_card SET hour_meter_end = 1, ended_at = '2026-06-28 07:00+05:30'
+        WHERE machine_id = (SELECT id FROM machine WHERE code = 'TR-05') AND hour_meter_start = 0 AND hour_meter_end = 2;
+    END $do$ $q$, '23514');
+
+SELECT pg_temp.expect_ok('Hours worked are taken off once per booking, not once per block', $q$
+    DO $do$
+    DECLARE v_booking bigint; planned numeric;
+    BEGIN
+        INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, preferred_date, queued_at,
+                             quoted_rate, estimated_quantity, created_by)
+        SELECT farmer_id, field_id, rental_service_id, season_id, '2026-07-01', '2026-06-30 08:00+05:30',
+               quoted_rate, 6, created_by
+        FROM booking ORDER BY id LIMIT 1
+        RETURNING id INTO v_booking;
+        INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+        SELECT m.id, 'job', v_booking, d.s, d.s + interval '3 hours'
+        FROM machine m,
+             (VALUES ('2026-07-01 06:00+05:30'::timestamptz), ('2026-07-01 10:00+05:30'::timestamptz)) d(s)
+        WHERE m.code = 'TR-06';
+        INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
+        SELECT v_booking, m.id, u.id, '2026-07-01 06:00+05:30', '2026-07-01 09:00+05:30', 0, 3
+        FROM machine m, app_user u WHERE m.code = 'TR-06' AND u.phone = '9000000002';
+        planned := machine_planned_engine_hours((SELECT id FROM machine WHERE code = 'TR-06'));
+        IF planned <> 3 THEN RAISE EXCEPTION 'planned % hours, expected 3 (6 booked minus 3 worked)', planned; END IF;
+    END $do$ $q$);
 
 SELECT pg_temp.expect_error('An end reading with no end time is refused', $q$
     INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, hour_meter_start, hour_meter_end)

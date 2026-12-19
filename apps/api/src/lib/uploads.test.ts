@@ -24,7 +24,10 @@ describe('detectImage', () => {
     ['an HTML page', Buffer.from('<!doctype html><html></html>')],
     ['an SVG', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>')],
     ['an empty file', Buffer.alloc(0)],
-    ['a RIFF file that is not WebP', Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WAVE')])],
+    [
+      'a RIFF file that is not WebP',
+      Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WAVE')]),
+    ],
   ])('refuses %s', (_name, bytes) => {
     expect(detectImage(bytes)).toBeNull();
   });
@@ -32,8 +35,12 @@ describe('detectImage', () => {
 
 describe('createPhotoStorage', () => {
   let root: string;
-  beforeEach(async () => { root = await mkdtemp(path.join(os.tmpdir(), 'photos-')); });
-  afterEach(async () => { await rm(root, { recursive: true, force: true }); });
+  beforeEach(async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), 'photos-'));
+  });
+  afterEach(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
 
   it('stores a photo under a name of our own and reads it back', async () => {
     const storage = createPhotoStorage(root);
@@ -44,12 +51,17 @@ describe('createPhotoStorage', () => {
 
   it('never gives the same name twice', async () => {
     const storage = createPhotoStorage(root);
-    expect(await storage.save('job-cards', '7', jpeg, 'jpg')).not.toBe(await storage.save('job-cards', '7', jpeg, 'jpg'));
+    expect(await storage.save('job-cards', '7', jpeg, 'jpg')).not.toBe(
+      await storage.save('job-cards', '7', jpeg, 'jpg'),
+    );
   });
 
-  it.each(['../secret.txt', '../../etc/passwd', '/etc/passwd', 'job-cards/../../outside.jpg'])('refuses the path %s', (stored) => {
-    expect(createPhotoStorage(root).resolve(stored)).toBeNull();
-  });
+  it.each(['../secret.txt', '../../etc/passwd', '/etc/passwd', 'job-cards/../../outside.jpg'])(
+    'refuses the path %s',
+    (stored) => {
+      expect(createPhotoStorage(root).resolve(stored)).toBeNull();
+    },
+  );
 
   it('removes a photo, and does not mind one that is already gone', async () => {
     const storage = createPhotoStorage(root);
