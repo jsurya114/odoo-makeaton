@@ -539,7 +539,7 @@ The operator's record of one job: start and end meter readings, stuck time, area
 
 | Name | Fires |
 |---|---|
-| `job_card_advances_engine_hours` | `BEFORE INSERT OR UPDATE OF hour_meter_start, hour_meter_end, machine_id, counted_engine_hours ON job_card FOR EACH ROW EXECUTE FUNCTION advance_engine_hours_from_job_card()` |
+| `job_card_advances_engine_hours` | `BEFORE INSERT OR UPDATE OF hour_meter_start, hour_meter_end, machine_id, booking_id, counted_engine_hours ON job_card FOR EACH ROW EXECUTE FUNCTION advance_engine_hours_from_job_card()` |
 | `job_card_history_kept` | `BEFORE DELETE ON job_card FOR EACH ROW EXECUTE FUNCTION refuse_delete_of_counted_job_card()` |
 
 ### fuel_log

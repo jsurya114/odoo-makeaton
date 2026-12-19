@@ -38,6 +38,12 @@ LANGUAGE plpgsql AS $$
 DECLARE
     v_new numeric := greatest(coalesce(NEW.hour_meter_end - NEW.hour_meter_start, 0), 0);
 BEGIN
+    -- A card that has added hours stays with its booking: the planned hours of a booking depend on it.
+    IF TG_OP = 'UPDATE' AND OLD.booking_id <> NEW.booking_id
+       AND (OLD.counted_engine_hours > 0 OR OLD.farmer_confirmed_at IS NOT NULL) THEN
+        RAISE EXCEPTION 'A job card that has added hours cannot be moved to another booking'
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'job_card_booking_kept';
+    END IF;
     -- A card the farmer has confirmed is history: its hours may not be lowered or moved to another machine.
     IF TG_OP = 'UPDATE' AND OLD.farmer_confirmed_at IS NOT NULL
        AND (v_new < OLD.counted_engine_hours OR OLD.machine_id <> NEW.machine_id) THEN
@@ -59,7 +65,7 @@ BEGIN
 END $$;
 
 CREATE TRIGGER job_card_advances_engine_hours
-    BEFORE INSERT OR UPDATE OF hour_meter_start, hour_meter_end, machine_id, counted_engine_hours ON job_card
+    BEFORE INSERT OR UPDATE OF hour_meter_start, hour_meter_end, machine_id, booking_id, counted_engine_hours ON job_card
     FOR EACH ROW EXECUTE FUNCTION advance_engine_hours_from_job_card();
 
 -- Job cards are operational history: they are cancelled or corrected, never deleted once they have added hours.

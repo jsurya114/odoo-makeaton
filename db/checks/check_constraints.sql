@@ -257,6 +257,11 @@ SELECT pg_temp.expect_ok('Correcting that card to 2 hours takes 1 hour back off 
         IF after <> before - 1 THEN RAISE EXCEPTION 'meter moved by %, expected -1', after - before; END IF;
     END $do$ $q$);
 
+SELECT pg_temp.expect_error('A card that has added hours cannot be moved to another booking', $q$
+    UPDATE job_card SET booking_id = (SELECT max(id) FROM booking)
+    WHERE machine_id = (SELECT id FROM machine WHERE code = 'TR-05') AND hour_meter_start = 0 AND hour_meter_end = 2
+      AND booking_id <> (SELECT max(id) FROM booking) $q$, '23514');
+
 SELECT pg_temp.expect_error('A card that has added hours cannot be deleted', $q$
     DELETE FROM job_card
     WHERE machine_id = (SELECT id FROM machine WHERE code = 'TR-05') AND hour_meter_start = 0 AND hour_meter_end = 2 $q$, '23514');
