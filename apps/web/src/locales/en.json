@@ -186,6 +186,7 @@
     "markCalledBack": "Called back",
     "calledBack": "Marked as called back.",
     "openFarmer": "Open farmer",
+    "bookNow": "Book now",
     "done": "Done",
     "channels": {
       "call": "Call",
@@ -254,12 +255,11 @@
     "areaBooked": "Booked: {{acres}} acres",
     "stuckMinutes": "Stuck time (minutes)",
     "stuckReason": "Why was it stuck?",
-    "evidence": "Show the farmer",
+    "evidence": "Photos of the finished work",
     "takePhoto": "Take a photo of the field",
     "retakePhoto": "Take the photo again",
     "photoAlt": "Photo {{number}} of the finished field",
     "photoFirst": "Take the photo first.",
-    "handOver": "Hand the phone to the farmer. They check the work and confirm.",
     "farmerConfirms": "Farmer confirms",
     "farmerDisagrees": "Farmer disagrees",
     "disputeNote": "What does the farmer disagree with?",
@@ -272,11 +272,6 @@
       "acre": "acres",
       "day": "days"
     },
-    "cash": "Cash from the farmer",
-    "cashHelp": "Only if the farmer paid you in the field. The office receives it from you later.",
-    "cashAmount": "Amount (₹)",
-    "cashSave": "Save cash",
-    "cashSaved": "Cash saved.",
     "fuel": "Diesel",
     "fuelHelp": "Diesel put into {{code}}.",
     "litres": "Litres",
@@ -310,6 +305,8 @@
     "removeDescription": "The photo is deleted. You can add another one in its place.",
     "removeConfirm": "Remove",
     "photoRemoved": "Photo {{number}} removed.",
+    "savePhotos": "Save",
+    "photosSaved": "Photos saved.",
     "photoNotRemoved": "The photo was not removed. Check the signal and try again."
   },
   "board": {

@@ -111,6 +111,15 @@ async function writeAudit(
     .execute();
 }
 
+/** The booking follows its job, so every screen and the breakdown rules see whether work is running or done. */
+async function moveBooking(
+  trx: Transaction<Database>,
+  bookingId: number | string,
+  status: 'in_progress' | 'completed',
+): Promise<void> {
+  await trx.updateTable('booking').set({ status }).where('id', '=', bookingId).execute();
+}
+
 const IST_TODAY = sql`(now() AT TIME ZONE 'Asia/Kolkata')::date`;
 
 function stageOf(row: Record<string, unknown>): JobStage {
@@ -298,26 +307,31 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
           })
           .returning('id')
           .executeTakeFirstOrThrow();
+        await moveBooking(trx, card.bookingId, 'in_progress');
         return { outcome: 'started', id: Number(row.id) };
       });
     },
 
-    async finishCard(id, finish) {
-      const row = await db
-        .updateTable('job_card')
-        .set({
-          ended_at: finish.endedAt.toISOString(),
-          hour_meter_end: finish.hourMeterEnd,
-          downtime_minutes: finish.downtimeMinutes,
-          downtime_reason: finish.downtimeReason,
-          area_covered_acres: finish.areaCoveredAcres,
-        })
-        .where('id', '=', id)
-        .where('ended_at', 'is', null)
-        .where('farmer_confirmed_at', 'is', null)
-        .returning('id')
-        .executeTakeFirst();
-      return row !== undefined;
+    finishCard(id, finish) {
+      return withTransaction(db, async (trx) => {
+        const row = await trx
+          .updateTable('job_card')
+          .set({
+            ended_at: finish.endedAt.toISOString(),
+            hour_meter_end: finish.hourMeterEnd,
+            downtime_minutes: finish.downtimeMinutes,
+            downtime_reason: finish.downtimeReason,
+            area_covered_acres: finish.areaCoveredAcres,
+          })
+          .where('id', '=', id)
+          .where('ended_at', 'is', null)
+          .where('farmer_confirmed_at', 'is', null)
+          .returning('booking_id')
+          .executeTakeFirst();
+        if (!row) return false;
+        await moveBooking(trx, row.booking_id, 'completed');
+        return true;
+      });
     },
 
     addPhoto({ jobCardId, photoPath, uploadedBy }) {

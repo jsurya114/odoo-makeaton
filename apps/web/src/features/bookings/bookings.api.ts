@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getJson, postJson } from '../../lib/api-client';
+import { requestKeys } from '../requests/requests.api';
 
 export type Machine = { id: number; code: string; type: string; status: string };
 export type MachineBlock = {
@@ -108,6 +109,7 @@ export type NewBooking = {
   preferredDate: string;
   estimatedQuantity: number;
   slot?: { startsAt: string; hours: number };
+  requestId?: number;
 };
 export type CreatedBooking = { id: number; status: 'scheduled' | 'queued'; queuePosition: number | null };
 
@@ -115,6 +117,11 @@ export function useCreateBooking() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: NewBooking) => postJson<CreatedBooking>('/bookings', input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+        // A booking made from a request closes that request.
+        queryClient.invalidateQueries({ queryKey: requestKeys.all }),
+      ]),
   });
 }

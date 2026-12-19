@@ -45,6 +45,8 @@ export const bookingCreateSchema = z.object({
     .max(10_000, { error: 'That is too large' }),
   // When present the booking is scheduled at once; otherwise it joins the queue.
   slot: slotSchema.optional(),
+  /** The request this booking answers. It becomes "booked", so the office sees nobody is still waiting for a call. */
+  requestId: idSchema.optional(),
 });
 
 export const MAX_QUEUE_PRIORITY = 9;
