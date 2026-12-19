@@ -158,7 +158,7 @@ export function JobPage() {
         <>
           <JobSummary card={cardData} />
           <div className="rounded-card border border-line bg-surface shadow-card p-4">
-            <EvidenceSection card={cardData} />
+            <EvidenceSection card={cardData} doneTo={back.to} />
           </div>
         </>
       )}
