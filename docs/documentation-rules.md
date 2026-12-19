@@ -19,7 +19,8 @@ The evaluator opens the repository before running the app. Documentation is how 
 | [`docs/requirements.md`](requirements.md) | The brief split into numbered requirements (`PS-n`), each with owner and status | Lead | H+0:30, then statuses kept current |
 | [`docs/implementation-plan.md`](implementation-plan.md) | Scope, roles, hour-by-hour plan, demo script, assumptions | Lead | Done, then kept current |
 | [`docs/api.md`](api.md) | Every API route: method, path, auth, query, body, response, errors | Whoever adds the route | **In the same commit as the route** |
-| [`docs/data-model.md`](data-model.md) | Design decisions, ER diagram, every table, constraint, view and index | Whoever adds a migration | **In the same commit as the migration** |
+| [`docs/data-model.md`](data-model.md) | Design decisions, flow and ER diagrams, relationship notes, hard rules | Whoever adds a migration | **In the same commit as the migration** |
+| [`docs/data-dictionary.md`](data-dictionary.md) | Every table, column, constraint, index, view and enum. **Generated, never edited by hand** | Whoever adds a migration | **In the same commit as the migration** (`npm run docs:dictionary`) |
 | [`docs/engineering-standards.md`](engineering-standards.md) | How we write code | Lead | Done |
 | [`docs/naming-conventions.md`](naming-conventions.md) | How we name things | Lead | Done |
 | [`docs/journal/`](journal/README.md) | Append-only history of repository and database work | Every contributor | In the same pull request as each task |
@@ -35,7 +36,7 @@ The journal is the only extra documentation folder. No separate design notes, me
 | You changed… | Update… |
 |---|---|
 | An API route, its query, body, response or errors | `docs/api.md` |
-| A migration (table, column, constraint, index, view) | `docs/data-model.md`, and `db/checks/` for a new hard rule |
+| A migration (table, column, constraint, index, view) | Regenerate `docs/data-dictionary.md`; update `docs/data-model.md` (diagram, notes); `db/checks/` for a new hard rule |
 | An env var, script, dependency or setup step | `README.md` → *Getting started*, and `.env.example` |
 | A shared component, hook or helper | Its file overview, and the table in [Engineering standards §3](engineering-standards.md#3-reusable-modules) if it's new |
 | A requirement finished or dropped | `docs/requirements.md` → *Status* |
@@ -100,7 +101,7 @@ Write workflow actions the same way, and list every `409` with its `code` (`MACH
 
 ## 6. Data model documentation
 
-`docs/data-model.md` covers, for each table: purpose, columns (type, null, default, meaning), keys, constraints with the rule each enforces in plain words, indexes and why, and which views use it. It keeps a Mermaid ER diagram current and a section listing every hard rule with the check that proves it.
+`docs/data-dictionary.md` is generated from the migrated database (`npm run docs:dictionary`) and lists, for each table: purpose, columns (type, null, default, keys), rules, indexes and triggers, plus every view, enum and function. A new table needs a one-line purpose in `scripts/gen-data-dictionary.mjs`; the generator stops without one. `docs/data-model.md` keeps the data-flow and ER diagrams current and explains the design and the hard rules, each with the check that proves it.
 
 ## 7. Code-level documentation
 
@@ -112,7 +113,7 @@ Comments follow [Engineering standards §5](engineering-standards.md#5-comments)
 - [ ] Demo logins work
 - [ ] Every `PS-n` has a final status
 - [ ] `api.md` lists every route in `apps/api/src/modules/`
-- [ ] `data-model.md` matches `db/migrations/`
+- [ ] `data-model.md` matches `db/migrations/`, and `data-dictionary.md` was regenerated
 - [ ] Screenshots are current
 - [ ] *Known limitations* is honest; *Team* is filled in
 - [ ] `git ls-files | grep -E "\.env$"` prints nothing

@@ -318,8 +318,23 @@ export interface MachineSchedule {
   kind: MachineBlockKind;
   machine_id: number;
   note: string | null;
+  /**
+   * When the machine is committed: departure for a job, so the drive is inside the block
+   */
   starts_at: Timestamp;
+  /**
+   * Drive time at the start of the block; the rest of the block is work
+   */
   travel_minutes: Generated<number>;
+}
+
+export interface MachineServiceBudget {
+  code: string | null;
+  hours_left: Numeric | null;
+  hours_since_service: Numeric | null;
+  machine_id: number | null;
+  planned_hours: Numeric | null;
+  service_interval_hours: number | null;
 }
 
 export interface MachineServiceDue {
@@ -401,6 +416,9 @@ export interface OperatorSchedule {
   note: string | null;
   operator_id: Int8;
   operator_role: Generated<UserRole>;
+  /**
+   * For a job, the same departure time as the machine block: the operator drives the machine
+   */
   starts_at: Timestamp;
 }
 
@@ -427,6 +445,7 @@ export interface RentalService {
   billing_unit: BillingUnit;
   code: string;
   deposit_amount: Generated<Numeric>;
+  engine_hours_per_acre: Numeric | null;
   id: Generated<number>;
   is_take_home: Generated<boolean>;
   name: string;
@@ -584,6 +603,7 @@ export interface DB {
   machine_loan: MachineLoan;
   machine_profit: MachineProfit;
   machine_schedule: MachineSchedule;
+  machine_service_budget: MachineServiceBudget;
   machine_service_due: MachineServiceDue;
   machine_type: MachineType;
   maintenance_event: MaintenanceEvent;

@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.0 |
+| Version | 1.4 |
 | Owner | Team lead (Jasil M) |
 | Last updated | 19 December 2026 |
 | Applies to | Every commit, branch and pull request in this repository, by every team member and every AI assistant |
@@ -41,6 +41,13 @@ Work moves in one direction: **feature branch → `develop` → `main`**.
 | `main` | The finished code the evaluator reads | Changes only through a pull request **from `develop`**. No direct commits or pushes, and no pull requests from any other branch. |
 | `develop` | Where the team's finished work comes together | Changes only through pull requests from feature branches. No direct commits or pushes. |
 | `<type>/<short-description>` | One piece of work | Branch from `develop` and open the pull request back into `develop`. Merge it **within 60 minutes**, then **delete it**. |
+
+GitHub enforces this as well as the hooks:
+
+- Anyone on the team can open a pull request into `develop`. Only Jayasurya (`jsurya114`) and Jasil (`jasilmeledath`) review and merge it, and an approval counts only if one of them gives it ([`CODEOWNERS`](.github/CODEOWNERS)). The rule binds them too, so nobody merges their own work unreviewed.
+- `main` takes only pull requests from `develop`, and only those two can merge them. GitHub can't stop someone else from opening such a pull request, but they can't merge it. The `pre-push` hook still refuses a direct push to `main` in every clone.
+- Neither branch accepts force-pushes or deletion.
+- Pull requests merge with **Create a merge commit**. Squash and rebase are switched off.
 
 **Branch names** use a commit type, a slash and a short kebab-case description: `feat/booking-board`, `fix/deposit-refund-rounding`, `docs/api-bookings`. Only lowercase letters, digits and single hyphens. The `pre-push` hook refuses any other name.
 
@@ -239,6 +246,22 @@ All work reaches `develop` and `main` through pull requests.
 
 The only direct push the hooks allow to a protected branch is creating `develop` on GitHub the first time.
 
+### What CI enforces
+
+Hooks only run in clones that turned them on, so GitHub Actions repeats the checks on every pull request and every merge ([`ci.yml`](.github/workflows/ci.yml)). Merge only when every job is green.
+
+| Job | Checks | Run it locally |
+|---|---|---|
+| Repository rules | Source and target branch, title, commit messages, no forbidden files, journal entry and numbering, migrations that continue the numbering and never change, `data-model.md` updated with the schema | The scripts in [`scripts/ci/`](scripts/ci); `scripts/ci/test.sh` proves they refuse what they should |
+| Types, tests and build | `npm ci`, `npm run check`, and the build once a workspace has one | `npm run check` |
+| Database rules | Migrations and seeds apply to an empty PostgreSQL 15, and every hard rule passes | `PGDATABASE=<empty database> scripts/ci/check-database.sh` |
+| Deliver the build | On `main` only, after the other jobs pass: saves the tested code and build as a download on the workflow run | |
+
+- A pull request that conflicts with `develop` gets no CI run. Merge `origin/develop` into it first.
+- Two open pull requests can each pass and still clash on a journal or migration number. After one merges, update the other from `develop` so CI checks it again.
+- The forbidden-file check looks at file names only (`.env`, `node_modules`, `dist`, `uploads`). It does not read contents, so it won't find a password written into ordinary code or `.env.example`. The reviewer looks for that.
+- CI can't judge design, duplication, UI quality or clear messages. The reviewer still does.
+
 ---
 
 ## 7. Quick reference
@@ -330,5 +353,6 @@ printf 'feat(bookings): add booking board\n\nWhy.\n\n- What\n' > /tmp/msg && .gi
 | Hook rejected your message | Read the reasons, fix the message and commit again. |
 | Typo in the last commit message, **not pushed yet** | `git commit --amend` |
 | Typo in a commit that's **already pushed** | Leave it. Don't rewrite pushed history. |
-| Committed a secret | Tell the lead **straight away**. Rotate the secret, then remove it in a new commit. |
+| CI rejects a commit message you already pushed | An exception to the row above: reword it on **your own feature branch**, then `git push --force-with-lease`. Never on `develop` or `main`. |
+| Committed a secret | Tell the lead **straight away**. Rotate the secret. If the branch isn't merged yet, drop the commit from it and `git push --force-with-lease`, because deleting the file leaves it in the history. If it's merged, remove it in a new commit. |
 | Broke `develop` or `main` | Fix it right away on a new branch, or `git revert <sha>`, and open a pull request. Tell the team. |

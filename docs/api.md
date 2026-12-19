@@ -20,5 +20,14 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 
 | Method | Path | Auth | Refs |
 |---|---|---|---|
+| GET | `/health` | none | none |
 
 Add each route here and below it in the same commit that adds the route.
+
+### GET /health
+
+Returns `200 { "status": "ok", "time": "<ISO 8601>" }`. Used by the demo and monitors.
+
+## Errors from database rules
+
+The error handler (`apps/api/src/lib/db-errors.ts`) maps each constraint name to one message and code. `machine_within_service_hours` returns `409` with code `MACHINE_SERVICE_DUE` and the database's sentence, for example "TR-03 has 1 h left before its service; this job needs 3 h".

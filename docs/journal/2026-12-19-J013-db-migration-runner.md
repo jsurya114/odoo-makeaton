@@ -21,3 +21,8 @@
 - `db:check` now exits 1 when any row is `FAIL` or no row is `PASS`. Checked by dropping the double-booking constraint: 2 FAIL rows and exit code 1.
 - `db:reset` refuses any host other than localhost, 127.0.0.1 or ::1 unless `ALLOW_REMOTE_RESET=1` is set. Checked against a made-up remote host.
 - Not done (non-blocking, follow-up): recording an applied file in the same `psql` call as the migration.
+
+## Update: merged with develop
+
+- Merged `develop` (CI, API skeleton, migrations 0002 and 0003, data dictionary). `package.json` conflicted on scripts; kept both the `db:*` and `docs:dictionary` scripts and regenerated the lockfile.
+- Regenerated `db-types.ts` from migrations 0001 to 0003. The API's `Database` type is now the generated `DB`, which caught a real error: user ids are bigints in the types, so the user lookup passes the id as a string.
