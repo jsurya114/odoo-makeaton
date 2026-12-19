@@ -1,5 +1,5 @@
 -- Engine hours per acre for the per-acre services, used to size the
--- calendar block from the field's area. Needs migration 0002.
+-- calendar block from the field's area. Needs migration 0003.
 -- ASSUMPTION: rough field rates; confirm with the owner and change here.
 BEGIN;
 

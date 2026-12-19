@@ -1,5 +1,5 @@
 -- =====================================================================
--- 0002: a machine cannot be booked past its service, and travel time is
+-- 0003: a machine cannot be booked past its service, and travel time is
 -- part of every calendar block.
 --
 --   1. A machine_schedule block runs from departure to the end of work:
