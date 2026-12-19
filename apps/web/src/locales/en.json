@@ -183,7 +183,9 @@
       "booked": "Booked",
       "declined": "Declined"
     },
-    "detail": "Service and note"
+    "detail": "Service and note",
+    "callTime": "Time of the call",
+    "callTimeHint": "India time. Leave empty if the call is just now."
   },
   "outbox": {
     "title": "Outbox",

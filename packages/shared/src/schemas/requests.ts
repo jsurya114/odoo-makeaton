@@ -33,6 +33,11 @@ export const LOGGABLE_CHANNELS = ['missed_call', ...MANUAL_REQUEST_CHANNELS] as 
 /** One form for every contact staff log by hand; the screen sends it to the route its channel needs. */
 export const contactLogSchema = requestCreateSchema.pick({ callerPhone: true, note: true }).extend({
   channel: z.enum(LOGGABLE_CHANNELS, { error: 'Choose how the farmer reached us' }),
+  // Missed calls only: when the call came in, as typed in a date-and-time input (India time). Empty means now.
+  calledAt: z
+    .string()
+    .regex(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})?$/, { error: 'Enter the call time as a date and time' })
+    .optional(),
 });
 
 export const requestListQuerySchema = listQuerySchema.extend({
