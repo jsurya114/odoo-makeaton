@@ -2,6 +2,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from './components/common/AppShell';
 import { LoginPage } from './features/auth/pages/LoginPage';
+import { BookingBoardPage } from './features/bookings/pages/BookingBoardPage';
 import { FarmerNewPage } from './features/farmers/pages/FarmerNewPage';
 import { FarmerProfilePage } from './features/farmers/pages/FarmerProfilePage';
 import { FarmersPage } from './features/farmers/pages/FarmersPage';
@@ -18,6 +19,7 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { index: true, element: <OverviewPage /> },
+      { path: 'bookings', element: <BookingBoardPage /> },
       { path: 'jobs', element: <JobsPage /> },
       { path: 'jobs/:bookingId', element: <JobPage /> },
       { path: 'requests', element: <RequestsPage /> },
