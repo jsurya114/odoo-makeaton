@@ -1,4 +1,4 @@
-# J-047: Explain early disputes and regenerate the database types
+# J-050: Explain early disputes and regenerate the database types
 
 - Date: 19 December 2026
 - Contributor/agent: Manoj PN with Claude Code (AI-assisted)
