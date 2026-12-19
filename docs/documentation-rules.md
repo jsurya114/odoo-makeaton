@@ -1,10 +1,10 @@
 # Documentation rules
 
-| Field | Value |
-|---|---|
-| Version | 1.0 |
-| Owner | Team lead (Jasil M) |
-| Last updated | 19 December 2026 |
+| Field             | Value                                                                                     |
+| ----------------- | ----------------------------------------------------------------------------------------- |
+| Version           | 1.0                                                                                       |
+| Owner             | Team lead (Jasil M)                                                                       |
+| Last updated      | 19 December 2026                                                                          |
 | Related documents | [Engineering standards](engineering-standards.md) · [CONTRIBUTING.md](../CONTRIBUTING.md) |
 
 The evaluator opens the repository before running the app. Documentation is how they find out, in two minutes, what we built, how to run it and who did what. These rules keep it accurate without slowing us down.
@@ -13,18 +13,19 @@ The evaluator opens the repository before running the app. Documentation is how 
 
 ## 1. What documents exist
 
-| Document | Purpose | Owner | Must be complete by |
-|---|---|---|---|
-| [`README.md`](../README.md) | The front page: problem, features, stack, setup, demo logins, screenshots, team | Lead | Setup section by checkpoint 1; complete before the feature freeze ends |
-| [`docs/requirements.md`](requirements.md) | The brief split into numbered requirements (`PS-n`), each with owner and status | Lead | H+0:30, then statuses kept current |
-| [`docs/implementation-plan.md`](implementation-plan.md) | Scope, roles, hour-by-hour plan, demo script, assumptions | Lead | Done, then kept current |
-| [`docs/api.md`](api.md) | Every API route: method, path, auth, query, body, response, errors | Whoever adds the route | **In the same commit as the route** |
-| [`docs/data-model.md`](data-model.md) | Design decisions, ER diagram, every table, constraint, view and index | Whoever adds a migration | **In the same commit as the migration** |
-| [`docs/engineering-standards.md`](engineering-standards.md) | How we write code | Lead | Done |
-| [`docs/naming-conventions.md`](naming-conventions.md) | How we name things | Lead | Done |
-| [`docs/journal/`](journal/README.md) | Append-only history of repository and database work | Every contributor | In the same pull request as each task |
-| [`CONTRIBUTING.md`](../CONTRIBUTING.md) | Branch, commit and pull request rules | Lead | Done |
-| `.env.example` in each app | Every environment variable, with a placeholder and a comment | Whoever adds the variable | In the same commit as the variable |
+| Document                                                    | Purpose                                                                                    | Owner                     | Must be complete by                                                    |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------- | ---------------------------------------------------------------------- |
+| [`README.md`](../README.md)                                 | The front page: problem, features, stack, setup, demo logins, screenshots, team            | Lead                      | Setup section by checkpoint 1; complete before the feature freeze ends |
+| [`docs/requirements.md`](requirements.md)                   | The brief split into numbered requirements (`PS-n`), each with owner and status            | Lead                      | H+0:30, then statuses kept current                                     |
+| [`docs/implementation-plan.md`](implementation-plan.md)     | Scope, roles, hour-by-hour plan, demo script, assumptions                                  | Lead                      | Done, then kept current                                                |
+| [`docs/api.md`](api.md)                                     | Every API route: method, path, auth, query, body, response, errors                         | Whoever adds the route    | **In the same commit as the route**                                    |
+| [`docs/data-model.md`](data-model.md)                       | Design decisions, flow and ER diagrams, relationship notes, hard rules                     | Whoever adds a migration  | **In the same commit as the migration**                                |
+| [`docs/data-dictionary.md`](data-dictionary.md)             | Every table, column, constraint, index, view and enum. **Generated, never edited by hand** | Whoever adds a migration  | **In the same commit as the migration** (`npm run docs:dictionary`)    |
+| [`docs/engineering-standards.md`](engineering-standards.md) | How we write code                                                                          | Lead                      | Done                                                                   |
+| [`docs/naming-conventions.md`](naming-conventions.md)       | How we name things                                                                         | Lead                      | Done                                                                   |
+| [`docs/journal/`](journal/README.md)                        | Append-only history of repository and database work                                        | Every contributor         | In the same pull request as each task                                  |
+| [`CONTRIBUTING.md`](../CONTRIBUTING.md)                     | Branch, commit and pull request rules                                                      | Lead                      | Done                                                                   |
+| `.env.example` in each app                                  | Every environment variable, with a placeholder and a comment                               | Whoever adds the variable | In the same commit as the variable                                     |
 
 The journal is the only extra documentation folder. No separate design notes, meeting notes or changelog: git history records exact changes, and the journal records context.
 
@@ -32,16 +33,16 @@ The journal is the only extra documentation folder. No separate design notes, me
 
 **Docs change in the same commit as the code they describe.** The reviewer checks this.
 
-| You changed… | Update… |
-|---|---|
-| An API route, its query, body, response or errors | `docs/api.md` |
-| A migration (table, column, constraint, index, view) | `docs/data-model.md`, and `db/checks/` for a new hard rule |
-| An env var, script, dependency or setup step | `README.md` → *Getting started*, and `.env.example` |
-| A shared component, hook or helper | Its file overview, and the table in [Engineering standards §3](engineering-standards.md#3-reusable-modules) if it's new |
-| A requirement finished or dropped | `docs/requirements.md` → *Status* |
-| Seed users or PINs | `README.md` → *Demo logins* |
-| A bug you won't fix today | `README.md` → *Known limitations* |
-| An assumption confirmed or changed | `docs/implementation-plan.md` → *Assumptions* |
+| You changed…                                         | Update…                                                                                                                 |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| An API route, its query, body, response or errors    | `docs/api.md`                                                                                                           |
+| A migration (table, column, constraint, index, view) | Regenerate `docs/data-dictionary.md`; update `docs/data-model.md` (diagram, notes); `db/checks/` for a new hard rule    |
+| An env var, script, dependency or setup step         | `README.md` → _Getting started_, and `.env.example`                                                                     |
+| A shared component, hook or helper                   | Its file overview, and the table in [Engineering standards §3](engineering-standards.md#3-reusable-modules) if it's new |
+| A requirement finished or dropped                    | `docs/requirements.md` → _Status_                                                                                       |
+| Seed users or PINs                                   | `README.md` → _Demo logins_                                                                                             |
+| A bug you won't fix today                            | `README.md` → _Known limitations_                                                                                       |
+| An assumption confirmed or changed                   | `docs/implementation-plan.md` → _Assumptions_                                                                           |
 
 A docs-only change uses the `docs` type: `docs(api): document booking clash errors`.
 
@@ -77,42 +78,42 @@ A docs-only change uses the `docs` type: `docs(api): document booking clash erro
 
 Each route in `docs/api.md` gets one entry:
 
-````markdown
+```markdown
 ### GET /api/farmers
 
 List farmers, newest first. **Auth:** office, owner. Refs: PS-2.
 
 **Query**
 
-| Param | Type | Rules |
-|---|---|---|
-| `page` | number | Default 1 |
-| `pageSize` | number | Default 20, at most 100 |
-| `q` | string | Name or phone, at least 2 characters |
-| `villageId` | number | Optional |
+| Param       | Type   | Rules                                |
+| ----------- | ------ | ------------------------------------ |
+| `page`      | number | Default 1                            |
+| `pageSize`  | number | Default 20, at most 100              |
+| `q`         | string | Name or phone, at least 2 characters |
+| `villageId` | number | Optional                             |
 
 **Response `200`:** `{ items: Farmer[], total, page, pageSize, pages }`
 
 **Errors:** `400` bad query (`fields.pageSize`) · `401` not logged in · `403` wrong role
-````
+```
 
 Write workflow actions the same way, and list every `409` with its `code` (`MACHINE_BUSY`, `TOOL_ALREADY_OUT`).
 
 ## 6. Data model documentation
 
-`docs/data-model.md` covers, for each table: purpose, columns (type, null, default, meaning), keys, constraints with the rule each enforces in plain words, indexes and why, and which views use it. It keeps a Mermaid ER diagram current and a section listing every hard rule with the check that proves it.
+`docs/data-dictionary.md` is generated from the migrated database (`npm run docs:dictionary`) and lists, for each table: purpose, columns (type, null, default, keys), rules, indexes and triggers, plus every view, enum and function. A new table needs a one-line purpose in `scripts/gen-data-dictionary.mjs`; the generator stops without one. `docs/data-model.md` keeps the data-flow and ER diagrams current and explains the design and the hard rules, each with the check that proves it.
 
 ## 7. Code-level documentation
 
-Comments follow [Engineering standards §5](engineering-standards.md#5-comments): a short overview at the top of each file, *why* comments, and `PS-n` tags on business rules. Shared components and helpers document their props or parameters with a one-line TSDoc comment each.
+Comments follow [Engineering standards §5](engineering-standards.md#5-comments): a short overview at the top of each file, _why_ comments, and `PS-n` tags on business rules. Shared components and helpers document their props or parameters with a one-line TSDoc comment each.
 
 ## 8. Final documentation check (before the final merge to `main`)
 
-- [ ] README *Getting started* works on a **fresh clone** (no `node_modules`, `.env` or database)
+- [ ] README _Getting started_ works on a **fresh clone** (no `node_modules`, `.env` or database)
 - [ ] Demo logins work
 - [ ] Every `PS-n` has a final status
 - [ ] `api.md` lists every route in `apps/api/src/modules/`
-- [ ] `data-model.md` matches `db/migrations/`
+- [ ] `data-model.md` matches `db/migrations/`, and `data-dictionary.md` was regenerated
 - [ ] Screenshots are current
-- [ ] *Known limitations* is honest; *Team* is filled in
+- [ ] _Known limitations_ is honest; _Team_ is filled in
 - [ ] `git ls-files | grep -E "\.env$"` prints nothing

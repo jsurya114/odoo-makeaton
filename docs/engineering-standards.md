@@ -1,10 +1,10 @@
 # Engineering standards
 
-| Field | Value |
-|---|---|
-| Version | 1.0 |
-| Owner | Team lead (Jasil M) |
-| Last updated | 19 December 2026 |
+| Field             | Value                                                                                                                                                                               |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Version           | 1.2                                                                                                                                                                                 |
+| Owner             | Team lead (Jasil M)                                                                                                                                                                 |
+| Last updated      | 19 December 2026                                                                                                                                                                    |
 | Related documents | [CONTRIBUTING.md](../CONTRIBUTING.md) · [Naming conventions](naming-conventions.md) · [Documentation rules](documentation-rules.md) · [Implementation plan](implementation-plan.md) |
 
 How we write code for Dharti Agri Rentals. This document is the source of truth for implementation rules. If another document or an AI suggestion disagrees with it, this document wins; raise the conflict with the lead and fix the other document.
@@ -39,27 +39,29 @@ Odoo judges database design most, then coding standards, logic, modularity, fron
 
 PostgreSQL is the core of the application. It enforces the rules that must never break (no double booking, one open checkout per tool, valid job cards), calculates the money in views, and announces changes. The API and the screens are thin layers around it.
 
-| Layer | Choice | Why |
-|---|---|---|
-| Database | PostgreSQL 15, **local** | Exclusion constraints, check constraints and views. Odoo asks for a local database and no backend-as-a-service. |
-| Schema | Numbered SQL files in `db/migrations/`, run by `npm run db:migrate` | The schema stays readable SQL; no ORM can express our exclusion constraints |
-| Queries | Kysely + kysely-codegen | Typed SQL against our tables and views, and the real Postgres error codes reach our error handler |
-| API | Node 22, Express 5, TypeScript (strict) | Thin and familiar |
-| Validation | Zod schemas in `packages/shared`, used by the API and the forms | One rule, one message, both sides |
-| Jobs | pg-boss | Reminders, overdue tools, service due and the outbox sender, with retries, inside Postgres |
-| Live updates | Postgres `LISTEN/NOTIFY` → Server-Sent Events | Every open booking board updates within a second; one-way, so no WebSocket server |
-| Auth | bcrypt, JWT in an httpOnly cookie | Staff use a password; operators use phone and PIN; farmers never log in |
-| Files | multer to a local `uploads/` folder | Job card photos without a cloud service |
-| Web | React 19, Vite, TypeScript, React Router | One app for office, owner and operators |
-| Server state | TanStack Query | The client cache, refreshed by SSE events ([§8](#8-caching)) |
-| UI | Tailwind 4, shadcn/ui, Recharts | Consistent, accessible parts we own in the repo |
-| Forms | react-hook-form + Zod resolver | Shared schemas give identical messages |
-| Languages | react-i18next, Noto Sans Devanagari via `@fontsource` | Hindi and English, with no font CDN |
-| Operator phone | PWA (vite-plugin-pwa); Dexie drafts as stretch | Installs from the browser and opens on a weak signal |
-| Messages | `notification_outbox` table and an outbox screen | No SMS, WhatsApp or telephony APIs |
-| Bills | HTML print pages | The browser shapes Hindi correctly; PDF libraries don't |
-| Tests | Vitest, plus `db/checks/check_constraints.sql` | Money and booking rules are proven |
-| Style | ESLint + Prettier | One code style |
+| Layer                | Choice                                                              | Why                                                                                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Database             | PostgreSQL 15, **local**                                            | Exclusion constraints, check constraints and views. Odoo asks for a local database and no backend-as-a-service.                                                                                                             |
+| Schema               | Numbered SQL files in `db/migrations/`, run by `npm run db:migrate` | The schema stays readable SQL; no ORM can express our exclusion constraints                                                                                                                                                 |
+| Queries              | Kysely + kysely-codegen                                             | Typed SQL against our tables and views, and the real Postgres error codes reach our error handler                                                                                                                           |
+| API                  | Node 22, Express 5, TypeScript (strict)                             | Thin and familiar                                                                                                                                                                                                           |
+| Dependency injection | Inversify (with `reflect-metadata`)                                 | Approved by the lead for the final round: services get their `db`, notifier and other collaborators from one container per module, which keeps wiring in one place and lets tests bind fakes. See [§4](#4-coding-standard). |
+| Validation           | Zod schemas in `packages/shared`, used by the API and the forms     | One rule, one message, both sides                                                                                                                                                                                           |
+| Jobs                 | pg-boss                                                             | Reminders, overdue tools, service due and the outbox sender, with retries, inside Postgres                                                                                                                                  |
+| Live updates         | Postgres `LISTEN/NOTIFY` → Server-Sent Events                       | Every open booking board updates within a second; one-way, so no WebSocket server                                                                                                                                           |
+| Auth                 | bcrypt, JWT in an httpOnly cookie                                   | Staff use a password; operators use phone and PIN; farmers never log in                                                                                                                                                     |
+| Files                | multer to a local `uploads/` folder                                 | Job card photos without a cloud service                                                                                                                                                                                     |
+| Web                  | React 19, Vite, TypeScript, React Router                            | One app for staff, owner and operators                                                                                                                                                                                      |
+| Server state         | TanStack Query                                                      | The client cache, refreshed by SSE events ([§8](#8-caching))                                                                                                                                                                |
+| UI                   | Tailwind 4, shadcn/ui, Recharts                                     | Consistent, accessible parts we own in the repo                                                                                                                                                                             |
+| Forms                | react-hook-form + Zod resolver                                      | Shared schemas give identical messages                                                                                                                                                                                      |
+| Languages            | react-i18next, Noto Sans Devanagari via `@fontsource`               | Hindi and English, with no font CDN                                                                                                                                                                                         |
+| Operator phone       | PWA (vite-plugin-pwa); Dexie drafts as stretch                      | Installs from the browser and opens on a weak signal                                                                                                                                                                        |
+| Messages             | `notification_outbox` table and an outbox screen                    | No SMS, WhatsApp or telephony APIs                                                                                                                                                                                          |
+| Bills                | HTML print pages                                                    | The browser shapes Hindi correctly; PDF libraries don't                                                                                                                                                                     |
+| Tests                | Vitest, plus `db/checks/check_constraints.sql`                      | Money and booking rules are proven                                                                                                                                                                                          |
+| Style                | ESLint + Prettier                                                   | One code style                                                                                                                                                                                                              |
+| CI and delivery      | GitHub Actions, on the GitHub we already use                        | Every pull request meets the same rules ([CONTRIBUTING.md §6](../CONTRIBUTING.md#what-ci-enforces)). No deployment, because we don't host the app.                                                                          |
 
 Adding a dependency that isn't listed here needs the lead's approval in the pull request, with a one-line reason why a small helper of our own wouldn't do.
 
@@ -100,6 +102,7 @@ db/
   seeds/                       reference data, then demo data
   checks/                      check_constraints.sql
 docs/                          the documents listed in docs/README.md
+scripts/ci/                    one script per repository rule, run by CI and by hand
 ```
 
 **Modules match the business:** `farmers`, `fields`, `requests`, `bookings`, `schedule`, `queue`, `machines`, `operators`, `job-cards`, `fuel`, `tools`, `maintenance`, `parts`, `billing`, `payments`, `khata`, `outbox`, `dashboard`, `reports`, `auth`, `staff`. Each member owns whole modules end to end (route, service, queries, schema, page), so everyone's commits stay in separate files.
@@ -117,35 +120,35 @@ Build once, use everywhere. Judges score modularity, and reuse is also how four 
 3. **Shared code is generic.** A shared piece takes props or parameters and knows nothing about one module. `DataTable` takes columns; it doesn't know what a booking is.
 4. **One home per concern.** Each kind of logic lives in exactly one place:
 
-   | Concern | Lives in | Used by |
-   |---|---|---|
-   | Input rules and messages | `packages/shared/src/schemas/` | API `validate()` and web forms |
-   | Enum values | `packages/shared/src/enums.ts` | API, web, filters, badges |
-   | Money, area, date and phone formatting; bigha to acre | `packages/shared/src/format.ts` | API responses, web, print pages |
-   | List query and page shape | `packages/shared/src/pagination.ts` | Every list route and every table |
-   | Business rules | `<module>.service.ts` | Routes, jobs, other modules |
-   | Database errors → HTTP | `apps/api/src/middleware/error-handler.ts` | Every route |
-   | HTTP calls, auth cookie, error parsing | `apps/web/src/lib/api-client.ts` | Every `<module>.api.ts` |
-   | Query keys | the `<module>Keys` factory in `<module>.api.ts` | Queries, mutations, SSE invalidation |
+   | Concern                                               | Lives in                                        | Used by                              |
+   | ----------------------------------------------------- | ----------------------------------------------- | ------------------------------------ |
+   | Input rules and messages                              | `packages/shared/src/schemas/`                  | API `validate()` and web forms       |
+   | Enum values                                           | `packages/shared/src/enums.ts`                  | API, web, filters, badges            |
+   | Money, area, date and phone formatting; bigha to acre | `packages/shared/src/format.ts`                 | API responses, web, print pages      |
+   | List query and page shape                             | `packages/shared/src/pagination.ts`             | Every list route and every table     |
+   | Business rules                                        | `<module>.service.ts`                           | Routes, jobs, other modules          |
+   | Database errors → HTTP                                | `apps/api/src/middleware/error-handler.ts`      | Every route                          |
+   | HTTP calls, auth cookie, error parsing                | `apps/web/src/lib/api-client.ts`                | Every `<module>.api.ts`              |
+   | Query keys                                            | the `<module>Keys` factory in `<module>.api.ts` | Queries, mutations, SSE invalidation |
 
 5. **Small, single-purpose files.** A service function does one business action. A page stays under about 200 lines; larger sections become components.
 6. **Same shape everywhere.** Every module has the same three API files and the same web folders, so anyone can work in anyone's module.
 
 **Shared web building blocks** (`components/common/`). Use these on every screen rather than restyling:
 
-| Component | Purpose |
-|---|---|
-| `AppShell` | Sidebar on desktop, top bar and menu on mobile, role-based menu, language switch |
-| `PageHeader` | Title, breadcrumb, the page's one primary action |
-| `DataTable` | Column config, sorting, row actions, loading skeleton, empty state, horizontal scroll |
-| `Pagination` / `LoadMore` | Offset pages and cursor lists ([§7](#7-pagination-search-and-filters)) |
-| `FilterBar` + `SearchInput` | Filters bound to URL search params; debounced search |
-| `FormField` | Label, input, hint and the field's error message |
-| `MoneyText`, `AreaText`, `DateText` | Formatted values with tabular numbers |
-| `StatusBadge` | One colour per status, driven by the shared enums |
-| `EmptyState`, `ErrorState`, `Skeleton` | The three states every data screen needs |
-| `ConfirmDialog` | Confirmation before anything destructive or irreversible |
-| `PrintLayout` | Bills, deposit slips and receipts |
+| Component                              | Purpose                                                                               |
+| -------------------------------------- | ------------------------------------------------------------------------------------- |
+| `AppShell`                             | Sidebar on desktop, top bar and menu on mobile, role-based menu, language switch      |
+| `PageHeader`                           | Title, breadcrumb, the page's one primary action                                      |
+| `DataTable`                            | Column config, sorting, row actions, loading skeleton, empty state, horizontal scroll |
+| `Pagination` / `LoadMore`              | Offset pages and cursor lists ([§7](#7-pagination-search-and-filters))                |
+| `FilterBar` + `SearchInput`            | Filters bound to URL search params; debounced search                                  |
+| `FormField`                            | Label, input, hint and the field's error message                                      |
+| `MoneyText`, `AreaText`, `DateText`    | Formatted values with tabular numbers                                                 |
+| `StatusBadge`                          | One colour per status, driven by the shared enums                                     |
+| `EmptyState`, `ErrorState`, `Skeleton` | The three states every data screen needs                                              |
+| `ConfirmDialog`                        | Confirmation before anything destructive or irreversible                              |
+| `PrintLayout`                          | Bills, deposit slips and receipts                                                     |
 
 **Shared API helpers** (`apps/api/src/lib/`): `db` (Kysely instance), `HttpError`, `validate(schema)`, `paginate()` and `paginateByCursor()`, `withTransaction()`, `ttlCache`, `publish()` for NOTIFY, `enqueue()` for pg-boss, and `audit()` for the audit log.
 
@@ -173,6 +176,26 @@ Build once, use everywhere. Judges score modularity, and reuse is also how four 
 - Server data lives in TanStack Query, never copied into `useState`. URL search params hold list filters, so a refresh keeps them.
 - Stable `key`s from record IDs, never array indexes.
 
+**SOLID**
+
+These five principles are how we read the structure above. Each row names the rule in this document that already applies it and the question a reviewer asks.
+
+| Principle                 | What it means here                                                                                                                                                                                                                                                                                                                                                | Reviewer asks                                                                                 |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| **S**ingle responsibility | A route handles HTTP, a service function does one business action, a queries file holds the SQL ([§2](#2-repository-structure), [§6](#6-backend-and-api)). A component renders one thing, and a page over about 200 lines is split ([§3](#3-reusable-modules)).                                                                                                   | Can you say what this function or file does without the word "and"?                           |
+| **O**pen/closed           | Add behaviour with data, not by editing shared code. A new column is a `DataTable` column config, a new status is an enum value that `StatusBadge` reads, a new database rule is one entry in the error handler's constraint table ([§6](#6-backend-and-api)), and a new list reuses `listQuerySchema` and `paginate()` ([§7](#7-pagination-search-and-filters)). | Did this feature need a change to the logic of a shared helper or component?                  |
+| **L**iskov substitution   | Things that share a contract behave the same way. Every offset list returns `{ items, total, page, pageSize, pages }` and every cursor list `{ items, nextCursor }`, so `Pagination` and `LoadMore` work on any of them. Every failure reaches the client through `HttpError` in the one error format. A route never returns a special shape for one case.        | Could code written for one list, error or status handle another without knowing which it got? |
+| **I**nterface segregation | Depend on as little as you use. A component or helper takes the few props it needs, not a whole record. Schemas are per action (`bookingCreateSchema`, not one schema for create, edit and filter). A service exports only what other modules call, and a query selects only the columns the screen needs ([§9](#9-database)).                                    | Does the caller pass in or import more than it uses?                                          |
+| **D**ependency inversion  | Business rules depend on our helpers, not on libraries. Services use `db`, `withTransaction()`, `publish()`, `enqueue()` and `audit()` from `lib/`, and web modules call the API through `api-client.ts`. A module reaches another module only through its service ([§2](#2-repository-structure)). Replacing a library then changes one file.                    | Does a service or component import a third-party client directly?                             |
+
+SOLID does not mean more layers. [§15](#15-scope-no-overkill) still applies: no interfaces for their own sake and no factories. We **do** use a dependency-injection container, **Inversify**, approved by the lead for the final round:
+
+- Each module has one composition root (`<module>.container.ts`) that binds its repository, service and the shared `db`, notifier and `audit()` helpers. Routes ask the container for the service; nothing else calls `container.get`.
+- Bind classes by a typed token defined next to the interface (`TYPES.PaymentRepository`), never by a bare string. Tests bind fakes in a fresh container, not by mocking modules.
+- Keep `reflect-metadata` imported once, at the top of `server.ts` and the test setup. Do not add decorators outside the injectable classes.
+- Modules already written as plain functions stay as they are. New code may use either style, but one module never mixes both.
+- A plain function with a parameter is still enough when a module has no collaborators to wire.
+
 ## 5. Comments
 
 - Comment the **why**, not the what.
@@ -199,16 +222,19 @@ Build once, use everywhere. Judges score modularity, and reuse is also how four 
   ```
 
   `fields` appears only for validation errors. Raw database errors and stack traces never reach the client.
+
 - **The error handler maps Postgres codes once:**
 
-  | Postgres code | Meaning | HTTP | Message |
-  |---|---|---|---|
-  | `23P01` | Exclusion: machine or operator already booked | 409 | Names the machine or operator and the clashing time |
-  | `23505` | Unique: tool already out, phone already used | 409 | Per field |
-  | `23503` | Foreign key: wrong field, role or record | 400 | Per field |
-  | `23514` | Check: missing reason, bad phone, downtime above meter | 400 | Per field, from the constraint name |
+  | Postgres code | Meaning                                                | HTTP | Message                                             |
+  | ------------- | ------------------------------------------------------ | ---- | --------------------------------------------------- |
+  | `23P01`       | Exclusion: machine or operator already booked          | 409  | Names the machine or operator and the clashing time |
+  | `23505`       | Unique: tool already out, phone already used           | 409  | Per field                                           |
+  | `23503`       | Foreign key: wrong field, role or record               | 400  | Per field                                           |
+  | `23514`       | Check: missing reason, bad phone, downtime above meter | 400  | Per field, from the constraint name                 |
 
+  One `23514` is a clash, not bad input: `machine_within_service_hours` (migration 0003) returns `409` with code `MACHINE_SERVICE_DUE` and the database's message ("TR-03 has 1 h left before its service; this job needs 3 h").
   Each constraint name maps to a message in one table in the error handler, so `override_is_explained` becomes "Give a reason for moving this farmer up the queue".
+
 - Throw `new HttpError(status, message, fields?)`. Express 5 forwards async errors, so no `try`/`catch` in routes.
 - **Multi-step writes run in one transaction** through `withTransaction()`. A booking, its schedule rows, its outbox message and its audit row commit together or not at all.
 - **After a write**, the service calls `publish(channel, payload)` so open screens refresh ([§8](#8-caching)).
@@ -219,11 +245,11 @@ Build once, use everywhere. Judges score modularity, and reuse is also how four 
 
 **Every list endpoint is paginated. No endpoint returns an unbounded list.**
 
-| Kind | Use for | Request | Response |
-|---|---|---|---|
-| Offset | Staff tables a person pages through: farmers, machines, tools, bills, dues by village | `?page=1&pageSize=20` | `{ items, total, page, pageSize, pages }` |
-| Cursor (keyset) | Feeds that keep growing while you read: outbox, audit log, payments, job cards | `?limit=20&cursor=<opaque>` | `{ items, nextCursor }` |
-| Date window | The booking board and calendars | `?from=2026-06-20&to=2026-06-22` (at most 7 days) | `{ items }` for that window |
+| Kind            | Use for                                                                               | Request                                           | Response                                  |
+| --------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------- |
+| Offset          | Staff tables a person pages through: farmers, machines, tools, bills, dues by village | `?page=1&pageSize=20`                             | `{ items, total, page, pageSize, pages }` |
+| Cursor (keyset) | Feeds that keep growing while you read: outbox, audit log, payments, job cards        | `?limit=20&cursor=<opaque>`                       | `{ items, nextCursor }`                   |
+| Date window     | The booking board and calendars                                                       | `?from=2026-06-20&to=2026-06-22` (at most 7 days) | `{ items }` for that window               |
 
 - `pageSize` and `limit` default to **20** and are capped at **100** (`MAX_PAGE_SIZE`). The shared `listQuerySchema` enforces this; requests over the cap get `400`.
 - Sorting is always **stable**: the requested column plus `id` as a tie-breaker. Sort columns are whitelisted per route; never put a user's text into `ORDER BY`.
@@ -240,12 +266,12 @@ The database is the single source of truth. Caching makes screens fast without e
 
 **Client (TanStack Query is the cache)**
 
-| Data class | Examples | `staleTime` | Refreshed by |
-|---|---|---|---|
-| Reference data | Services, rate cards, villages, machine types, templates | 30 minutes | Invalidation when staff edit it |
-| Operational lists | Farmers, tools, bills, dues | 30 seconds | Mutations and SSE events |
-| Live data | Booking board, queue, today's jobs, outbox | 0 (always revalidate) | SSE events |
-| Money on a detail screen | Farmer balance, bill totals | 0 | Mutations and SSE events |
+| Data class               | Examples                                                 | `staleTime`           | Refreshed by                    |
+| ------------------------ | -------------------------------------------------------- | --------------------- | ------------------------------- |
+| Reference data           | Services, rate cards, villages, machine types, templates | 30 minutes            | Invalidation when staff edit it |
+| Operational lists        | Farmers, tools, bills, dues                              | 30 seconds            | Mutations and SSE events        |
+| Live data                | Booking board, queue, today's jobs, outbox               | 0 (always revalidate) | SSE events                      |
+| Money on a detail screen | Farmer balance, bill totals                              | 0                     | Mutations and SSE events        |
 
 - Every module exports a **query key factory** (`bookingKeys.all`, `bookingKeys.list(filters)`, `bookingKeys.detail(id)`). Never write key arrays by hand in components.
 - **Mutations invalidate exactly the keys they affect**, through the factory. Never `invalidateQueries()` with no key.
@@ -290,16 +316,16 @@ Database design is what Odoo weighs most. [Data model](data-model.md) is the ful
 
 Every input is validated **twice**: in the form for instant feedback, and in the API as the source of truth. Both use the **same Zod schema** from `packages/shared`, so the messages match.
 
-| Rule | Detail |
-|---|---|
-| Server first | Every route with a body, query or params runs `validate(schema)` |
-| Per-field errors | Each error shows under its field with a red border; form-level errors show above the form |
-| Server errors reach the form | The `fields` of a `400` response go straight into react-hook-form's errors |
-| Clear messages | "Enter a 10-digit mobile number starting with 6 to 9", not "Invalid input" |
-| Clean the input | Trim strings, coerce numbers, reject unknown enum values |
-| Limits everywhere | String lengths, number ranges, page size, JSON body `100kb`, upload size and type |
-| No double submits | The submit button is disabled while a request is in flight |
-| `noValidate` on forms | Our messages replace the browser's own |
+| Rule                         | Detail                                                                                    |
+| ---------------------------- | ----------------------------------------------------------------------------------------- |
+| Server first                 | Every route with a body, query or params runs `validate(schema)`                          |
+| Per-field errors             | Each error shows under its field with a red border; form-level errors show above the form |
+| Server errors reach the form | The `fields` of a `400` response go straight into react-hook-form's errors                |
+| Clear messages               | "Enter a 10-digit mobile number starting with 6 to 9", not "Invalid input"                |
+| Clean the input              | Trim strings, coerce numbers, reject unknown enum values                                  |
+| Limits everywhere            | String lengths, number ranges, page size, JSON body `100kb`, upload size and type         |
+| No double submits            | The submit button is disabled while a request is in flight                                |
+| `noValidate` on forms        | Our messages replace the browser's own                                                    |
 
 Cover for each field: required · length · format (phone `^[6-9]\d{9}$`) · range (area > 0, meter readings in order) · allowed values · uniqueness (`409` with a field message) · cross-field rules (end after start, downtime at most the meter difference).
 
@@ -370,6 +396,8 @@ The organizers ask us to understand AI-generated code before using it.
 
 **Automated tests** (Vitest) cover the money and booking services first: rate lookup by date and group, billable hours, deposit settlement, bill totals, and the `23P01` → `409` mapping. `db/checks/check_constraints.sql` proves the database rules and runs in `npm run db:reset`.
 
+**CI** repeats the automated part on every pull request. A new rule gets its own script in `scripts/ci/` and one step in `ci.yml`, so the workflow never holds logic.
+
 **Debugging.** Reproduce first, then read the evidence: the network tab, the API's request log line, the error handler's stack trace, and the table itself in `psql`. Use `EXPLAIN ANALYZE` for slow queries. Fix the cause, and say what it was in the `fix` commit body.
 
 **Integration checkpoints** are in the [implementation plan](implementation-plan.md#5-hour-by-hour): everyone pulls `develop` and the lead runs the full journey end to end.
@@ -391,6 +419,7 @@ The organizers ask us to understand AI-generated code before using it.
 - [ ] Loading, error and empty states; theme tokens and shared components; works at 375 px and 1280 px
 - [ ] All text goes through `t()` with Hindi and English keys
 - [ ] Data comes from the API and database; no hard-coded arrays
+- [ ] Each function, file and component has one job, and shared code is extended with data rather than edited per feature ([SOLID, §4](#4-coding-standard))
 - [ ] Rules are in the service; any schema change has a migration, regenerated types, a check if it's a hard rule, and an updated [data-model.md](data-model.md)
 - [ ] [api.md](api.md), the README and `.env.example` are updated as needed, and the `PS-n` status in [requirements.md](requirements.md) is current
 - [ ] Committed per [CONTRIBUTING.md](../CONTRIBUTING.md) and merged into `develop` through a reviewed pull request

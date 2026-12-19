@@ -1,0 +1,104 @@
+// Builds the Express app and mounts routes. No start-up here, so tests can use it directly.
+
+import cookieParser from 'cookie-parser';
+import express, { type Express } from 'express';
+import type { Kysely } from 'kysely';
+import type { Database } from './lib/db.ts';
+import type { RateLimiter } from './lib/rate-limit.ts';
+import type { EventHub } from './lib/sse.ts';
+import { requireAuth, type UserLoader } from './middleware/auth.ts';
+import { allowWebOrigin } from './middleware/cors.ts';
+import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
+import type { UserFinder } from './modules/auth/auth.queries.ts';
+import { authRouter } from './modules/auth/auth.routes.ts';
+import { billingRouter } from './modules/billing/invoices.routes.ts';
+import type { InvoiceService } from './modules/billing/invoices.service.ts';
+import { khataRouter } from './modules/khata/khata.routes.ts';
+import type { KhataService } from './modules/khata/khata.service.ts';
+import { paymentsRouter } from './modules/payments/payments.routes.ts';
+import type { PaymentService } from './modules/payments/payments.service.ts';
+import { eventsRouter } from './modules/events/events.routes.ts';
+import { bookingsRouter } from './modules/bookings/bookings.routes.ts';
+import { farmersRouter } from './modules/farmers/farmers.routes.ts';
+import type { FarmersService } from './modules/farmers/farmers.service.ts';
+import { fieldCashRouter } from './modules/field-cash/field-cash.routes.ts';
+import type { FieldCashService } from './modules/field-cash/field-cash.service.ts';
+import { fuelRouter } from './modules/fuel/fuel.routes.ts';
+import type { FuelService } from './modules/fuel/fuel.service.ts';
+import { healthRouter } from './modules/health/health.routes.ts';
+import { jobCardsRouter } from './modules/job-cards/job-cards.routes.ts';
+import type { JobCardsService } from './modules/job-cards/job-cards.service.ts';
+import { toolsRouter, type ToolCheckoutService } from './modules/tools/tools.routes.ts';
+import { outboxRouter } from './modules/outbox/outbox.routes.ts';
+import type { OutboxService } from './modules/outbox/outbox.service.ts';
+import { requestsRouter } from './modules/requests/requests.routes.ts';
+import type { RequestsService } from './modules/requests/requests.service.ts';
+
+export interface AppDeps {
+  secret: string;
+  /** The web app's origin, the only one given CORS headers. Leave out in tests that do not need CORS. */
+  webOrigin?: string;
+  secureCookie: boolean;
+  findUser: UserFinder;
+  loadUser: UserLoader;
+  limiter: RateLimiter;
+  accountLimiter: RateLimiter;
+  invoices?: InvoiceService;
+  payments?: PaymentService;
+  khata?: KhataService;
+  hub: EventHub;
+  /** Mounts the booking routes; leave out in tests that do not need them. */
+  db?: Kysely<Database>;
+  /** Each feature module is optional here so its tests mount only what they need. */
+  farmers?: FarmersService;
+  toolCheckouts?: ToolCheckoutService;
+  outbox?: OutboxService;
+  requests?: RequestsService;
+  jobCards?: JobCardsService;
+  fieldCash?: FieldCashService;
+  fuel?: FuelService;
+}
+
+/** Without deps only /api/health is mounted, which is enough for tests of the error handling. */
+export function createApp(deps?: AppDeps): Express {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 'loopback');
+  // The web app usually reaches the API through the same origin (the Vite proxy in dev). When it is
+  // served from its own origin instead, only that origin may call the API from a browser.
+  if (deps?.webOrigin) app.use(allowWebOrigin(deps.webOrigin));
+  app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+
+  app.use('/api', healthRouter());
+  if (deps) {
+    app.use('/api', authRouter(deps));
+    if (deps.invoices)
+      app.use(
+        '/api',
+        billingRouter({ service: deps.invoices, loadUser: deps.loadUser, secret: deps.secret }),
+      );
+    if (deps.payments)
+      app.use(
+        '/api',
+        paymentsRouter({ service: deps.payments, loadUser: deps.loadUser, secret: deps.secret }),
+      );
+    if (deps.khata)
+      app.use('/api', khataRouter({ service: deps.khata, loadUser: deps.loadUser, secret: deps.secret }));
+    app.use('/api', eventsRouter(deps.hub, requireAuth(deps.loadUser, deps.secret)));
+    const authenticate = requireAuth(deps.loadUser, deps.secret);
+    if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
+    if (deps.db) app.use('/api', bookingsRouter(deps.db, authenticate));
+    if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));
+    if (deps.outbox) app.use('/api', outboxRouter(deps.outbox, authenticate));
+    if (deps.requests) app.use('/api', requestsRouter(deps.requests, authenticate));
+    if (deps.jobCards) app.use('/api', jobCardsRouter(deps.jobCards, authenticate));
+    if (deps.fieldCash) app.use('/api', fieldCashRouter(deps.fieldCash, authenticate));
+    if (deps.fuel) app.use('/api', fuelRouter(deps.fuel, authenticate));
+    // Feature modules are mounted here as they land.
+  }
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}
