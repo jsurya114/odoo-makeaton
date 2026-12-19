@@ -490,6 +490,32 @@ SELECT 'A month with no work shows every machine idle at zero', bool_and(income 
        count(*) || ' machines'
 FROM machine_profit_between('2000-01-01', '2000-01-31');
 
+-- ---------- Migration 0009: a service interval for each machine ----------
+INSERT INTO machine (code, machine_type_id, engine_hours, last_service_engine_hours, service_interval_hours)
+SELECT x.code, mt.id, 195, 100, x.hours
+FROM (VALUES ('OWN-100', 100), ('OWN-90', 90)) AS x(code, hours)
+JOIN machine_type mt ON mt.code = 'tractor';
+INSERT INTO machine (code, machine_type_id, engine_hours, last_service_engine_hours)
+SELECT 'OWN-TYPE', id, 195, 100 FROM machine_type WHERE code = 'tractor';
+
+SELECT pg_temp.expect_error('An implement with no engine cannot have a service interval',
+    $$INSERT INTO machine (code, machine_type_id, service_interval_hours)
+      SELECT 'IMPL-X', id, 100 FROM machine_type WHERE code = 'rotavator'$$, '23514');
+SELECT pg_temp.expect_error('A service interval must be more than 0',
+    $$UPDATE machine SET service_interval_hours = 0 WHERE code = 'OWN-100'$$, '23514');
+
+INSERT INTO check_result
+SELECT 'A machine counts hours against its own interval (95 h run: 100 h interval is not due, 90 h interval is)',
+       bool_and(d.is_due = (d.code = 'OWN-90')), string_agg(d.code || ' due=' || d.is_due, ', ' ORDER BY d.code)
+FROM machine_service_due d WHERE d.code IN ('OWN-100', 'OWN-90');
+
+INSERT INTO check_result
+SELECT 'Hours left use the machine''s own interval, and the machine type''s when it has none',
+       max(hours_left) FILTER (WHERE code = 'OWN-100') = 5
+       AND max(hours_left) FILTER (WHERE code = 'OWN-TYPE') = 155,
+       string_agg(code || ' left=' || hours_left, ', ' ORDER BY code)
+FROM machine_service_budget WHERE code IN ('OWN-100', 'OWN-TYPE');
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='

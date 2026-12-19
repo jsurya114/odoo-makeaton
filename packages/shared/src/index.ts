@@ -10,6 +10,7 @@ export * from './schemas/common.ts';
 export * from './schemas/dashboard.ts';
 export * from './schemas/farmers.ts';
 export * from './schemas/job-cards.ts';
+export * from './schemas/machines.ts';
 export * from './schemas/outbox.ts';
 export * from './schemas/requests.ts';
 export * from './pagination.ts';

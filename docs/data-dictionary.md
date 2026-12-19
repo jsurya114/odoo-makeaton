@@ -333,7 +333,7 @@ A kind of machine. Says whether it has an engine and how often it must be servic
 
 ### machine
 
-One physical machine with its engine-hour meter and the reading at its last service.
+One physical machine with its engine-hour meter, the reading at its last service and, if set, its own service interval.
 
 | Column                      | Type             | Null     | Default            | Notes                                    |
 | --------------------------- | ---------------- | -------- | ------------------ | ---------------------------------------- |
@@ -346,6 +346,7 @@ One physical machine with its engine-hour meter and the reading at its last serv
 | `engine_hours`              | `numeric(9,1)`   | NOT NULL | `0`                |                                          |
 | `last_service_engine_hours` | `numeric(9,1)`   | NOT NULL | `0`                |                                          |
 | `status`                    | `machine_status` | NOT NULL | `'available'`      | One of: available, under_repair, retired |
+| `service_interval_hours`    | `integer`        | null     |                    |                                          |
 
 **Rules**
 
@@ -355,6 +356,13 @@ One physical machine with its engine-hour meter and the reading at its last serv
 | `machine_engine_hours_check`              | Check | `CHECK ((engine_hours >= (0)::numeric))`              |
 | `machine_last_service_engine_hours_check` | Check | `CHECK ((last_service_engine_hours >= (0)::numeric))` |
 | `machine_purchase_cost_check`             | Check | `CHECK ((purchase_cost >= (0)::numeric))`             |
+| `machine_service_interval_hours_check`    | Check | `CHECK ((service_interval_hours > 0))`                |
+
+**Triggers**
+
+| Name                            | Fires                                                                                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `machine_interval_needs_engine` | `BEFORE INSERT OR UPDATE OF service_interval_hours, machine_type_id ON machine FOR EACH ROW EXECUTE FUNCTION check_machine_interval_needs_engine()` |
 
 ### rental_service
 
@@ -1129,6 +1137,7 @@ Rules that a plain constraint cannot express live in functions and triggers, so 
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `advance_engine_hours_from_job_card`        |                                                                                                 | `trigger`                                                                                                                                                                                      |
 | `cash_dist`                                 | `money, money`                                                                                  | `money`                                                                                                                                                                                        |
+| `check_machine_interval_needs_engine`       |                                                                                                 | `trigger`                                                                                                                                                                                      |
 | `check_machine_service_budget`              |                                                                                                 | `trigger`                                                                                                                                                                                      |
 | `check_scheduled_service`                   |                                                                                                 | `trigger`                                                                                                                                                                                      |
 | `copy_minimum_charge_to_booking`            |                                                                                                 | `trigger`                                                                                                                                                                                      |

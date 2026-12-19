@@ -126,6 +126,17 @@ export function jobCardsRouter(service: JobCardsService, authenticate: RequestHa
     },
   );
 
+  router.delete(
+    '/job-cards/:id/photos/:photoId',
+    operatorOnly,
+    validate(photoParamsSchema, 'params'),
+    async (req, res) => {
+      const { id, photoId } = req.validated?.params as PhotoParams;
+      await service.removePhoto(req.user!, id, photoId);
+      res.status(204).end();
+    },
+  );
+
   router.get(
     '/job-cards/:id/photos/:photoId/file',
     anyone,

@@ -55,6 +55,12 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | POST   | `/requests`                           | owner, staff           | PS-1         |
 | POST   | `/requests/:id/call-back`             | owner, staff           | PS-1, PS-2   |
 | POST   | `/requests/straw-reaper-offer`        | owner, staff           | PS-22        |
+| GET    | `/machine-types`                      | owner, staff           | PS-19        |
+| GET    | `/machines`                           | owner, staff           | PS-19        |
+| POST   | `/machines`                           | owner, staff           | PS-19        |
+| GET    | `/machines/:id`                       | owner, staff           | PS-19        |
+| PATCH  | `/machines/:id`                       | owner, staff           | PS-19        |
+| POST   | `/machines/:id/service`               | owner, staff           | PS-19        |
 | GET    | `/machines/service-due`               | owner, staff           | PS-19        |
 | GET    | `/spare-parts`                        | owner, staff           | PS-20        |
 | POST   | `/spare-parts/:id/purchases`          | owner, staff           | PS-20        |
@@ -67,6 +73,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | POST   | `/job-cards/:id/finish`               | operator               | PS-11, PS-14 |
 | POST   | `/job-cards/:id/photos`               | operator               | PS-12        |
 | GET    | `/job-cards/:id/photos`               | owner, staff, operator | PS-12        |
+| DELETE | `/job-cards/:id/photos/:photoId`      | operator               | PS-12        |
 | GET    | `/job-cards/:id/photos/:photoId/file` | owner, staff, operator | PS-12        |
 | POST   | `/job-cards/:id/confirm`              | operator, owner, staff | PS-12        |
 | POST   | `/job-cards/:id/dispute`              | operator, owner, staff | PS-12        |
@@ -195,6 +202,8 @@ An operator only ever sees and changes their own jobs: for another operator's jo
 **`POST /job-cards`** with `{ bookingId, hourMeterStart, startedAt? }` starts the job on the machine of its schedule and returns `201` and the job card. `startedAt` is when the operator really started (an ISO time with a zone; now when left out); a time more than 5 minutes ahead or 7 days ago gives `400 BAD_START_TIME`. A job already started gives `409 JOB_STARTED`. `clientUuid` (a UUID the phone makes) is for starts saved without signal: sending the same one again for the same job returns the same card (`200`, nothing is added), and a UUID already used for another job gives `409 CLIENT_UUID_TAKEN`. It needs the `client_uuid` column on `job_card` (issue #4, PR #46).
 **`POST /job-cards/:id/finish`** with `{ hourMeterEnd, endedAt?, downtimeMinutes?, downtimeReason?, areaCoveredAcres }` finishes the job once. Stuck time needs a reason (on `downtimeReason`). The database refuses an end reading that is impossible for the time worked (`400 METER_IMPLAUSIBLE`) or stuck time longer than the meter hours (`400 DOWNTIME_TOO_LONG`); an end reading below the start gives `400 METER_ORDER`. A finished or confirmed job gives `409`.
 **`POST /job-cards/:id/photos`** takes `multipart/form-data` with one file in the part `photo` (JPEG, PNG or WebP, at most 5 MB, nothing else in the form) and adds it to the job card. It answers `201` with `{ id, jobCardId, takenAt }`. The type comes from the file's first bytes, not its name: anything else gives `400 BAD_PHOTO`, and a larger file `413 TOO_LARGE`. A job card holds at most 10 photos (`409 TOO_MANY_PHOTOS`), and none can be added once the farmer confirmed (`409 JOB_CONFIRMED`). The first photo is the card's evidence (`job_card.finished_field_photo_path`), which the database needs before a confirmation. **`GET /job-cards/:id/photos`** lists them as a page, oldest first, and **`GET /job-cards/:id/photos/:photoId/file`** returns one image. An operator reads only their own cards' photos.
+
+**`DELETE /job-cards/:id/photos/:photoId`** lets the operator remove a photo they added by mistake and answers `204`. Once the farmer has confirmed (`409 JOB_CONFIRMED`) or disputed the job (`409 JOB_DISPUTED`), nothing can be removed: the photos are the evidence the office judges; another operator's card or an unknown photo gives `404`. In one transaction the row is deleted, the card's evidence moves to its next photo (or to none), and a `job_photo_removed` row is written to `audit_log`; the file is deleted afterwards. A card with no photo cannot be confirmed (`confirm_needs_evidence`), so removing the last photo means adding another before the farmer confirms.
 **`POST /job-cards/:id/confirm`** records the farmer's confirmation, given on the operator's phone or to the office, who confirm for the farmer on the finished-jobs screen (owner and staff may call it too). Who confirmed or disputed, and in which role, is written to `audit_log` (`job_confirmed`, `job_disputed`) in the same transaction. It needs end readings and a photo first (`400 EVIDENCE_MISSING`). **`POST /job-cards/:id/dispute`** (same callers) with `{ note }` records what the farmer disagrees with, and the job stays unconfirmed. A job that is not finished gets `409 JOB_NOT_FINISHED`.
 A job card is `{ id, bookingId, machineId, machineCode, operatorId, startedAt, endedAt, hourMeterStart, hourMeterEnd, downtimeMinutes, downtimeReason, areaCoveredAcres, hasPhoto, farmerConfirmedAt, farmerDisputeNote, billableQuantity, billingUnit, quotedRate }`. A dispute note stays on the card after the farmer later confirms. `billableQuantity` appears once the farmer has confirmed, from the `job_card_billable` view: a 4.5-hour meter difference with 60 minutes stuck gives `"3.50"` hours at `"1000.00"`.
 **`POST /field-cash`** with `{ jobCardId, amount }` records cash the operator took from the farmer on site. **`GET /field-cash`** lists cash still with operators, oldest first, and **`POST /field-cash/:id/handover`** marks it handed over to the signed-in office user (`409 CASH_HANDED_OVER` if it already was). This is not a payment and does not change khata.
@@ -271,6 +280,22 @@ Calls, missed calls, voice notes and walk-ins wait here until staff call the far
 **`POST /requests/straw-reaper-offer`** with `{ bookingId }` follows a finished harvest (PS-22). It starts a `system_followup` request for the straw reaper, linked to the harvest by `parent_booking_id`, and queues the `straw_reaper_offer` message in the farmer's language. It answers `201 { request, created: true }`, or `200` with `created: false` when the harvest already has its follow-up; nothing is sent twice. A booking that is not a combine harvester job gives `409 NOT_A_HARVEST`, a harvest whose job card has no end time `409 HARVEST_NOT_FINISHED`, a database with no `straw_reaper` service `409 NO_STRAW_REAPER`, an unknown booking `404`. The job-cards module calls the same service method when a harvest job finishes.
 
 Every change sends the live event `request.changed` with `{ id }`.
+
+### Machinery: the fleet and its service
+
+Every response sends `Cache-Control: no-store`: meters and service hours change as jobs finish. Owner and staff only; an operator gets `403`.
+
+**`GET /machine-types`** returns every kind of machine for the picker: `{ id, code, name, hasEngine, serviceIntervalHours }`. `serviceIntervalHours` is the usual interval for the type and is `null` for an implement.
+
+**`GET /machines?q=&machineTypeId=&status=&page=&pageSize=`** returns an offset page of machines, those due for a service first, then by code: `{ id, code, machineTypeId, machineType, hasEngine, makeModel, purchasedOn, purchaseCost, status, engineHours, serviceIntervalHours, hasOwnInterval, hoursSinceService, hoursLeft, isDue }`. `q` matches the code or make and model. For an implement, `engineHours`, `serviceIntervalHours` and `hoursSinceService` are `null`. `serviceIntervalHours` is the interval that applies (the machine's own, else its type's); `hasOwnInterval` says which. `hoursLeft` counts hours already booked.
+
+**`POST /machines`** adds a machine and returns `201` with it. Body: `{ code, machineTypeId, makeModel?, purchasedOn?, purchaseCost?, engineHours?, lastServiceEngineHours?, serviceIntervalHours? }`. The code is upper-cased, 2 to 20 letters, digits or dashes, and unique (`409 MACHINE_CODE_TAKEN`). Left out, `engineHours` is 0 and `lastServiceEngineHours` is the meter now, so a new machine starts freshly serviced; the last service cannot be after the meter. `serviceIntervalHours` (1 to 5000) left out means the machine type's interval. An implement may not have `engineHours`, `lastServiceEngineHours` or `serviceIntervalHours` (`400 NO_ENGINE`). An unknown machine type gives `400 BAD_MACHINE_TYPE`. Sends `machine.changed` with `{ id }`.
+
+**`GET /machines/:id`** returns one machine, or `404`.
+
+**`PATCH /machines/:id`** changes only the fields sent: `makeModel`, `purchasedOn`, `purchaseCost`, `serviceIntervalHours`. `null` or an empty box clears a field; clearing `serviceIntervalHours` puts the machine back on its type's interval. The code, type and meter are not changed here (the meter moves with job cards). Sends `machine.changed`.
+
+**`POST /machines/:id/service`** with `{ engineHours?, note? }` records a service that has just been done and returns `201` with the machine. `engineHours` is the meter at the service (left out: the meter now); it must be between the last service and the meter (`400 SERVICE_READING`). In one transaction it adds a `service` block to the machine calendar for the hour before and a finished `scheduled_service` maintenance event by the signed-in user, which moves the machine's last service up, so `hoursSinceService` starts again from the meter. An implement gives `409 NO_ENGINE`, a retired machine `409 MACHINE_RETIRED`, an unknown machine `404`. Sends `machine.changed`.
 
 ### Workshop: service due
 

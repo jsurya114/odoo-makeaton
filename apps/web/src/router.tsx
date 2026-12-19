@@ -15,6 +15,7 @@ import { ReviewListPage } from './features/jobs/pages/ReviewListPage';
 import { OutboxPage } from './features/outbox/pages/OutboxPage';
 import { RequestsPage } from './features/requests/pages/RequestsPage';
 import { OverviewPage } from './features/home/pages/OverviewPage';
+import { MachinesPage } from './features/machines/pages/MachinesPage';
 import { ServiceDuePage } from './features/workshop/pages/ServiceDuePage';
 import { SparePartsPage } from './features/workshop/pages/SparePartsPage';
 
@@ -60,6 +61,10 @@ export const router = createBrowserRouter([
           { path: 'farmers/new', element: <FarmerNewPage /> },
           { path: 'farmers/:id', element: <FarmerProfilePage /> },
         ],
+      },
+      {
+        element: <RequireScreen screen="machines" />,
+        children: [{ path: 'machines', element: <MachinesPage /> }],
       },
       {
         element: <RequireScreen screen="workshop" />,

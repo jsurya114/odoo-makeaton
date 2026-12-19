@@ -53,6 +53,12 @@ export type OwnedJobCard = JobCardItem;
 export type AddPhotoResult =
   { outcome: 'added'; photo: JobCardPhotoItem } | { outcome: 'confirmed' } | { outcome: 'limit' };
 
+export type RemovePhotoResult =
+  | { outcome: 'removed'; photoPath: string }
+  | { outcome: 'confirmed' }
+  | { outcome: 'disputed' }
+  | { outcome: 'not_found' };
+
 /** Everything the job-cards service needs from the database. Tests replace it with a fake. */
 export interface JobCardsStore {
   listJobs(filter: JobFilter, page: PageParameters): Promise<OperatorJob[]>;
@@ -74,6 +80,12 @@ export interface JobCardsStore {
   countPhotos(jobCardId: number): Promise<number>;
   /** The stored path of one photo of this card, or undefined when the card has no such photo. */
   findPhotoPath(jobCardId: number, photoId: number): Promise<string | undefined>;
+  /**
+   * Removes one photo in one transaction: locks the card, refuses a confirmed or disputed one (the farmer has
+   * seen that evidence, or is arguing about it), and points the card's evidence at its next photo, or at none. Writes the audit row too.
+   * The stored file is the caller's to delete once this has committed.
+   */
+  removePhoto(photo: { jobCardId: number; photoId: number; actor: Actor }): Promise<RemovePhotoResult>;
   /** `actor` is who pressed the button: the operator beside the farmer, or the office for them. */
   confirmCard(id: number, actor: Actor): Promise<boolean>;
   disputeCard(id: number, note: string, actor: Actor): Promise<boolean>;
@@ -374,6 +386,43 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
         .where('id', '=', photoId)
         .executeTakeFirst();
       return row?.photo_path;
+    },
+
+    removePhoto({ jobCardId, photoId, actor }) {
+      return withTransaction(db, async (trx): Promise<RemovePhotoResult> => {
+        const card = await trx
+          .selectFrom('job_card')
+          .select(['farmer_confirmed_at', 'farmer_dispute_note'])
+          .where('id', '=', jobCardId)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!card) return { outcome: 'not_found' };
+        if (card.farmer_confirmed_at) return { outcome: 'confirmed' };
+        // A dispute is about this evidence: it stays as it was for the office to judge.
+        if (card.farmer_dispute_note !== null) return { outcome: 'disputed' };
+        const removed = await trx
+          .deleteFrom('job_card_photo')
+          .where('job_card_id', '=', jobCardId)
+          .where('id', '=', photoId)
+          .returning('photo_path')
+          .executeTakeFirst();
+        if (!removed) return { outcome: 'not_found' };
+        // The card's evidence is its first photo; take the next one, or none when this was the last.
+        const next = await trx
+          .selectFrom('job_card_photo')
+          .select('photo_path')
+          .where('job_card_id', '=', jobCardId)
+          .orderBy('id')
+          .limit(1)
+          .executeTakeFirst();
+        await trx
+          .updateTable('job_card')
+          .set({ finished_field_photo_path: next?.photo_path ?? null })
+          .where('id', '=', jobCardId)
+          .execute();
+        await writeAudit(trx, actor, 'job_photo_removed', jobCardId, { photoId: String(photoId) });
+        return { outcome: 'removed', photoPath: removed.photo_path };
+      });
     },
 
     // The office can confirm or dispute for the farmer, so who did it is written in the same transaction.
