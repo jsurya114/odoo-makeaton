@@ -81,6 +81,9 @@ Real SMS or WhatsApp sending (the outbox stands in, as Odoo asks for minimal thi
 7. A farmer can only confirm a finished job with meter readings and a photo. Stuck time must be explained and can't exceed the meter (check constraints).
 8. A tool is with one farmer at a time (partial unique index).
 9. Balances, stock, deposit settlements and profit are views, never stored twice.
+10. A machine can't be booked past its service: hours run since the last service plus hours already booked plus the new job must fit the service interval. The check locks the machine's row, so two staff booking at once can't both squeeze in (trigger, migration 0003).
+11. Travel is inside the calendar block, so a job can't start before the drive from the last one is done (exclusion constraint, migration 0003).
+12. A job card's end reading moves the engine meter forward, and cannot be more than the elapsed time allows, so a typing mistake cannot lock a machine. A logged service resets the budget only with a believable reading and a service block on the calendar, and cancelling a booking frees its slots (triggers, migration 0003).
 
 ### Hidden traps in the brief, handled
 
@@ -150,3 +153,4 @@ Take breaks between checkpoints, not during them. If a slice is late at a checkp
 | Tractors and harvesters are serviced every 250 engine hours | `machine_type.service_interval_hours` |
 | 25 sprayers and 8 pumps | seed |
 | A late day costs the daily rate, ₹300 | `tool_checkout_settlement` view |
+| Engine hours per acre: seed drill 1.0, harvester 0.5, straw reaper 1.0 | `rental_service.engine_hours_per_acre` (seed 0003) |
