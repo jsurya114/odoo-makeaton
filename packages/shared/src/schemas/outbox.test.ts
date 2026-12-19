@@ -9,7 +9,10 @@ describe('outboxListQuerySchema', () => {
   });
 
   it('reads a status and a limit sent as text', () => {
-    expect(outboxListQuerySchema.parse({ status: 'sent', limit: '50' })).toEqual({ limit: 50, status: 'sent' });
+    expect(outboxListQuerySchema.parse({ status: 'sent', limit: '50' })).toEqual({
+      limit: 50,
+      status: 'sent',
+    });
   });
 
   it.each([{ status: 'deleted' }, { limit: '101' }, { limit: '0' }])('refuses %o', (query) => {

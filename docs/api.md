@@ -1,10 +1,10 @@
 # API reference
 
-| Field | Value |
-|---|---|
-| Version | 0.1 |
-| Owner | Each route's author |
-| Last updated | 19 December 2026 |
+| Field             | Value                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Version           | 0.1                                                                                                                                                     |
+| Owner             | Each route's author                                                                                                                                     |
+| Last updated      | 19 December 2026                                                                                                                                        |
 | Related documents | [Engineering standards §6–§8](engineering-standards.md#6-backend-and-api) · [Documentation rules §5](documentation-rules.md#5-api-documentation-format) |
 
 Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and `GET /health` needs the auth cookie.
@@ -18,38 +18,38 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 
 ## Route map
 
-| Method | Path | Auth | Refs |
-|---|---|---|---|
-| GET | `/health` | none | none |
-| POST | `/auth/login` | none | none |
-| POST | `/auth/logout` | none | none |
-| GET | `/auth/me` | any signed-in user | none |
-| GET | `/events` | any signed-in user | none |
-| GET | `/farmers` | owner, staff | PS-2 |
-| POST | `/farmers` | owner, staff | PS-2 |
-| GET | `/farmers/:id` | owner, staff | PS-2 |
-| GET | `/farmers/:id/fields` | owner, staff | PS-2, PS-4 |
-| POST | `/farmers/:id/fields` | owner, staff | PS-4 |
-| GET | `/outbox` | owner, staff | PS-5 |
-| POST | `/outbox/:id/sent` | owner, staff | PS-5 |
-| POST | `/outbox/:id/failed` | owner, staff | PS-5 |
-| GET | `/requests` | owner, staff | PS-1 |
-| POST | `/requests/missed-call` | owner, staff | PS-1 |
-| POST | `/requests` | owner, staff | PS-1 |
-| POST | `/requests/:id/call-back` | owner, staff | PS-1, PS-2 |
-| GET | `/jobs` | owner, staff, operator | PS-11 |
-| POST | `/job-cards` | operator | PS-11 |
-| GET | `/job-cards/:id` | owner, staff, operator | PS-11 |
-| POST | `/job-cards/:id/finish` | operator | PS-11, PS-14 |
-| POST | `/job-cards/:id/photo` | operator | PS-12 |
-| GET | `/job-cards/:id/photo` | owner, staff, operator | PS-12 |
-| POST | `/job-cards/:id/confirm` | operator | PS-12 |
-| POST | `/job-cards/:id/dispute` | operator | PS-12 |
-| POST | `/field-cash` | operator | none |
-| GET | `/field-cash` | owner, staff | none |
-| POST | `/field-cash/:id/handover` | owner, staff | none |
-| POST | `/fuel` | owner, staff, operator | PS-15 |
-| GET | `/fuel` | owner, staff | PS-15 |
+| Method | Path                       | Auth                   | Refs         |
+| ------ | -------------------------- | ---------------------- | ------------ |
+| GET    | `/health`                  | none                   | none         |
+| POST   | `/auth/login`              | none                   | none         |
+| POST   | `/auth/logout`             | none                   | none         |
+| GET    | `/auth/me`                 | any signed-in user     | none         |
+| GET    | `/events`                  | any signed-in user     | none         |
+| GET    | `/farmers`                 | owner, staff           | PS-2         |
+| POST   | `/farmers`                 | owner, staff           | PS-2         |
+| GET    | `/farmers/:id`             | owner, staff           | PS-2         |
+| GET    | `/farmers/:id/fields`      | owner, staff           | PS-2, PS-4   |
+| POST   | `/farmers/:id/fields`      | owner, staff           | PS-4         |
+| GET    | `/outbox`                  | owner, staff           | PS-5         |
+| POST   | `/outbox/:id/sent`         | owner, staff           | PS-5         |
+| POST   | `/outbox/:id/failed`       | owner, staff           | PS-5         |
+| GET    | `/requests`                | owner, staff           | PS-1         |
+| POST   | `/requests/missed-call`    | owner, staff           | PS-1         |
+| POST   | `/requests`                | owner, staff           | PS-1         |
+| POST   | `/requests/:id/call-back`  | owner, staff           | PS-1, PS-2   |
+| GET    | `/jobs`                    | owner, staff, operator | PS-11        |
+| POST   | `/job-cards`               | operator               | PS-11        |
+| GET    | `/job-cards/:id`           | owner, staff, operator | PS-11        |
+| POST   | `/job-cards/:id/finish`    | operator               | PS-11, PS-14 |
+| POST   | `/job-cards/:id/photo`     | operator               | PS-12        |
+| GET    | `/job-cards/:id/photo`     | owner, staff, operator | PS-12        |
+| POST   | `/job-cards/:id/confirm`   | operator               | PS-12        |
+| POST   | `/job-cards/:id/dispute`   | operator               | PS-12        |
+| POST   | `/field-cash`              | operator               | none         |
+| GET    | `/field-cash`              | owner, staff           | none         |
+| POST   | `/field-cash/:id/handover` | owner, staff           | none         |
+| POST   | `/fuel`                    | owner, staff, operator | PS-15        |
+| GET    | `/fuel`                    | owner, staff           | PS-15        |
 
 Add each route here and below it in the same commit that adds the route.
 
@@ -63,12 +63,12 @@ Staff sign in with a password and operators with a PIN; both use the phone numbe
 
 Request: `{ "phone": "9876543210", "secret": "…" }`. `phone` is 10 digits starting with 6 to 9. `secret` is 4 to 72 characters.
 
-| Result | Meaning |
-|---|---|
-| `200 { id, fullName, role }` | Sets an httpOnly, `SameSite=Lax` cookie valid for 12 hours (`Secure` in production). The token holds only the user id; the role is read from the database on every request. |
-| `400` `VALIDATION` | Malformed phone or missing secret; `fields` names each one. |
-| `401` `BAD_LOGIN` | Wrong secret, unknown phone and inactive user all return the same message and take the same time, so the answer never says which was wrong. |
-| `429` `TOO_MANY_TRIES` | More than 5 tries for one phone and address, or more than 20 for one phone from any address, in 15 minutes. A try is counted when it starts, so requests sent at once cannot all pass. `Retry-After` gives the wait in seconds. A correct sign-in clears the address count and gives back the phone's try. |
+| Result                       | Meaning                                                                                                                                                                                                                                                                                                    |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `200 { id, fullName, role }` | Sets an httpOnly, `SameSite=Lax` cookie valid for 12 hours (`Secure` in production). The token holds only the user id; the role is read from the database on every request.                                                                                                                                |
+| `400` `VALIDATION`           | Malformed phone or missing secret; `fields` names each one.                                                                                                                                                                                                                                                |
+| `401` `BAD_LOGIN`            | Wrong secret, unknown phone and inactive user all return the same message and take the same time, so the answer never says which was wrong.                                                                                                                                                                |
+| `429` `TOO_MANY_TRIES`       | More than 5 tries for one phone and address, or more than 20 for one phone from any address, in 15 minutes. A try is counted when it starts, so requests sent at once cannot all pass. `Retry-After` gives the wait in seconds. A correct sign-in clears the address count and gives back the phone's try. |
 
 ### POST /auth/logout
 

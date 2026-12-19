@@ -34,14 +34,16 @@ export const jobCardFinishSchema = z
   .object({
     hourMeterEnd: meterReadingSchema,
     endedAt: timeSchema.optional(),
-    downtimeMinutes: z.preprocess(
-      (value) => (typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value),
-      z
-        .number({ error: 'Enter the stuck time in minutes' })
-        .int({ error: 'Enter whole minutes' })
-        .min(0, { error: 'Stuck time cannot be negative' })
-        .max(MAX_DOWNTIME_MINUTES, { error: 'Stuck time cannot be more than a day' }),
-    ).default(0),
+    downtimeMinutes: z
+      .preprocess(
+        (value) => (typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value),
+        z
+          .number({ error: 'Enter the stuck time in minutes' })
+          .int({ error: 'Enter whole minutes' })
+          .min(0, { error: 'Stuck time cannot be negative' })
+          .max(MAX_DOWNTIME_MINUTES, { error: 'Stuck time cannot be more than a day' }),
+      )
+      .default(0),
     downtimeReason: z.string().trim().max(200, { error: 'Keep the reason under 200 characters' }).optional(),
     areaCoveredAcres: z.preprocess(
       asText,
@@ -54,13 +56,20 @@ export const jobCardFinishSchema = z
     ),
   })
   // The database holds the same rule (downtime_is_explained); this gives the message beside the field.
-  .refine((job) => job.downtimeMinutes === 0 || (job.downtimeReason !== undefined && job.downtimeReason.length > 0), {
-    error: 'Say why the machine was stuck',
-    path: ['downtimeReason'],
-  });
+  .refine(
+    (job) => job.downtimeMinutes === 0 || (job.downtimeReason !== undefined && job.downtimeReason.length > 0),
+    {
+      error: 'Say why the machine was stuck',
+      path: ['downtimeReason'],
+    },
+  );
 
 export const jobCardDisputeSchema = z.object({
-  note: z.string({ error: 'Write what the farmer disagrees with' }).trim().min(1, { error: 'Write what the farmer disagrees with' }).max(300, { error: 'Keep the note under 300 characters' }),
+  note: z
+    .string({ error: 'Write what the farmer disagrees with' })
+    .trim()
+    .min(1, { error: 'Write what the farmer disagrees with' })
+    .max(300, { error: 'Keep the note under 300 characters' }),
 });
 
 /** Staff and the owner may look at any operator's day; an operator always sees their own. */
@@ -83,13 +92,17 @@ export const fuelFillSchema = z.object({
       .trim()
       .regex(/^\d{1,3}(\.\d)?$/, { error: 'Enter the litres with at most 1 decimal' })
       .refine((litres) => Number(litres) > 0, { error: 'The litres must be more than 0' })
-      .refine((litres) => Number(litres) <= MAX_FUEL_LITRES, { error: `A single fill is at most ${MAX_FUEL_LITRES} litres` }),
+      .refine((litres) => Number(litres) <= MAX_FUEL_LITRES, {
+        error: `A single fill is at most ${MAX_FUEL_LITRES} litres`,
+      }),
   ),
   amount: positiveMoneySchema,
   engineHoursAtFill: meterReadingSchema,
 });
 
-export const fuelListQuerySchema = listQuerySchema.omit({ q: true }).extend({ machineId: idSchema.optional() });
+export const fuelListQuerySchema = listQuerySchema
+  .omit({ q: true })
+  .extend({ machineId: idSchema.optional() });
 
 export type JobCardStartInput = z.infer<typeof jobCardStartSchema>;
 export type JobCardFinishInput = z.infer<typeof jobCardFinishSchema>;

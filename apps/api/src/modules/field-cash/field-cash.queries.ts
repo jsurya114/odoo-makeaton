@@ -37,8 +37,13 @@ export function createFieldCashStore(db: Kysely<Database>): FieldCashStore {
       .innerJoin('app_user', 'app_user.id', 'field_cash.collected_by')
       .innerJoin('operator_job', 'operator_job.job_card_id', 'field_cash.job_card_id')
       .select([
-        'field_cash.id', 'field_cash.job_card_id', moneyText('field_cash.amount', 'amount'), 'field_cash.collected_at',
-        'app_user.full_name as operator_name', 'operator_job.farmer_name', 'field_cash.handed_over_at',
+        'field_cash.id',
+        'field_cash.job_card_id',
+        moneyText('field_cash.amount', 'amount'),
+        'field_cash.collected_at',
+        'app_user.full_name as operator_name',
+        'operator_job.farmer_name',
+        'field_cash.handed_over_at',
       ]);
 
   return {

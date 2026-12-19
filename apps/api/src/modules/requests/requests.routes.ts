@@ -43,11 +43,16 @@ export function requestsRouter(service: RequestsService, authenticate: RequestHa
     res.status(logged.merged ? 200 : 201).json(logged);
   });
 
-  router.post('/requests/:id/call-back', validate(idParamSchema, 'params'), validate(callBackSchema), async (req, res) => {
-    const { id } = req.validated?.params as IdParam;
-    // requireRole has already refused anyone who is not signed in, so a user is always here.
-    res.json(await service.callBack(id, req.user!.id, req.validated?.body as CallBackInput));
-  });
+  router.post(
+    '/requests/:id/call-back',
+    validate(idParamSchema, 'params'),
+    validate(callBackSchema),
+    async (req, res) => {
+      const { id } = req.validated?.params as IdParam;
+      // requireRole has already refused anyone who is not signed in, so a user is always here.
+      res.json(await service.callBack(id, req.user!.id, req.validated?.body as CallBackInput));
+    },
+  );
 
   return router;
 }

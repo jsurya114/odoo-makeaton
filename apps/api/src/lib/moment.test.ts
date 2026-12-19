@@ -12,7 +12,9 @@ describe('resolveMoment', () => {
   });
 
   it('keeps a time that is earlier today', () => {
-    expect(resolveMoment('2026-12-19T06:30:00+05:30', NOW, options)).toEqual(new Date('2026-12-19T01:00:00.000Z'));
+    expect(resolveMoment('2026-12-19T06:30:00+05:30', NOW, options)).toEqual(
+      new Date('2026-12-19T01:00:00.000Z'),
+    );
   });
 
   it('allows a phone clock a few minutes ahead', () => {
@@ -21,11 +23,17 @@ describe('resolveMoment', () => {
 
   it('refuses a time in the future, on its field', () => {
     expect(() => resolveMoment('2026-12-19T10:06:00.000Z', NOW, options)).toThrowError(
-      expect.objectContaining({ status: 400, code: 'BAD_START_TIME', fields: { startedAt: 'The start time is in the future' } }),
+      expect.objectContaining({
+        status: 400,
+        code: 'BAD_START_TIME',
+        fields: { startedAt: 'The start time is in the future' },
+      }),
     );
   });
 
   it('refuses a time more than a week old', () => {
-    expect(() => resolveMoment('2026-12-11T10:00:00.000Z', NOW, options)).toThrowError('The start time is more than 7 days ago');
+    expect(() => resolveMoment('2026-12-11T10:00:00.000Z', NOW, options)).toThrowError(
+      'The start time is more than 7 days ago',
+    );
   });
 });

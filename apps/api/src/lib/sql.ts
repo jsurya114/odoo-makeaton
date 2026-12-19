@@ -5,11 +5,13 @@
 import { sql } from 'kysely';
 
 /** A numeric(12,2) amount as "1000.00". */
-export const moneyText = (column: string, alias: string) => sql<string>`${sql.ref(column)}::numeric(12,2)::text`.as(alias);
+export const moneyText = (column: string, alias: string) =>
+  sql<string>`${sql.ref(column)}::numeric(12,2)::text`.as(alias);
 
 /** Any numeric column as exact text, for example a meter reading "1204.5". */
 export const numberText = <Value extends string | null = string>(column: string, alias: string) =>
   sql<Value>`${sql.ref(column)}::text`.as(alias);
 
 /** A date column as "2026-12-20". */
-export const dateText = <Value extends string | null>(column: string, alias: string) => sql<Value>`${sql.ref(column)}::text`.as(alias);
+export const dateText = <Value extends string | null>(column: string, alias: string) =>
+  sql<Value>`${sql.ref(column)}::text`.as(alias);

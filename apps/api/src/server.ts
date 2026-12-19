@@ -32,7 +32,11 @@ startEventListener(config.DATABASE_URL, hub);
 const notify: Notifier = (event) => publish(db, event);
 const farmers = createFarmersService(createFarmersStore(db), notify);
 
-const jobCards = createJobCardsService(createJobCardsStore(db), createPhotoStorage(config.UPLOAD_DIR), notify);
+const jobCards = createJobCardsService(
+  createJobCardsStore(db),
+  createPhotoStorage(config.UPLOAD_DIR),
+  notify,
+);
 
 const app = createApp({
   secret: config.JWT_SECRET,

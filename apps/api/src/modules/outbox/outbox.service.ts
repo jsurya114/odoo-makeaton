@@ -67,7 +67,8 @@ export function createOutboxService(store: OutboxStore, notify: Notifier): Outbo
   return {
     async queue(request) {
       const template = await store.findTemplate(request.templateCode, request.language);
-      if (template === undefined) throw new Error(`No ${request.language} message template named ${request.templateCode}`);
+      if (template === undefined)
+        throw new Error(`No ${request.language} message template named ${request.templateCode}`);
       const id = await store.insert({
         toPhone: request.toPhone,
         templateCode: request.templateCode,
@@ -82,7 +83,10 @@ export function createOutboxService(store: OutboxStore, notify: Notifier): Outbo
     async list({ status, limit, cursor }) {
       const rows = await store.list(status, limit, decodeCursor(cursor));
       const page = toCursorPage(rows, limit, (row) => ({ at: row.cursorAt, id: row.id }));
-      return { items: page.items.map(({ cursorAt: _cursorAt, ...item }) => item), nextCursor: page.nextCursor };
+      return {
+        items: page.items.map(({ cursorAt: _cursorAt, ...item }) => item),
+        nextCursor: page.nextCursor,
+      };
     },
 
     markSent: (id) => finish(id, 'sent'),

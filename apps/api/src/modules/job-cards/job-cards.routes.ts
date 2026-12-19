@@ -27,14 +27,24 @@ const noStore: RequestHandler = (_req, res, next) => {
   next();
 };
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES, files: 1, fields: 0, parts: 2 } });
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PHOTO_BYTES, files: 1, fields: 0, parts: 2 },
+});
 
 /** Reads one file in the "photo" part, and turns an upload problem into the same error format as any other. */
 const receivePhoto: RequestHandler = (req, res, next) => {
   upload.single('photo')(req, res, (error: unknown) => {
     if (!error) return next();
     if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
-      return next(new HttpError(413, 'The photo is too large. Send one under 5 MB', { photo: 'The photo is too large (5 MB at most)' }, 'TOO_LARGE'));
+      return next(
+        new HttpError(
+          413,
+          'The photo is too large. Send one under 5 MB',
+          { photo: 'The photo is too large (5 MB at most)' },
+          'TOO_LARGE',
+        ),
+      );
     }
     const message = 'Send one photo in the "photo" field';
     next(new HttpError(400, message, { photo: message }, 'BAD_PHOTO'));
@@ -59,14 +69,38 @@ export function jobCardsRouter(service: JobCardsService, authenticate: RequestHa
     res.json(await service.get(req.user!, (req.validated?.params as IdParam).id));
   });
 
-  router.post('/job-cards/:id/finish', operatorOnly, validate(idParamSchema, 'params'), validate(jobCardFinishSchema), async (req, res) => {
-    res.json(await service.finish(req.user!, (req.validated?.params as IdParam).id, req.validated?.body as JobCardFinishInput));
-  });
+  router.post(
+    '/job-cards/:id/finish',
+    operatorOnly,
+    validate(idParamSchema, 'params'),
+    validate(jobCardFinishSchema),
+    async (req, res) => {
+      res.json(
+        await service.finish(
+          req.user!,
+          (req.validated?.params as IdParam).id,
+          req.validated?.body as JobCardFinishInput,
+        ),
+      );
+    },
+  );
 
-  router.post('/job-cards/:id/photo', operatorOnly, validate(idParamSchema, 'params'), receivePhoto, async (req, res) => {
-    if (!req.file) throw new HttpError(400, 'Send one photo in the "photo" field', { photo: 'Choose a photo' }, 'BAD_PHOTO');
-    res.json(await service.savePhoto(req.user!, (req.validated?.params as IdParam).id, req.file.buffer));
-  });
+  router.post(
+    '/job-cards/:id/photo',
+    operatorOnly,
+    validate(idParamSchema, 'params'),
+    receivePhoto,
+    async (req, res) => {
+      if (!req.file)
+        throw new HttpError(
+          400,
+          'Send one photo in the "photo" field',
+          { photo: 'Choose a photo' },
+          'BAD_PHOTO',
+        );
+      res.json(await service.savePhoto(req.user!, (req.validated?.params as IdParam).id, req.file.buffer));
+    },
+  );
 
   router.get('/job-cards/:id/photo', anyone, validate(idParamSchema, 'params'), async (req, res) => {
     const photo = await service.photoFile(req.user!, (req.validated?.params as IdParam).id);
@@ -79,9 +113,21 @@ export function jobCardsRouter(service: JobCardsService, authenticate: RequestHa
     res.json(await service.confirm(req.user!, (req.validated?.params as IdParam).id));
   });
 
-  router.post('/job-cards/:id/dispute', operatorOnly, validate(idParamSchema, 'params'), validate(jobCardDisputeSchema), async (req, res) => {
-    res.json(await service.dispute(req.user!, (req.validated?.params as IdParam).id, req.validated?.body as JobCardDisputeInput));
-  });
+  router.post(
+    '/job-cards/:id/dispute',
+    operatorOnly,
+    validate(idParamSchema, 'params'),
+    validate(jobCardDisputeSchema),
+    async (req, res) => {
+      res.json(
+        await service.dispute(
+          req.user!,
+          (req.validated?.params as IdParam).id,
+          req.validated?.body as JobCardDisputeInput,
+        ),
+      );
+    },
+  );
 
   return router;
 }

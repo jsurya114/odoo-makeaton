@@ -28,15 +28,25 @@ export function fieldCashRouter(service: FieldCashService, authenticate: Request
     res.status(201).json(await service.record(req.user!, req.validated?.body as FieldCashInput));
   });
 
-  router.get('/field-cash', requireRole('owner', 'staff'), validate(fieldCashListQuerySchema, 'query'), async (req, res) => {
-    res.json(await service.listOpen(req.validated?.query as FieldCashListQuery));
-  });
+  router.get(
+    '/field-cash',
+    requireRole('owner', 'staff'),
+    validate(fieldCashListQuerySchema, 'query'),
+    async (req, res) => {
+      res.json(await service.listOpen(req.validated?.query as FieldCashListQuery));
+    },
+  );
 
-  router.post('/field-cash/:id/handover', requireRole('owner', 'staff'), validate(idParamSchema, 'params'), async (req, res) => {
-    // The person who received the cash is the signed-in user, never someone named in the request.
-    await service.handOver((req.validated?.params as IdParam).id, req.user!.id);
-    res.status(204).end();
-  });
+  router.post(
+    '/field-cash/:id/handover',
+    requireRole('owner', 'staff'),
+    validate(idParamSchema, 'params'),
+    async (req, res) => {
+      // The person who received the cash is the signed-in user, never someone named in the request.
+      await service.handOver((req.validated?.params as IdParam).id, req.user!.id);
+      res.status(204).end();
+    },
+  );
 
   return router;
 }

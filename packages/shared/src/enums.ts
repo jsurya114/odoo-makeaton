@@ -12,7 +12,14 @@ export type LanguageCode = (typeof LANGUAGE_CODES)[number];
 
 export const OUTBOX_STATUSES = ['queued', 'sent', 'failed'] as const;
 export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
-export const REQUEST_CHANNELS = ['call', 'missed_call', 'whatsapp_voice', 'walk_in', 'group', 'system_followup'] as const;
+export const REQUEST_CHANNELS = [
+  'call',
+  'missed_call',
+  'whatsapp_voice',
+  'walk_in',
+  'group',
+  'system_followup',
+] as const;
 export type RequestChannel = (typeof REQUEST_CHANNELS)[number];
 
 export const REQUEST_STATUSES = ['new', 'called_back', 'booked', 'declined'] as const;
