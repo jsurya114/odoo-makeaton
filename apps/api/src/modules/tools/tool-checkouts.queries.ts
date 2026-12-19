@@ -1,6 +1,11 @@
 // Kysely access for tool checkouts and the database-owned settlement view.
 
-import type { ToolCheckoutCreateInput, ToolCheckoutListQuery, ToolCheckoutReturnInput } from '@dharti/shared';
+import type {
+  ToolCondition,
+  ToolCheckoutCreateInput,
+  ToolCheckoutListQuery,
+  ToolCheckoutReturnInput,
+} from '@dharti/shared';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import type { Database } from '../../lib/db.ts';
@@ -13,6 +18,7 @@ export interface ToolCheckoutTerms {
   farmerGroupId: number | null;
   depositAmount: string;
   isActive: boolean;
+  condition: ToolCondition;
   isTakeHome: boolean;
 }
 
@@ -39,6 +45,16 @@ export interface ToolCheckoutRecord {
   lateFee: string;
   refundDue: string;
   shortfallToKhata: string;
+}
+
+/** PostgreSQL bigint ids arrive as strings; the API contract sends numbers. */
+export function toToolCheckoutRecord(row: Record<string, unknown>): ToolCheckoutRecord {
+  return {
+    ...(row as unknown as ToolCheckoutRecord),
+    id: Number(row.id),
+    farmerId: Number(row.farmerId),
+    bookingId: row.bookingId === null ? null : Number(row.bookingId),
+  };
 }
 
 function checkoutRows(db: Kysely<Database>) {
@@ -83,6 +99,7 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
           .select([
             't.id as toolId',
             't.is_active as isActive',
+            't.condition as condition',
             'rs.id as rentalServiceId',
             'rs.is_take_home as isTakeHome',
             'rs.deposit_amount as depositAmount',
@@ -99,6 +116,7 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
             farmerGroupId: farmer.farmer_group_id === null ? null : Number(farmer.farmer_group_id),
             depositAmount: String(tool.depositAmount),
             isActive: Boolean(tool.isActive),
+            condition: tool.condition as ToolCondition,
             isTakeHome: Boolean(tool.isTakeHome),
           }
         : undefined;
@@ -186,7 +204,7 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
       ]);
 
       return {
-        items: items as ToolCheckoutRecord[],
+        items: items.map(toToolCheckoutRecord),
         total: Number(totalRow.total),
         page: query.page,
         pageSize: query.pageSize,
@@ -196,7 +214,7 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
 
     async findSettlement(id: number): Promise<ToolCheckoutRecord | undefined> {
       const row = await checkoutRows(db).where('tc.id', '=', id).executeTakeFirst();
-      return row as ToolCheckoutRecord | undefined;
+      return row ? toToolCheckoutRecord(row) : undefined;
     },
 
     async returnCheckout(id: number, input: ToolCheckoutReturnInput, checkedInBy: number): Promise<void> {

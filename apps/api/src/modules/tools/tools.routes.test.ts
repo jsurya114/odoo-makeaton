@@ -43,6 +43,7 @@ function build() {
       farmerGroupId: null,
       depositAmount: '1000.00',
       isActive: true,
+      condition: 'good' as const,
       isTakeHome: true,
     })),
     bookingBelongsToFarmer: vi.fn(async () => true),
@@ -92,6 +93,11 @@ describe('tool checkout routes', () => {
     const { app } = build();
     expect((await request(app).get('/api/tool-checkouts')).status).toBe(401);
     expect((await request(app).get('/api/tool-checkouts').set('Cookie', cookie(3))).status).toBe(403);
+  });
+
+  it('guards only its own paths, so operators still reach other modules', async () => {
+    const { app } = build();
+    expect((await request(app).get('/api/another-module').set('Cookie', cookie(3))).status).toBe(404);
   });
 
   it('lists paginated overdue checkouts for staff', async () => {

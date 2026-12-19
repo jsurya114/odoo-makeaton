@@ -18,7 +18,8 @@ export type ToolCheckoutService = ReturnType<typeof createToolCheckoutService>;
 
 export function toolsRouter(service: ToolCheckoutService, loadUser: UserLoader, secret: string): Router {
   const router = Router();
-  router.use(requireAuth(loadUser, secret), requireRole('owner', 'staff'));
+  // Scoped to this path: every router shares /api, so an unscoped guard would also block later modules.
+  router.use('/tool-checkouts', requireAuth(loadUser, secret), requireRole('owner', 'staff'));
 
   router.get('/tool-checkouts', validate(toolCheckoutListQuerySchema, 'query'), async (req, res) => {
     const query = req.validated?.query as ToolCheckoutListQuery;

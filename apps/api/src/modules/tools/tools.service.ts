@@ -1,6 +1,11 @@
 // Tool checkout workflow and business rules. Routes and database access call this service.
 
-import type { ToolCheckoutCreateInput, ToolCheckoutListQuery, ToolCheckoutReturnInput } from '@dharti/shared';
+import type {
+  ToolCondition,
+  ToolCheckoutCreateInput,
+  ToolCheckoutListQuery,
+  ToolCheckoutReturnInput,
+} from '@dharti/shared';
 import type { LiveEvent } from '../../lib/sse.ts';
 import { HttpError } from '../../lib/http-error.ts';
 import { getRate } from '../billing/billing.service.ts';
@@ -26,6 +31,9 @@ export interface ToolCheckoutRepository {
   findSettlement(id: number): Promise<ToolCheckoutRecord | undefined>;
   returnCheckout(id: number, input: ToolCheckoutReturnInput, checkedInBy: number): Promise<void>;
 }
+
+// PS-16: a tool that came back broken, or never came back, cannot go to another farmer.
+const UNUSABLE_CONDITIONS: readonly ToolCondition[] = ['damaged', 'lost'];
 
 export type ToolCheckoutNotifier = (event: LiveEvent) => Promise<void>;
 
@@ -62,6 +70,15 @@ export function createToolCheckoutService(
       }
       if (!terms.isActive || !terms.isTakeHome) {
         throw new HttpError(409, 'This tool is not available for checkout', undefined, 'TOOL_UNAVAILABLE');
+      }
+
+      if (UNUSABLE_CONDITIONS.includes(terms.condition)) {
+        throw new HttpError(
+          409,
+          `This tool is ${terms.condition} and cannot be checked out`,
+          undefined,
+          'TOOL_UNAVAILABLE',
+        );
       }
 
       const dailyRate = await getRate(findRate, terms.rentalServiceId, terms.farmerGroupId);

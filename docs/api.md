@@ -88,7 +88,7 @@ The API snapshots the current group rate (then the standard rate) and the rental
 
 **Response `201`:** the checkout and current settlement view, including the due time, daily rate, deposit and overdue status.
 
-**Errors:** `400` malformed fields or due time not in the future Â· `401` not signed in Â· `403` wrong role Â· `404` tool/farmer/booking not found Â· `409` tool already out, inactive, not take-home, or missing current rate.
+**Errors:** `400` malformed fields or due time not in the future · `401` not signed in · `403` wrong role · `404` tool/farmer/booking not found · `409` tool already out (`TOOL_OUT`); inactive, damaged, lost or not take-home (`TOOL_UNAVAILABLE`); or no current rate (`RATE_NOT_FOUND`).
 
 ### GET /tool-checkouts/:id/settlement
 
@@ -96,7 +96,7 @@ Returns the checkout and database-calculated settlement. **Auth:** owner, staff.
 
 **Response `200`:** includes `lateDays`, `lateFee`, `damageCharge`, `depositAmount`, `refundDue` and `shortfallToKhata`. The view is the source of truth for settlement and overdue calculations.
 
-**Errors:** `400` invalid id Â· `401` not signed in Â· `403` wrong role Â· `404` checkout not found.
+**Errors:** `400` invalid id · `401` not signed in · `403` wrong role · `404` checkout not found.
 
 ### POST /tool-checkouts/:id/return
 
@@ -108,7 +108,7 @@ The API locks the checkout, calculates the deposit refund using the database set
 
 **Response `200`:** the updated checkout and settlement.
 
-**Errors:** `400` invalid fields Â· `401` not signed in Â· `403` wrong role Â· `404` checkout not found Â· `409` already returned.
+**Errors:** `400` invalid fields · `401` not signed in · `403` wrong role · `404` checkout not found · `409` already returned.
 
 **Follow-ups:** Posting a settlement shortfall to khata belongs to the billing/payments service. Generating overdue messages belongs to the outbox service; this API exposes overdue checkouts until that service is available.
 

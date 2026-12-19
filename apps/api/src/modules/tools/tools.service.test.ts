@@ -47,6 +47,7 @@ function setup(overrides: Partial<ToolCheckoutRepository> = {}) {
       farmerGroupId: 3,
       depositAmount: '1000.00',
       isActive: true,
+      condition: 'good' as const,
       isTakeHome: true,
     })),
     bookingBelongsToFarmer: vi.fn(async () => true),
@@ -95,6 +96,7 @@ describe('tool checkout service', () => {
         farmerGroupId: null,
         depositAmount: '1000.00',
         isActive: false,
+        condition: 'good' as const,
         isTakeHome: true,
       })),
     });
@@ -111,6 +113,7 @@ describe('tool checkout service', () => {
         farmerGroupId: null,
         depositAmount: '1000.00',
         isActive: true,
+        condition: 'good' as const,
         isTakeHome: false,
       })),
     });
@@ -118,6 +121,23 @@ describe('tool checkout service', () => {
       status: 409,
       code: 'TOOL_UNAVAILABLE',
     });
+  });
+
+  it.each(['damaged', 'lost'] as const)('refuses to check out a %s tool', async (condition) => {
+    const { repository, service } = setup({
+      findCheckoutTerms: vi.fn(async () => ({
+        toolId: 12,
+        rentalServiceId: 5,
+        farmerGroupId: null,
+        depositAmount: '1000.00',
+        isActive: true,
+        condition,
+        isTakeHome: true,
+      })),
+    });
+
+    await expect(service.create(input, 8)).rejects.toMatchObject({ status: 409, code: 'TOOL_UNAVAILABLE' });
+    expect(repository.createCheckout).not.toHaveBeenCalled();
   });
 
   it('surfaces a missing rate and returns settlements through the database repository', async () => {
