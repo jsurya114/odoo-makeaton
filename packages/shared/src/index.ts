@@ -15,3 +15,4 @@ export * from './pagination.ts';
 export * from './schemas/auth.ts';
 export * from './schemas/bookings.ts';
 export * from './schemas/tool-checkouts.ts';
+export * from './schemas/workshop.ts';

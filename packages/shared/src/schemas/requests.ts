@@ -61,11 +61,16 @@ export const callBackSchema = z
     path: ['fullName'],
   });
 
+// PS-22: a finished harvest is followed by a straw reaper offer. The job-cards module calls this on completion;
+// staff can also send it by hand.
+export const strawReaperOfferSchema = z.object({ bookingId: idSchema });
+
 export type MissedCallInput = z.infer<typeof missedCallSchema>;
 export type RequestCreateInput = z.infer<typeof requestCreateSchema>;
 export type RequestListQuery = z.infer<typeof requestListQuerySchema>;
 export type ContactLogInput = z.infer<typeof contactLogSchema>;
 export type CallBackInput = z.infer<typeof callBackSchema>;
+export type StrawReaperOfferInput = z.infer<typeof strawReaperOfferSchema>;
 
 export interface RequestItem {
   id: number;
@@ -81,6 +86,12 @@ export interface RequestItem {
 }
 
 /** Logging a contact either starts a request or joins the caller's open one. */
+/** The follow-up request of a harvest; created is false when the harvest already had one. */
+export interface StrawReaperOffer {
+  request: RequestItem;
+  created: boolean;
+}
+
 export interface LoggedRequest {
   request: RequestItem;
   merged: boolean;

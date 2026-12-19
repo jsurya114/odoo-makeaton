@@ -61,10 +61,10 @@ existence alone does not mark a requirement done.
 
 | ID    | Requirement                                                | Acceptance outcome                                                                           | Owner | Status |
 | ----- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----- | ------ |
-| PS-19 | Service machines by engine hours                           | Staff see machines due or overdue and cannot schedule work beyond the allowed service budget | A, D  | todo   |
-| PS-20 | Track spare parts and seasonal stock                       | Staff can find current stock, parts used and low-stock items before the season               | D     | todo   |
-| PS-21 | Report breakdowns and alert affected people                | A breakdown alerts staff or the owner and identifies waiting farmers who must be notified    | A, D  | doing   |
-| PS-22 | Follow every completed harvest with a straw reaper booking | Completing a harvest creates a traceable follow-up request for the farmer                    | D, B  | todo   |
+| PS-19 | Service machines by engine hours                           | Staff see machines due or overdue and cannot schedule work beyond the allowed service budget | A, D  | doing  |
+| PS-20 | Track spare parts and seasonal stock                       | Staff can find current stock, parts used and low-stock items before the season               | D     | doing  |
+| PS-21 | Report breakdowns and alert affected people                | A breakdown alerts staff or the owner and identifies waiting farmers who must be notified    | A, D  | doing  |
+| PS-22 | Follow every completed harvest with a straw reaper booking | Completing a harvest creates a traceable follow-up request for the farmer                    | D, B  | doing  |
 
 ## 6. The owner after the wheat is sold
 
