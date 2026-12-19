@@ -13,6 +13,7 @@ import {
   Mail,
   Menu,
   UsersRound,
+  Wrench,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ const MENU_ITEMS: MenuItem[] = [
   { screen: 'farmers', icon: UsersRound },
   { screen: 'requests', icon: ClipboardList },
   { screen: 'review', icon: ClipboardCheck },
+  { screen: 'workshop', icon: Wrench },
   { screen: 'jobs', icon: Briefcase },
   { screen: 'outbox', icon: Mail },
 ];

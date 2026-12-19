@@ -14,6 +14,10 @@ const envSchema = z.object({
       'WEB_ORIGIN must be an origin like http://localhost:5173, with no path or trailing slash',
     )
     .default('http://localhost:5173'),
+  // OpenStreetMap village search for the farmer form (Photon). Empty switches it off.
+  PLACE_SEARCH_URL: z.union([z.literal(''), z.url()]).default('https://photon.komoot.io/api/'),
+  // Names the app to the map service, as its fair-use terms ask. Keep personal details out of it.
+  PLACE_SEARCH_USER_AGENT: z.string().min(1).default('DhartiAgriRentals/1.0 (village search)'),
   JWT_SECRET: z
     .string()
     .min(32, 'JWT_SECRET must be at least 32 characters (generate one with: openssl rand -hex 32)')

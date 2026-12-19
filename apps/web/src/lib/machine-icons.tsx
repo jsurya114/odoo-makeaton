@@ -20,6 +20,11 @@ export function MachineIcon({ type, className }: IconProps & { type: string }) {
   }
 }
 
+/** The workshop API sends a type's name ("Combine harvester"); icons and translations go by its key. */
+export function machineTypeKey(name: string): string {
+  return name.trim().toLowerCase().replace(/\s+/g, '_');
+}
+
 /** A job card only knows the service, so match its name to the closest machine icon. */
 export function ServiceIcon({ service, className }: IconProps & { service: string }) {
   const name = service.toLowerCase();

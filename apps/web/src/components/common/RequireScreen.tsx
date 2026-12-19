@@ -13,6 +13,7 @@ export const SCREEN_PATHS: Record<Screen, string> = {
   requests: '/requests',
   outbox: '/outbox',
   review: '/review',
+  workshop: '/workshop',
   jobs: '/jobs',
 };
 
