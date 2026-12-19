@@ -18,27 +18,27 @@ The system runs the business end to end: a farmer's first call before the monsoo
 
 ## The hackathon
 
-| | |
-|---|---|
-| Event | Odoo Make-A-Ton, final round |
-| Date | 19 December 2026 |
-| Field | 77 competing teams |
-| Chosen problem | Agri Equipment Rental Management System |
-| Client in the brief | Dharti Agri Rentals, near Indore |
-| Judged on | A working, demonstrable system that meets the brief, and the quality of the engineering behind it |
+|                     |                                                                                                   |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| Event               | Odoo Make-A-Ton, final round                                                                      |
+| Date                | 19 December 2026                                                                                  |
+| Field               | 77 competing teams                                                                                |
+| Chosen problem      | Agri Equipment Rental Management System                                                           |
+| Client in the brief | Dharti Agri Rentals, near Indore                                                                  |
+| Judged on           | A working, demonstrable system that meets the brief, and the quality of the engineering behind it |
 
 ## The problem
 
 Dharti Agri Rentals serves about **1,200 farmers in 40 villages** from a fleet of 8 tractors, 5 seed drills, 2 combine harvesters, 2 straw reapers, small tools and 10 operators. The brief follows one farming year and asks for software that handles each stage:
 
-| Stage in the brief | What the system must do |
-|---|---|
-| Calls before the monsoon | Capture requests from calls, missed calls and WhatsApp voice notes; keep farmer, village and field records; accept bigha or acres; confirm in Hindi |
-| After the 100 mm rain | Show machine and operator availability including travel; keep a fair, visible queue; handle leave; reschedule when weather changes |
-| Stuck in the black soil | Record work from the operator's phone with meter readings and a finished-field photo; bill from the confirmed job; exclude explained stuck time; track diesel |
-| Whitefly in August | Check tools out and in with condition; calculate late fees and settle deposits against damage; chase overdue tools |
-| The wheat harvest in March | Schedule harvesters and straw reapers; keep stock of spare parts and service machines by engine hours |
-| After the sale | Bill and collect payments, run the khata, and give the owner profit and utilisation by machine |
+| Stage in the brief         | What the system must do                                                                                                                                       |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Calls before the monsoon   | Capture requests from calls, missed calls and WhatsApp voice notes; keep farmer, village and field records; accept bigha or acres; confirm in Hindi           |
+| After the 100 mm rain      | Show machine and operator availability including travel; keep a fair, visible queue; handle leave; reschedule when weather changes                            |
+| Stuck in the black soil    | Record work from the operator's phone with meter readings and a finished-field photo; bill from the confirmed job; exclude explained stuck time; track diesel |
+| Whitefly in August         | Check tools out and in with condition; calculate late fees and settle deposits against damage; chase overdue tools                                            |
+| The wheat harvest in March | Schedule harvesters and straw reapers; keep stock of spare parts and service machines by engine hours                                                         |
+| After the sale             | Bill and collect payments, run the khata, and give the owner profit and utilisation by machine                                                                |
 
 Rates in the brief: Tractor + Rotavator ₹1,000 per hour, Seed Drill ₹900 per acre, Harvester ₹2,000 per acre, Small Tools ₹300 per day with a ₹1,000 deposit.
 
@@ -46,12 +46,12 @@ Every requirement has a stable ID (PS-1 onwards) in [docs/requirements.md](docs/
 
 ## The team
 
-| Member | Role | GitHub | Owns |
-|---|---|---|---|
-| **Jasil Meledath** | Team Lead | [@jasilmeledath](https://github.com/jasilmeledath) | API skeleton and auth, booking engine and fair queue, booking board, rescheduling |
-| **Jayasoorya Suryadas** | Team Member | [@jsurya114](https://github.com/jsurya114) | Farmers and fields, request inbox and outbox, operator phone screen, offline drafts, continuous integration |
-| **Manoj PN** | Team Member | [@manojpnarayanan](https://github.com/manojpnarayanan) | Database migrations and tooling, seed data, workshop, owner dashboard |
-| **Yadhu Krishna** | Team Member | [@Yadh-Krishna](https://github.com/Yadh-Krishna) | React shell and shared components, tools desk, billing and khata |
+| Member                  | Role        | GitHub                                                 | Owns                                                                                                        |
+| ----------------------- | ----------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
+| **Jasil Meledath**      | Team Lead   | [@jasilmeledath](https://github.com/jasilmeledath)     | API skeleton and auth, booking engine and fair queue, booking board, rescheduling                           |
+| **Jayasoorya Suryadas** | Team Member | [@jsurya114](https://github.com/jsurya114)             | Farmers and fields, request inbox and outbox, operator phone screen, offline drafts, continuous integration |
+| **Manoj PN**            | Team Member | [@manojpnarayanan](https://github.com/manojpnarayanan) | Database migrations and tooling, seed data, workshop, owner dashboard                                       |
+| **Yadhu Krishna**       | Team Member | [@Yadh-Krishna](https://github.com/Yadh-Krishna)       | React shell and shared components, tools desk, billing and khata                                            |
 
 The task list and checkpoints are in [issue #18](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/18).
 
@@ -69,13 +69,13 @@ The schema has 34 tables, 11 views and a script that proves 42 rules against a r
 
 ## Technology
 
-| Layer | Choice |
-|---|---|
-| Database | PostgreSQL 15, plain numbered SQL migrations, Kysely with generated types |
-| API | Node.js 22, Express 5, TypeScript (strict), Zod, pg-boss for jobs |
-| Web | React 19, Vite, TanStack Query, Tailwind CSS 4, shadcn/ui, react-i18next (Hindi and English), installable as a PWA |
-| Shared | `packages/shared`: validation schemas, enums and pagination contracts used by both API and web |
-| Quality | Vitest, ESLint, Prettier, Conventional Commits enforced by git hooks |
+| Layer    | Choice                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------ |
+| Database | PostgreSQL 15, plain numbered SQL migrations, Kysely with generated types                                          |
+| API      | Node.js 22, Express 5, TypeScript (strict), Zod, pg-boss for jobs                                                  |
+| Web      | React 19, Vite, TanStack Query, Tailwind CSS 4, shadcn/ui, react-i18next (Hindi and English), installable as a PWA |
+| Shared   | `packages/shared`: validation schemas, enums and pagination contracts used by both API and web                     |
+| Quality  | Vitest, ESLint, Prettier, Conventional Commits enforced by git hooks                                               |
 
 The reasons for each choice are in [Implementation plan §2](docs/implementation-plan.md#2-stack) and [Engineering standards](docs/engineering-standards.md).
 
@@ -166,14 +166,14 @@ The full rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Documentation
 
-| Document | Purpose |
-|---|---|
-| [Requirements](docs/requirements.md) | The brief as traceable requirements with owners and status |
-| [Implementation plan](docs/implementation-plan.md) | Scope, stack, schedule, demo script |
-| [Data model](docs/data-model.md) | The design, rules and entity relationship diagram |
-| [Data dictionary](docs/data-dictionary.md) | Every table, column, constraint, index, view and enum |
-| [Engineering standards](docs/engineering-standards.md) | Coding, API, caching, pagination, UI and testing rules |
-| [Naming conventions](docs/naming-conventions.md) | Names for tables, constraints, files and routes |
-| [Documentation rules](docs/documentation-rules.md) | What to document and when |
-| [API reference](docs/api.md) | Endpoints, as they are built |
-| [Journal](docs/journal/README.md) | Decisions and results from each working session |
+| Document                                               | Purpose                                                    |
+| ------------------------------------------------------ | ---------------------------------------------------------- |
+| [Requirements](docs/requirements.md)                   | The brief as traceable requirements with owners and status |
+| [Implementation plan](docs/implementation-plan.md)     | Scope, stack, schedule, demo script                        |
+| [Data model](docs/data-model.md)                       | The design, rules and entity relationship diagram          |
+| [Data dictionary](docs/data-dictionary.md)             | Every table, column, constraint, index, view and enum      |
+| [Engineering standards](docs/engineering-standards.md) | Coding, API, caching, pagination, UI and testing rules     |
+| [Naming conventions](docs/naming-conventions.md)       | Names for tables, constraints, files and routes            |
+| [Documentation rules](docs/documentation-rules.md)     | What to document and when                                  |
+| [API reference](docs/api.md)                           | Endpoints, as they are built                               |
+| [Journal](docs/journal/README.md)                      | Decisions and results from each working session            |
