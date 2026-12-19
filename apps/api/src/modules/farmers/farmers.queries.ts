@@ -55,7 +55,10 @@ function escapeLike(text: string): string {
 }
 
 // One place builds the filter, so the page of rows and its count always agree.
-function matchesFilters(eb: ExpressionBuilder<Database, 'farmer' | 'village'>, { q, villageId }: ListFilters) {
+function matchesFilters(
+  eb: ExpressionBuilder<Database, 'farmer' | 'village'>,
+  { q, villageId }: ListFilters,
+) {
   const conditions = [];
   if (villageId !== undefined) conditions.push(eb('farmer.village_id', '=', villageId));
   if (q) {
@@ -74,8 +77,10 @@ function matchesFilters(eb: ExpressionBuilder<Database, 'farmer' | 'village'>, {
 
 // Money and calendar dates leave the database as text. A date read as a JavaScript Date would shift by a day in
 // IST when converted to UTC, and a numeric read as a float would lose its two decimals (standards section 4).
-const moneyText = (column: string, alias: string) => sql<string>`${sql.ref(column)}::numeric(12,2)::text`.as(alias);
-const dateText = <Value extends string | null>(column: string, alias: string) => sql<Value>`${sql.ref(column)}::text`.as(alias);
+const moneyText = (column: string, alias: string) =>
+  sql<string>`${sql.ref(column)}::numeric(12,2)::text`.as(alias);
+const dateText = <Value extends string | null>(column: string, alias: string) =>
+  sql<Value>`${sql.ref(column)}::text`.as(alias);
 
 const toFieldItem = (row: Record<string, unknown>): FieldItem => ({
   id: Number(row.id),
@@ -89,15 +94,25 @@ const toFieldItem = (row: Record<string, unknown>): FieldItem => ({
 const FIELD_COLUMNS = ['id', 'village_id', 'label', 'area_acres', 'entered_area', 'entered_unit'] as const;
 
 export function createFarmersStore(db: Kysely<Database>): FarmersStore {
-  const farmerWithVillage = () => db.selectFrom('farmer').innerJoin('village', 'village.id', 'farmer.village_id');
+  const farmerWithVillage = () =>
+    db.selectFrom('farmer').innerJoin('village', 'village.id', 'farmer.village_id');
 
   return {
     async listFarmers(query) {
       const rows = await farmerWithVillage()
-        .select(['farmer.id', 'farmer.full_name', 'farmer.phone', 'farmer.village_id', 'village.name as village_name', 'village.name_hi as village_name_hi'])
+        .select([
+          'farmer.id',
+          'farmer.full_name',
+          'farmer.phone',
+          'farmer.village_id',
+          'village.name as village_name',
+          'village.name_hi as village_name_hi',
+        ])
         .where((eb) => matchesFilters(eb, query))
         // id is the tie-breaker, so a page never skips or repeats a farmer.
-        .$call((qb) => (query.sort === 'newest' ? qb.orderBy('farmer.created_at', 'desc') : qb.orderBy('farmer.full_name')))
+        .$call((qb) =>
+          query.sort === 'newest' ? qb.orderBy('farmer.created_at', 'desc') : qb.orderBy('farmer.full_name'),
+        )
         .orderBy('farmer.id')
         .limit(query.pageSize)
         .offset(getOffset(query))
@@ -124,8 +139,15 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
       const row = await farmerWithVillage()
         .leftJoin('farmer_group', 'farmer_group.id', 'farmer.farmer_group_id')
         .select([
-          'farmer.id', 'farmer.full_name', 'farmer.phone', 'farmer.village_id', 'farmer.preferred_language', 'farmer.created_at',
-          'village.name as village_name', 'village.name_hi as village_name_hi', 'farmer_group.name as group_name',
+          'farmer.id',
+          'farmer.full_name',
+          'farmer.phone',
+          'farmer.village_id',
+          'farmer.preferred_language',
+          'farmer.created_at',
+          'village.name as village_name',
+          'village.name_hi as village_name_hi',
+          'farmer_group.name as group_name',
         ])
         .where('farmer.id', '=', id)
         .executeTakeFirst();
@@ -149,7 +171,11 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
     },
 
     async countFields(farmerId) {
-      const row = await db.selectFrom('field').select((eb) => eb.fn.countAll().as('total')).where('farmer_id', '=', farmerId).executeTakeFirstOrThrow();
+      const row = await db
+        .selectFrom('field')
+        .select((eb) => eb.fn.countAll().as('total'))
+        .where('farmer_id', '=', farmerId)
+        .executeTakeFirstOrThrow();
       return Number(row.total);
     },
 
@@ -173,7 +199,11 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
     },
 
     async countBookings(farmerId) {
-      const row = await db.selectFrom('booking').select((eb) => eb.fn.countAll().as('total')).where('farmer_id', '=', farmerId).executeTakeFirstOrThrow();
+      const row = await db
+        .selectFrom('booking')
+        .select((eb) => eb.fn.countAll().as('total'))
+        .where('farmer_id', '=', farmerId)
+        .executeTakeFirstOrThrow();
       return Number(row.total);
     },
 
@@ -182,7 +212,13 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
         .selectFrom('booking as b')
         .innerJoin('rental_service as s', 's.id', 'b.rental_service_id')
         .innerJoin('field as fl', 'fl.id', 'b.field_id')
-        .select(['b.id', 's.name as service_name', 'b.status', dateText<string>('b.preferred_date', 'preferred_date'), 'fl.label as field_label'])
+        .select([
+          'b.id',
+          's.name as service_name',
+          'b.status',
+          dateText<string>('b.preferred_date', 'preferred_date'),
+          'fl.label as field_label',
+        ])
         .where('b.farmer_id', '=', farmerId)
         .orderBy('b.created_at', 'desc')
         .orderBy('b.id', 'desc')

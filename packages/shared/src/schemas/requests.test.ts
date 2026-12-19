@@ -9,7 +9,9 @@ describe('missedCallSchema', () => {
   });
 
   it('keeps the time the call came in', () => {
-    expect(missedCallSchema.parse({ phone: '9811111111', calledAt: '2026-12-19T06:30:00+05:30' }).calledAt).toBe('2026-12-19T06:30:00+05:30');
+    expect(
+      missedCallSchema.parse({ phone: '9811111111', calledAt: '2026-12-19T06:30:00+05:30' }).calledAt,
+    ).toBe('2026-12-19T06:30:00+05:30');
   });
 
   it.each([
@@ -28,9 +30,12 @@ describe('requestCreateSchema', () => {
     expect(requestCreateSchema.parse(call)).toEqual(call);
   });
 
-  it.each(['missed_call', 'group', 'system_followup'])('does not let staff type in a %s request', (channel) => {
-    expect(requestCreateSchema.safeParse({ ...call, channel }).success).toBe(false);
-  });
+  it.each(['missed_call', 'group', 'system_followup'])(
+    'does not let staff type in a %s request',
+    (channel) => {
+      expect(requestCreateSchema.safeParse({ ...call, channel }).success).toBe(false);
+    },
+  );
 
   it('refuses a very long note', () => {
     expect(requestCreateSchema.safeParse({ ...call, note: 'x'.repeat(501) }).success).toBe(false);
@@ -53,7 +58,10 @@ describe('callBackSchema', () => {
   });
 
   it('accepts a new caller with a name and a village', () => {
-    expect(callBackSchema.parse({ fullName: ' Ramesh Patel ', villageId: '4' })).toEqual({ fullName: 'Ramesh Patel', villageId: 4 });
+    expect(callBackSchema.parse({ fullName: ' Ramesh Patel ', villageId: '4' })).toEqual({
+      fullName: 'Ramesh Patel',
+      villageId: 4,
+    });
   });
 
   it.each([{ fullName: 'Ramesh Patel' }, { villageId: 4 }])('refuses %o: both or neither', (input) => {

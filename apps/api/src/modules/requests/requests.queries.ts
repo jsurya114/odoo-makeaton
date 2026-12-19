@@ -34,7 +34,10 @@ export interface RequestsStore {
 const MERGEABLE_CHANNELS: RequestChannel[] = ['call', 'missed_call', 'whatsapp_voice', 'walk_in'];
 
 // One place builds the filter, so the page of rows and its count always agree.
-function matchesFilters(eb: ExpressionBuilder<Database, 'booking_request'>, { status, channel }: ListFilters) {
+function matchesFilters(
+  eb: ExpressionBuilder<Database, 'booking_request'>,
+  { status, channel }: ListFilters,
+) {
   const conditions = [eb('booking_request.status', '=', status)];
   if (channel) conditions.push(eb('booking_request.channel', '=', channel));
   return eb.and(conditions);
@@ -60,15 +63,24 @@ export function createRequestsStore(db: Kysely<Database>): RequestsStore {
       .leftJoin('farmer', 'farmer.id', 'booking_request.farmer_id')
       .leftJoin('rental_service', 'rental_service.id', 'booking_request.rental_service_id')
       .select([
-        'booking_request.id', 'booking_request.channel', 'booking_request.caller_phone', 'booking_request.farmer_id',
-        'farmer.full_name as farmer_name', 'rental_service.name as service_name', 'booking_request.note',
-        'booking_request.received_at', 'booking_request.status', 'booking_request.handled_at',
+        'booking_request.id',
+        'booking_request.channel',
+        'booking_request.caller_phone',
+        'booking_request.farmer_id',
+        'farmer.full_name as farmer_name',
+        'rental_service.name as service_name',
+        'booking_request.note',
+        'booking_request.received_at',
+        'booking_request.status',
+        'booking_request.handled_at',
       ]);
 
   return {
     logOrMerge(contact) {
       return withTransaction(db, async (trx) => {
-        await sql`SELECT pg_advisory_xact_lock(hashtext(${'booking_request:' + contact.callerPhone}))`.execute(trx);
+        await sql`SELECT pg_advisory_xact_lock(hashtext(${'booking_request:' + contact.callerPhone}))`.execute(
+          trx,
+        );
         const open = await trx
           .selectFrom('booking_request')
           .select(['id', 'note'])
@@ -89,7 +101,8 @@ export function createRequestsStore(db: Kysely<Database>): RequestsStore {
             .set({
               received_at: sql`least(received_at, ${contact.receivedAt.toISOString()}::timestamptz)`,
               note,
-              rental_service_id: contact.rentalServiceId === undefined ? sql`rental_service_id` : contact.rentalServiceId,
+              rental_service_id:
+                contact.rentalServiceId === undefined ? sql`rental_service_id` : contact.rentalServiceId,
             })
             .where('id', '=', open.id)
             .execute();

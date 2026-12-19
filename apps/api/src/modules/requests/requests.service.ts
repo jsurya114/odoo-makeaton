@@ -62,7 +62,12 @@ export function createRequestsService(
     if (calledAt === undefined) return current;
     const time = new Date(calledAt);
     if (time.getTime() > current.getTime() + MAX_FUTURE_MINUTES * MINUTE_MS) {
-      throw new HttpError(400, 'The call time is in the future', { calledAt: 'The call time is in the future' }, 'BAD_CALL_TIME');
+      throw new HttpError(
+        400,
+        'The call time is in the future',
+        { calledAt: 'The call time is in the future' },
+        'BAD_CALL_TIME',
+      );
     }
     if (time.getTime() < current.getTime() - MAX_AGE_DAYS * DAY_MS) {
       const message = `The call time is more than ${MAX_AGE_DAYS} days ago`;
@@ -84,7 +89,12 @@ export function createRequestsService(
     },
 
     // PS-1: the call keeps the time it came in, not the time staff typed it, so its place in the queue is fair.
-    logMissedCall: async (input) => logContact({ channel: 'missed_call', callerPhone: input.phone, receivedAt: checkCallTime(input.calledAt) }),
+    logMissedCall: async (input) =>
+      logContact({
+        channel: 'missed_call',
+        callerPhone: input.phone,
+        receivedAt: checkCallTime(input.calledAt),
+      }),
 
     log: (input) =>
       logContact({
@@ -97,7 +107,8 @@ export function createRequestsService(
 
     async callBack(id, userId, input) {
       const request = await load(id);
-      if (request.status !== 'new') throw new HttpError(409, 'This request has already been handled', undefined, 'REQUEST_HANDLED');
+      if (request.status !== 'new')
+        throw new HttpError(409, 'This request has already been handled', undefined, 'REQUEST_HANDLED');
 
       let farmerId = request.farmerId ?? (await farmers.findIdByPhone(request.callerPhone));
       if (farmerId === undefined) {
@@ -105,7 +116,14 @@ export function createRequestsService(
           const message = 'This number is not a farmer yet. Enter the name and village';
           throw new HttpError(400, message, { fullName: message }, 'FARMER_NEEDED');
         }
-        farmerId = (await farmers.create({ fullName: input.fullName, phone: request.callerPhone, villageId: input.villageId, preferredLanguage: 'hi' })).id;
+        farmerId = (
+          await farmers.create({
+            fullName: input.fullName,
+            phone: request.callerPhone,
+            villageId: input.villageId,
+            preferredLanguage: 'hi',
+          })
+        ).id;
       }
       if (!(await store.markCalledBack(id, userId, farmerId))) {
         throw new HttpError(409, 'This request has already been handled', undefined, 'REQUEST_HANDLED');

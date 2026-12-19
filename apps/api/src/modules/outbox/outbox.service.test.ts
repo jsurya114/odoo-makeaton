@@ -10,8 +10,15 @@ const HINDI = 'नमस्ते {farmer_name} जी, आपकी {service_na
 
 function row(id: number): OutboxRow {
   return {
-    id, toPhone: '9811111111', templateCode: 'booking_confirmed', language: 'hi', body: 'x', status: 'queued',
-    createdAt: '2026-12-19T10:00:00.000Z', sentAt: null, cursorAt: `2026-12-19 15:30:${String(id).padStart(2, '0')}+05:30`,
+    id,
+    toPhone: '9811111111',
+    templateCode: 'booking_confirmed',
+    language: 'hi',
+    body: 'x',
+    status: 'queued',
+    createdAt: '2026-12-19T10:00:00.000Z',
+    sentAt: null,
+    cursorAt: `2026-12-19 15:30:${String(id).padStart(2, '0')}+05:30`,
   };
 }
 
@@ -19,7 +26,8 @@ function fakeStore(overrides: Partial<OutboxStore> = {}) {
   const inserted: string[] = [];
   const used = new Set<string>();
   const store: OutboxStore = {
-    findTemplate: async (code, language) => (code === 'booking_confirmed' && language === 'hi' ? HINDI : undefined),
+    findTemplate: async (code, language) =>
+      code === 'booking_confirmed' && language === 'hi' ? HINDI : undefined,
     insert: async (message) => {
       if (message.dedupeKey && used.has(message.dedupeKey)) return undefined;
       if (message.dedupeKey) used.add(message.dedupeKey);
@@ -80,17 +88,23 @@ describe('queue', () => {
 
   it('queues nothing when a value is missing', async () => {
     const { store, inserted } = fakeStore();
-    await expect(createOutboxService(store, async () => {}).queue({ ...request, params: {} })).rejects.toThrowError('needs a value');
+    await expect(
+      createOutboxService(store, async () => {}).queue({ ...request, params: {} }),
+    ).rejects.toThrowError('needs a value');
     expect(inserted).toHaveLength(0);
   });
 
   it('fails loudly for a template that does not exist in that language', async () => {
     const service = createOutboxService(fakeStore().store, async () => {});
-    await expect(service.queue({ ...request, language: 'en' })).rejects.toThrowError('No en message template');
+    await expect(service.queue({ ...request, language: 'en' })).rejects.toThrowError(
+      'No en message template',
+    );
   });
 
   it('still reports success when the announcement is lost', async () => {
-    const service = createOutboxService(fakeStore().store, async () => { throw new Error('connection lost'); });
+    const service = createOutboxService(fakeStore().store, async () => {
+      throw new Error('connection lost');
+    });
     expect((await service.queue(request)).created).toBe(true);
   });
 });
@@ -106,13 +120,19 @@ describe('list', () => {
 
   it('has no cursor on the last page', async () => {
     const store = fakeStore({ list: async () => [row(2), row(1)] }).store;
-    expect((await createOutboxService(store, async () => {}).list({ status: 'queued', limit: 2 })).nextCursor).toBeNull();
+    expect(
+      (await createOutboxService(store, async () => {}).list({ status: 'queued', limit: 2 })).nextCursor,
+    ).toBeNull();
   });
 
   it('hands the decoded cursor to the store', async () => {
     const list = vi.fn(async () => []);
     const cursor = Buffer.from(JSON.stringify([row(4).cursorAt, 4])).toString('base64url');
-    await createOutboxService(fakeStore({ list }).store, async () => {}).list({ status: 'sent', limit: 20, cursor });
+    await createOutboxService(fakeStore({ list }).store, async () => {}).list({
+      status: 'sent',
+      limit: 20,
+      cursor,
+    });
     expect(list).toHaveBeenCalledWith('sent', 20, { at: row(4).cursorAt, id: 4 });
   });
 });
@@ -125,10 +145,15 @@ describe('marking a message', () => {
   });
 
   it('answers 404 for a message that does not exist', async () => {
-    await expect(createOutboxService(fakeStore().store, async () => {}).markSent(9)).rejects.toMatchObject({ status: 404 });
+    await expect(createOutboxService(fakeStore().store, async () => {}).markSent(9)).rejects.toMatchObject({
+      status: 404,
+    });
   });
 
   it('answers 409 for a message that was already handled', async () => {
-    await expect(createOutboxService(fakeStore().store, async () => {}).markFailed(2)).rejects.toMatchObject({ status: 409, code: 'OUTBOX_HANDLED' });
+    await expect(createOutboxService(fakeStore().store, async () => {}).markFailed(2)).rejects.toMatchObject({
+      status: 409,
+      code: 'OUTBOX_HANDLED',
+    });
   });
 });
