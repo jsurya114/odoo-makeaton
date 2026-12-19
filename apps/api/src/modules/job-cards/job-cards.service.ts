@@ -58,6 +58,8 @@ export interface JobCardsService {
 const toTenths = (reading: string): number => Math.round(Number(reading) * 10);
 
 const handled = (code: string, message: string) => new HttpError(409, message, undefined, code);
+const disputedPhotos = () =>
+  handled('JOB_DISPUTED', 'The farmer disputed this job, so its photos stay as evidence for the office');
 
 export function createJobCardsService(
   store: JobCardsStore,
@@ -188,9 +190,11 @@ export function createJobCardsService(
     async removePhoto(actor, id, photoId) {
       const card = await load(actor, id);
       if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      if (card.farmerDisputeNote !== null) throw disputedPhotos();
       const result = await store.removePhoto({ jobCardId: id, photoId, actor });
       if (result.outcome === 'confirmed')
         throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      if (result.outcome === 'disputed') throw disputedPhotos();
       if (result.outcome === 'not_found') throw new HttpError(404, 'Photo not found');
       // The row is gone for good; a file that cannot be deleted now is only wasted space, so it is not returned.
       await storage.remove(result.photoPath).catch((error: unknown) => {

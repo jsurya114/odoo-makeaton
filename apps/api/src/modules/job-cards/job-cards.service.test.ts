@@ -356,6 +356,26 @@ describe('removePhoto', () => {
     expect(store.removePhoto).not.toHaveBeenCalled();
   });
 
+  it('refuses once the farmer disputed the job, so the evidence stays', async () => {
+    const storage = fakeStorage();
+    const store = fakeStore(card({ farmerDisputeNote: 'A corner was left' }));
+    await expect(build(store, storage).removePhoto(suresh, 1, 5)).rejects.toMatchObject({
+      status: 409,
+      code: 'JOB_DISPUTED',
+    });
+    expect(store.removePhoto).not.toHaveBeenCalled();
+    expect(storage.removed).toHaveLength(0);
+  });
+
+  it('refuses when the dispute came in after we looked, and keeps the file', async () => {
+    const storage = fakeStorage();
+    const store = fakeStore(card(), { removePhoto: async () => ({ outcome: 'disputed' }) });
+    await expect(build(store, storage).removePhoto(suresh, 1, 5)).rejects.toMatchObject({
+      code: 'JOB_DISPUTED',
+    });
+    expect(storage.removed).toHaveLength(0);
+  });
+
   it('refuses when the card was confirmed after we looked, and keeps the file', async () => {
     const storage = fakeStorage();
     const store = fakeStore(card(), { removePhoto: async () => ({ outcome: 'confirmed' }) });

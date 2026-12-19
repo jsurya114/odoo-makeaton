@@ -48,7 +48,10 @@ export type AddPhotoResult =
   { outcome: 'added'; photo: JobCardPhotoItem } | { outcome: 'confirmed' } | { outcome: 'limit' };
 
 export type RemovePhotoResult =
-  { outcome: 'removed'; photoPath: string } | { outcome: 'confirmed' } | { outcome: 'not_found' };
+  | { outcome: 'removed'; photoPath: string }
+  | { outcome: 'confirmed' }
+  | { outcome: 'disputed' }
+  | { outcome: 'not_found' };
 
 /** Everything the job-cards service needs from the database. Tests replace it with a fake. */
 export interface JobCardsStore {
@@ -72,8 +75,8 @@ export interface JobCardsStore {
   /** The stored path of one photo of this card, or undefined when the card has no such photo. */
   findPhotoPath(jobCardId: number, photoId: number): Promise<string | undefined>;
   /**
-   * Removes one photo in one transaction: locks the card, refuses a confirmed one (the farmer has seen that
-   * evidence), and points the card's evidence at its next photo, or at none. Writes the audit row too.
+   * Removes one photo in one transaction: locks the card, refuses a confirmed or disputed one (the farmer has
+   * seen that evidence, or is arguing about it), and points the card's evidence at its next photo, or at none. Writes the audit row too.
    * The stored file is the caller's to delete once this has committed.
    */
   removePhoto(photo: { jobCardId: number; photoId: number; actor: Actor }): Promise<RemovePhotoResult>;
@@ -365,12 +368,14 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
       return withTransaction(db, async (trx): Promise<RemovePhotoResult> => {
         const card = await trx
           .selectFrom('job_card')
-          .select('farmer_confirmed_at')
+          .select(['farmer_confirmed_at', 'farmer_dispute_note'])
           .where('id', '=', jobCardId)
           .forUpdate()
           .executeTakeFirst();
         if (!card) return { outcome: 'not_found' };
         if (card.farmer_confirmed_at) return { outcome: 'confirmed' };
+        // A dispute is about this evidence: it stays as it was for the office to judge.
+        if (card.farmer_dispute_note !== null) return { outcome: 'disputed' };
         const removed = await trx
           .deleteFrom('job_card_photo')
           .where('job_card_id', '=', jobCardId)
