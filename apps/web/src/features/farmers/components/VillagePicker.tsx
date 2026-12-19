@@ -49,7 +49,7 @@ export function VillagePicker({ label, value, onChange, error }: VillagePickerPr
     return (
       <div className="grid gap-2">
         <span className="text-sm font-medium">{label}</span>
-        <div className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4">
+        <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4">
           <span>{localizedName(value.name, value.nameHi, language)}</span>
           <button
             type="button"
@@ -84,11 +84,11 @@ export function VillagePicker({ label, value, onChange, error }: VillagePickerPr
           aria-invalid={Boolean(error)}
           onChange={(event) => setText(event.target.value)}
           onFocus={() => setOpen(true)}
-          className="min-h-12 w-full rounded-lg border border-line bg-surface px-4 text-base text-ink placeholder:text-muted aria-[invalid=true]:border-danger"
+          className="min-h-12 w-full rounded-xl border border-line bg-surface px-4 text-base text-ink transition hover:border-brand-200 focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100 placeholder:text-muted aria-[invalid=true]:border-danger"
         />
         {open && (
           <ul
-            className="absolute inset-x-0 top-full z-10 mt-1 grid max-h-64 gap-1 overflow-auto rounded-lg border border-line bg-surface p-1 shadow-lg"
+            className="absolute inset-x-0 top-full z-10 mt-1 grid max-h-64 gap-1 overflow-auto rounded-xl border border-line bg-surface p-1 shadow-lg"
             aria-label={label}
           >
             {villages.isPending && <li className="text-sm text-muted">{t('common.loading')}</li>}
