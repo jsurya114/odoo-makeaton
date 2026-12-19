@@ -1,11 +1,10 @@
 // Auth query and mutation helpers keep session state in TanStack Query and the httpOnly cookie.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AuthLoginInput, UserRole } from '@dharti/shared';
+import type { LoginInput, UserRole } from '@dharti/shared';
 import { getJson, postJson } from '../../lib/api-client';
 
 export type { UserRole } from '@dharti/shared';
-export type AuthUser = { id: string; fullName: string; role: UserRole };
-type AuthResponse = { user: AuthUser };
+export type AuthUser = { id: number; fullName?: string; role: UserRole };
 
 export const authKeys = {
   all: ['auth'] as const,
@@ -13,11 +12,17 @@ export const authKeys = {
 };
 
 async function fetchCurrentUser() {
-  return getJson<AuthResponse>('/auth/me');
+  const user = await getJson<AuthUser>('/auth/me');
+  return { user };
 }
 
-async function createSession(credentials: AuthLoginInput) {
-  return postJson<AuthResponse>('/auth/login', credentials);
+async function createSession(credentials: LoginInput) {
+  const user = await postJson<AuthUser>('/auth/login', credentials);
+  return { user };
+}
+
+async function destroySession() {
+  return postJson<void>('/auth/logout', {});
 }
 
 export function useCurrentUser() {
@@ -35,6 +40,16 @@ export function useLogin() {
     mutationFn: createSession,
     onSuccess: async (session) => {
       queryClient.setQueryData(authKeys.currentUser(), session);
+    },
+  });
+}
+
+export function useLogout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: destroySession,
+    onSuccess: async () => {
+      await queryClient.removeQueries({ queryKey: authKeys.all });
     },
   });
 }

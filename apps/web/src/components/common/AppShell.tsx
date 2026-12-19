@@ -1,8 +1,9 @@
 // Responsive, role-aware navigation shared by owner, staff and operator screens.
 import { useEffect, useState } from 'react';
-import { Link, Navigate, NavLink, Outlet } from 'react-router-dom';
+import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useCurrentUser, type UserRole } from '../../features/auth/auth.api';
+import { ApiError } from '../../lib/api-client';
+import { useCurrentUser, useLogout, type UserRole } from '../../features/auth/auth.api';
 type MenuItem = { path: string; key: string; roles: UserRole[] };
 
 const MENU_ITEMS: MenuItem[] = [{ path: '/', key: 'home', roles: ['owner', 'staff', 'operator'] }];
@@ -33,7 +34,12 @@ export function AppShell() {
     );
   const role = session.user.role;
   if (role === 'partner') {
-    return <main className="mx-auto max-w-2xl p-6 text-sm text-muted">{t('auth.partnerPendingAccess')}</main>;
+    return (
+      <main className="mx-auto grid max-w-2xl justify-items-start gap-4 p-6 text-sm text-muted">
+        <p>{t('auth.partnerPendingAccess')}</p>
+        <SignOutButton />
+      </main>
+    );
   }
   const menuItems = MENU_ITEMS.filter((item) => item.roles.includes(role));
 
@@ -77,6 +83,7 @@ export function AppShell() {
               className="md:hidden"
             />
             <span className="hidden text-sm text-muted sm:inline">{t(`auth.roles.${role}`)}</span>
+            <SignOutButton />
           </div>
         </header>
         {isMenuOpen && (
@@ -88,6 +95,30 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
+    </div>
+  );
+}
+
+function SignOutButton() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const logout = useLogout();
+
+  return (
+    <div className="grid justify-items-end gap-1">
+      <button
+        type="button"
+        className="min-h-11 rounded-lg border border-line px-3 text-sm font-medium text-ink hover:bg-canvas disabled:opacity-60"
+        disabled={logout.isPending}
+        onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) })}
+      >
+        {t(logout.isPending ? 'common.loading' : 'common.signOut')}
+      </button>
+      {logout.error && (
+        <p role="alert" className="max-w-64 text-right text-xs text-danger">
+          {logout.error instanceof ApiError ? logout.error.message : t('common.error')}
+        </p>
+      )}
     </div>
   );
 }

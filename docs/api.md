@@ -1,10 +1,10 @@
 # API reference
 
-| Field | Value |
-|---|---|
-| Version | 0.1 |
-| Owner | Each route's author |
-| Last updated | 19 December 2026 |
+| Field             | Value                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Version           | 0.1                                                                                                                                                     |
+| Owner             | Each route's author                                                                                                                                     |
+| Last updated      | 19 December 2026                                                                                                                                        |
 | Related documents | [Engineering standards §6–§8](engineering-standards.md#6-backend-and-api) · [Documentation rules §5](documentation-rules.md#5-api-documentation-format) |
 
 Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and `GET /health` needs the auth cookie.
@@ -18,13 +18,13 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 
 ## Route map
 
-| Method | Path | Auth | Refs |
-|---|---|---|---|
-| GET | `/health` | none | none |
-| POST | `/auth/login` | none | none |
-| POST | `/auth/logout` | none | none |
-| GET | `/auth/me` | any signed-in user | none |
-| GET | `/events` | any signed-in user | none |
+| Method | Path           | Auth               | Refs |
+| ------ | -------------- | ------------------ | ---- |
+| GET    | `/health`      | none               | none |
+| POST   | `/auth/login`  | none               | none |
+| POST   | `/auth/logout` | none               | none |
+| GET    | `/auth/me`     | any signed-in user | none |
+| GET    | `/events`      | any signed-in user | none |
 
 Add each route here and below it in the same commit that adds the route.
 
@@ -38,12 +38,12 @@ Staff sign in with a password and operators with a PIN; both use the phone numbe
 
 Request: `{ "phone": "9876543210", "secret": "…" }`. `phone` is 10 digits starting with 6 to 9. `secret` is 4 to 72 characters.
 
-| Result | Meaning |
-|---|---|
-| `200 { id, fullName, role }` | Sets an httpOnly, `SameSite=Lax` cookie valid for 12 hours (`Secure` in production). The token holds only the user id; the role is read from the database on every request. |
-| `400` `VALIDATION` | Malformed phone or missing secret; `fields` names each one. |
-| `401` `BAD_LOGIN` | Wrong secret, unknown phone and inactive user all return the same message and take the same time, so the answer never says which was wrong. |
-| `429` `TOO_MANY_TRIES` | More than 5 tries for one phone and address, or more than 20 for one phone from any address, in 15 minutes. A try is counted when it starts, so requests sent at once cannot all pass. `Retry-After` gives the wait in seconds. A correct sign-in clears the address count and gives back the phone's try. |
+| Result                       | Meaning                                                                                                                                                                                                                                                                                                    |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `200 { id, fullName, role }` | Sets an httpOnly, `SameSite=Lax` cookie valid for 12 hours (`Secure` in production). The token holds only the user id; the role is read from the database on every request.                                                                                                                                |
+| `400` `VALIDATION`           | Malformed phone or missing secret; `fields` names each one.                                                                                                                                                                                                                                                |
+| `401` `BAD_LOGIN`            | Wrong secret, unknown phone and inactive user all return the same message and take the same time, so the answer never says which was wrong.                                                                                                                                                                |
+| `429` `TOO_MANY_TRIES`       | More than 5 tries for one phone and address, or more than 20 for one phone from any address, in 15 minutes. A try is counted when it starts, so requests sent at once cannot all pass. `Retry-After` gives the wait in seconds. A correct sign-in clears the address count and gives back the phone's try. |
 
 ### POST /auth/logout
 

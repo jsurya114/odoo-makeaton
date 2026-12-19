@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { authLoginSchema, type AuthLoginInput } from '@dharti/shared';
+import { loginSchema, type LoginInput } from '@dharti/shared';
 import { FormField } from '../../../components/common/FormField';
 import { ApiError } from '../../../lib/api-client';
 import { useLogin } from '../auth.api';
@@ -17,28 +17,21 @@ export function LoginPage() {
   const login = useLogin();
   const [loginMethod, setLoginMethod] = useState<LoginMethod>('staff');
   const [isSubmitting, setSubmitting] = useState(false);
-  const form = useForm<AuthLoginInput>({
-    resolver: zodResolver(authLoginSchema),
-    defaultValues: { phone: '', password: '' },
+  const form = useForm<LoginInput>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { phone: '', secret: '' },
   });
   const phoneField = form.register('phone');
   const { ref: phoneRef, ...phoneInput } = phoneField;
-  const credentialField = loginMethod === 'operator' ? form.register('pin') : form.register('password');
+  const credentialField = form.register('secret');
   const { ref: credentialRef, ...credentialInput } = credentialField;
-  const credentialError =
-    loginMethod === 'operator'
-      ? 'pin' in form.formState.errors
-        ? form.formState.errors.pin
-        : undefined
-      : 'password' in form.formState.errors
-        ? form.formState.errors.password
-        : undefined;
+  const credentialError = form.formState.errors.secret;
 
   useEffect(() => {
     document.title = `${t('auth.title')} · ${t('app.name')}`;
   }, [t, i18n.resolvedLanguage]);
 
-  async function handleSubmit(credentials: AuthLoginInput) {
+  async function handleSubmit(credentials: LoginInput) {
     login.reset();
     setSubmitting(true);
     try {
@@ -47,12 +40,7 @@ export function LoginPage() {
     } catch (error: unknown) {
       if (error instanceof ApiError) {
         if (error.fields.phone) form.setError('phone', { type: 'server', message: error.fields.phone });
-        if (error.fields.password && loginMethod === 'staff') {
-          form.setError('password', { type: 'server', message: error.fields.password });
-        }
-        if (error.fields.pin && loginMethod === 'operator') {
-          form.setError('pin', { type: 'server', message: error.fields.pin });
-        }
+        if (error.fields.secret) form.setError('secret', { type: 'server', message: error.fields.secret });
       }
     } finally {
       setSubmitting(false);
@@ -95,7 +83,7 @@ export function LoginPage() {
                 const nextMethod = event.target.value as LoginMethod;
                 const phone = form.getValues('phone');
                 setLoginMethod(nextMethod);
-                form.reset(nextMethod === 'operator' ? { phone, pin: '' } : { phone, password: '' });
+                form.reset({ phone, secret: '' });
               }}
               className="min-h-12 rounded-lg border border-line bg-surface px-4 text-base"
             >
@@ -116,7 +104,11 @@ export function LoginPage() {
             maxLength={10}
             label={t('auth.phone')}
             error={
-              form.formState.errors.phone?.message ?? (form.formState.errors.phone && t('auth.phoneError'))
+              form.formState.errors.phone
+                ? form.formState.errors.phone.type === 'server'
+                  ? form.formState.errors.phone.message
+                  : t('auth.phoneError')
+                : undefined
             }
           />
           <FormField
@@ -128,8 +120,9 @@ export function LoginPage() {
             label={t(loginMethod === 'operator' ? 'auth.pin' : 'auth.password')}
             error={
               credentialError
-                ? (credentialError.message ??
-                  t(loginMethod === 'operator' ? 'auth.pinError' : 'auth.passwordError'))
+                ? credentialError.type === 'server'
+                  ? credentialError.message
+                  : t(loginMethod === 'operator' ? 'auth.pinError' : 'auth.passwordError')
                 : undefined
             }
           />

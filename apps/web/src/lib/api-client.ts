@@ -22,6 +22,7 @@ export async function postJson<TResponse>(path: string, body: unknown): Promise<
   });
 
   if (!response.ok) throw await readApiError(response);
+  if (response.status === 204) return undefined as TResponse;
 
   return (await response.json()) as TResponse;
 }
