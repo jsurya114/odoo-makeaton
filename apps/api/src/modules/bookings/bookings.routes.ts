@@ -2,7 +2,7 @@
 // HTTP only; the rules live in the services. Office staff and the owner use these routes.
 
 import { Router, type RequestHandler } from 'express';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 import {
   availabilityQuerySchema,
   bookingCreateSchema,
@@ -38,6 +38,32 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
         hours: q.hours,
       }),
     );
+  });
+
+  // The rental services a booking can be made for, for the booking form's choice list.
+  router.get('/services', ...office, async (_req, res) => {
+    const rows = (
+      await sql<{
+        id: string;
+        code: string;
+        name: string;
+        name_hi: string;
+        billing_unit: string;
+        needs_operator: boolean;
+      }>`SELECT id, code, name, name_hi, billing_unit, needs_operator FROM rental_service ORDER BY id`.execute(
+        db,
+      )
+    ).rows;
+    res.json({
+      items: rows.map((r) => ({
+        id: Number(r.id),
+        code: r.code,
+        name: r.name,
+        nameHi: r.name_hi,
+        billingUnit: r.billing_unit,
+        needsOperator: r.needs_operator,
+      })),
+    });
   });
 
   router.get('/schedule', ...office, validate(scheduleQuerySchema, 'query'), async (req, res) => {

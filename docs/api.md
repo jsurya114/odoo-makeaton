@@ -30,6 +30,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | GET    | `/farmers/:id/fields`            | owner, staff           | PS-2, PS-4   |
 | POST   | `/farmers/:id/fields`            | owner, staff           | PS-4         |
 | GET    | `/villages`                      | owner, staff           | PS-2         |
+| GET    | `/services`                      | owner, staff           | PS-6         |
 | GET    | `/availability`                  | owner, staff           | PS-6, PS-7   |
 | POST   | `/bookings`                      | owner, staff           | PS-6, PS-7   |
 | GET    | `/queue`                         | owner, staff           | PS-8         |
@@ -94,6 +95,10 @@ A Server-Sent Events stream for live screens. Each message is `event: <name>` wi
 A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `farmer.changed`, `outbox.changed`, `request.changed`, `job-card.changed`, `field-cash.changed`, `fuel.changed`, `tools.changed`. Payloads carry ids only; the screen refetches what changed.
 
 Events come from PostgreSQL `LISTEN/NOTIFY` on the channel `dharti_events`, so every API process sends them to its own open screens. A service publishes with `publish(db, { name, data })` from `lib/events.ts` after it writes.
+
+### GET /services
+
+Returns `{ items: [{ id, code, name, nameHi, billingUnit, needsOperator }] }`, the rental services a booking can be made for. It feeds the booking form's choice list.
 
 ### GET /availability
 

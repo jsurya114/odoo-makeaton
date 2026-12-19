@@ -8,3 +8,11 @@
 - Database and migrations: None.
 - Checks and results: the shared package has four new tests. In the browser against a real PostgreSQL 15 test database with the booking API from #38 and #47: sign in as staff, open Bookings, pick 6 July 2026 and see the blocks on the right machines with farmer and village; create a booking through the API while the page was open and it appeared without a reload; the waiting list showed the sarpanch-priority farmer with the reason. `npm run check` passes.
 - Follow-ups: This screen reads `/schedule` and `/queue`, which arrive with #38 (the page shows an error with a retry button until that is merged). Booking, cancel, reschedule and queue-jump actions on the screen need the forms from the requests screens; operator leave and breakdown buttons come with them. Block colors for service and leave kinds can be added once those appear on the board.
+
+## Update: operators on the grid, booking form and conflict toast (rest of issue #9)
+
+- **Operators by hour:** the grid now has a row for each operator who has a job or leave that day, under the machine rows. Operators with a free day are not listed, so a quiet day is not a wall of empty rows.
+- **Booking form:** the New booking button opens a form on the board: find and choose the farmer, then one of their fields, the service, the date, the quantity and, optionally, a start time and hours. With a start time the booking is scheduled at once; without one it joins the waiting list. Validation messages sit under the fields.
+- **Conflict toast:** a refused booking shows the server's own sentence in a red toast, for example "No free combine harvester at that time". Success shows a green toast. Toasts close by themselves after 7 seconds, and an error is announced to screen readers.
+- **API:** `GET /api/services` (office staff and owner) lists the rental services for the form's choice list; it has a test and an entry in `docs/api.md`. The branch now also contains the booking engine (#38), because the form posts to it, so merge #38 first.
+- **Checked in a browser:** an empty form shows the field and service errors; a booking made from the form shows the green toast and appears on the board; a harvester booking with none free shows the red toast with the server's message; an operator row appears on a day with work.

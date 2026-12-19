@@ -400,4 +400,16 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
     }
     expect(used.size).toBeGreaterThan(1);
   });
+
+  it('lists the rental services for the booking form, to office staff only', async () => {
+    const res = await request(app).get('/api/services').set(asStaff());
+    expect(res.status).toBe(200);
+    expect(res.body.items.length).toBeGreaterThanOrEqual(4);
+    expect(res.body.items[0]).toMatchObject({
+      id: expect.any(Number),
+      name: expect.any(String),
+      needsOperator: expect.any(Boolean),
+    });
+    expect((await request(app).get('/api/services')).status).toBe(401);
+  });
 });

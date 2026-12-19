@@ -1,8 +1,8 @@
 // Booking board queries and the live-update subscription. Server events carry ids only, so the
 // screen refetches the schedule and queue instead of patching rows by hand.
 import { useEffect } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getJson } from '../../lib/api-client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getJson, postJson } from '../../lib/api-client';
 
 export type Machine = { id: number; code: string; type: string; status: string };
 export type MachineBlock = {
@@ -82,4 +82,39 @@ export function useLiveBoard(onStatusChange?: (connected: boolean) => void) {
     source.onerror = () => onStatusChange?.(false);
     return () => source.close();
   }, [queryClient, onStatusChange]);
+}
+
+export type RentalService = {
+  id: number;
+  code: string;
+  name: string;
+  nameHi: string;
+  billingUnit: string;
+  needsOperator: boolean;
+};
+
+export function useServices() {
+  return useQuery({
+    queryKey: [...bookingKeys.all, 'services'] as const,
+    queryFn: () => getJson<{ items: RentalService[] }>('/services'),
+    staleTime: 10 * 60_000,
+  });
+}
+
+export type NewBooking = {
+  farmerId: number;
+  fieldId: number;
+  serviceId: number;
+  preferredDate: string;
+  estimatedQuantity: number;
+  slot?: { startsAt: string; hours: number };
+};
+export type CreatedBooking = { id: number; status: 'scheduled' | 'queued'; queuePosition: number | null };
+
+export function useCreateBooking() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: NewBooking) => postJson<CreatedBooking>('/bookings', input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+  });
 }

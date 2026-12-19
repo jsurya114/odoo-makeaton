@@ -3,7 +3,9 @@ import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { todayInIst } from '@dharti/shared';
 import { StatusBadge } from '../../../components/common/StatusBadge';
+import { ToastProvider } from '../../../components/common/Toast';
 import { useLiveBoard, useSchedule } from '../bookings.api';
+import { BookingForm } from '../components/BookingForm';
 import { DayGrid } from '../components/DayGrid';
 import { QueueTable } from '../components/QueueTable';
 
@@ -16,9 +18,18 @@ function shiftDate(date: string, days: number): string {
 const BUTTON = 'min-h-11 rounded-lg border border-line px-4 text-sm';
 
 export function BookingBoardPage() {
+  return (
+    <ToastProvider>
+      <BookingBoard />
+    </ToastProvider>
+  );
+}
+
+function BookingBoard() {
   const { t } = useTranslation();
   const [date, setDate] = useState(() => todayInIst());
   const [live, setLive] = useState(false);
+  const [booking, setBooking] = useState(false);
   const schedule = useSchedule(date);
   useLiveBoard(useCallback((connected: boolean) => setLive(connected), []));
 
@@ -27,11 +38,22 @@ export function BookingBoardPage() {
       <section className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">{t('board.title')}</h1>
-          <StatusBadge
-            tone={live ? 'success' : 'neutral'}
-            label={live ? t('board.live') : t('board.offline')}
-          />
+          <div className="flex items-center gap-3">
+            <StatusBadge
+              tone={live ? 'success' : 'neutral'}
+              label={live ? t('board.live') : t('board.offline')}
+            />
+            <button
+              type="button"
+              className="min-h-11 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white"
+              onClick={() => setBooking((open) => !open)}
+              aria-expanded={booking}
+            >
+              {t('board.newBooking')}
+            </button>
+          </div>
         </div>
+        {booking && <BookingForm key={date} date={date} onDone={() => setBooking(false)} />}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
