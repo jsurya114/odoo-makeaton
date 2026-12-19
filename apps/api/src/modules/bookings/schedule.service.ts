@@ -70,7 +70,12 @@ export async function getDaySchedule(db: Kysely<Database>, date: string): Promis
 
   return {
     date,
-    machines: machines.map((m) => ({ id: Number(m.id), code: String(m.code), type: String(m.type), status: String(m.status) })),
+    machines: machines.map((m) => ({
+      id: Number(m.id),
+      code: String(m.code),
+      type: String(m.type),
+      status: String(m.status),
+    })),
     machineBlocks: machineBlocks.map((b) => ({
       id: Number(b.id),
       machineId: Number(b.machine_id),

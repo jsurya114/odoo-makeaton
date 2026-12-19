@@ -30,7 +30,14 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
 
   router.get('/availability', ...office, validate(availabilityQuerySchema, 'query'), async (req, res) => {
     const q = req.validated?.query as AvailabilityQuery;
-    res.json(await findAvailability(db, { serviceId: q.serviceId, villageId: q.villageId, startsAt: new Date(q.startsAt), hours: q.hours }));
+    res.json(
+      await findAvailability(db, {
+        serviceId: q.serviceId,
+        villageId: q.villageId,
+        startsAt: new Date(q.startsAt),
+        hours: q.hours,
+      }),
+    );
   });
 
   router.get('/schedule', ...office, validate(scheduleQuerySchema, 'query'), async (req, res) => {
@@ -43,7 +50,10 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
 
   router.post('/bookings', ...office, validate(bookingCreateSchema), async (req, res) => {
     const booking = await createBooking(db, req.validated?.body as BookingCreateInput, { id: req.user!.id });
-    await publish(db, { name: booking.status === 'scheduled' ? 'schedule.changed' : 'queue.changed', data: { bookingId: booking.id } });
+    await publish(db, {
+      name: booking.status === 'scheduled' ? 'schedule.changed' : 'queue.changed',
+      data: { bookingId: booking.id },
+    });
     res.status(201).json(booking);
   });
 

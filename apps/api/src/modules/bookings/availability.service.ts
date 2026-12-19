@@ -63,7 +63,9 @@ export async function findAvailability(db: Kysely<Database>, request: SlotReques
   const endsAt = new Date(startsAt.getTime() + request.hours * HOUR_MS);
 
   const service = (
-    await sql<Row>`SELECT id, code, name, needs_operator FROM rental_service WHERE id = ${request.serviceId}`.execute(db)
+    await sql<Row>`SELECT id, code, name, needs_operator FROM rental_service WHERE id = ${request.serviceId}`.execute(
+      db,
+    )
   ).rows[0];
   if (!service) throw new HttpError(404, 'That service does not exist', undefined, 'NOT_FOUND');
 
@@ -128,7 +130,12 @@ export async function findAvailability(db: Kysely<Database>, request: SlotReques
       if (busy || (hoursLeft !== null && hoursLeft < request.hours)) continue;
       options.push({ machineId: Number(m.id), code: String(m.code), travelMinutes: travel, hoursLeft });
     }
-    requirements.push({ machineType: String(req.code), machineTypeName: String(req.name), quantity: Number(req.quantity), options });
+    requirements.push({
+      machineType: String(req.code),
+      machineTypeName: String(req.name),
+      quantity: Number(req.quantity),
+      options,
+    });
   }
 
   // The operator rides with the machine, so they are needed from the earliest departure of the machines that
@@ -157,12 +164,18 @@ export async function findAvailability(db: Kysely<Database>, request: SlotReques
 
   const problems: string[] = [];
   for (const r of requirements) {
-    if (r.options.length < r.quantity) problems.push(`No free ${r.machineTypeName.toLowerCase()} at that time`);
+    if (r.options.length < r.quantity)
+      problems.push(`No free ${r.machineTypeName.toLowerCase()} at that time`);
   }
   if (service.needs_operator && operators.length === 0) problems.push('No operator is free at that time');
 
   return {
-    service: { id: Number(service.id), code: String(service.code), name: String(service.name), needsOperator: Boolean(service.needs_operator) },
+    service: {
+      id: Number(service.id),
+      code: String(service.code),
+      name: String(service.name),
+      needsOperator: Boolean(service.needs_operator),
+    },
     startsAt: startsAt.toISOString(),
     endsAt: endsAt.toISOString(),
     requirements,

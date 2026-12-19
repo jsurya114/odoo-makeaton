@@ -42,8 +42,14 @@ export async function listQueue(
   const filter = sql`(${serviceId}::int IS NULL OR q.rental_service_id = ${serviceId}::int)
     AND (${search}::text IS NULL OR strpos(lower(f.full_name), lower(${search}::text)) > 0)`;
   const total = Number(
-    ((await sql<Row>`
-      SELECT count(*)::int AS n FROM booking_queue q JOIN farmer f ON f.id = q.farmer_id WHERE ${filter}`.execute(db)).rows[0] ?? {}).n ?? 0,
+    (
+      (
+        await sql<Row>`
+      SELECT count(*)::int AS n FROM booking_queue q JOIN farmer f ON f.id = q.farmer_id WHERE ${filter}`.execute(
+          db,
+        )
+      ).rows[0] ?? {}
+    ).n ?? 0,
   );
   const rows = (
     await sql<Row>`
@@ -71,7 +77,13 @@ export async function listQueue(
     priority: Number(r.queue_priority),
     overrideReason: r.queue_override_reason === null ? null : String(r.queue_override_reason),
   }));
-  return { items, total, page: query.page, pageSize: query.pageSize, pages: Math.ceil(total / query.pageSize) };
+  return {
+    items,
+    total,
+    page: query.page,
+    pageSize: query.pageSize,
+    pages: Math.ceil(total / query.pageSize),
+  };
 }
 
 export async function jumpQueue(
@@ -82,16 +94,37 @@ export async function jumpQueue(
 ): Promise<{ bookingId: number; fromPosition: number; toPosition: number; priority: number }> {
   return db.transaction().execute(async (trx) => {
     const booking = (
-      await sql<Row>`SELECT id, status, queue_priority FROM booking WHERE id = ${bookingId} FOR UPDATE`.execute(trx)
+      await sql<Row>`SELECT id, status, queue_priority FROM booking WHERE id = ${bookingId} FOR UPDATE`.execute(
+        trx,
+      )
     ).rows[0];
     if (!booking) throw new HttpError(404, 'That booking does not exist', undefined, 'NOT_FOUND');
-    if (booking.status !== 'queued') throw new HttpError(409, 'Only a booking that is waiting in the queue can be moved up', undefined, 'NOT_QUEUED');
+    if (booking.status !== 'queued')
+      throw new HttpError(
+        409,
+        'Only a booking that is waiting in the queue can be moved up',
+        undefined,
+        'NOT_QUEUED',
+      );
     if (input.priority <= Number(booking.queue_priority)) {
-      throw new HttpError(409, 'This booking is already at that priority or higher', { priority: 'Choose a higher priority' }, 'ALREADY_PRIORITISED');
+      throw new HttpError(
+        409,
+        'This booking is already at that priority or higher',
+        { priority: 'Choose a higher priority' },
+        'ALREADY_PRIORITISED',
+      );
     }
 
     const position = async () =>
-      Number(((await sql<Row>`SELECT queue_position FROM booking_queue WHERE booking_id = ${bookingId}`.execute(trx)).rows[0] ?? {}).queue_position);
+      Number(
+        (
+          (
+            await sql<Row>`SELECT queue_position FROM booking_queue WHERE booking_id = ${bookingId}`.execute(
+              trx,
+            )
+          ).rows[0] ?? {}
+        ).queue_position,
+      );
     const from = await position();
 
     await sql`
@@ -99,7 +132,12 @@ export async function jumpQueue(
       WHERE id = ${bookingId}`.execute(trx);
     const to = await position();
 
-    const details = JSON.stringify({ priority: input.priority, reason: input.reason, fromPosition: from, toPosition: to });
+    const details = JSON.stringify({
+      priority: input.priority,
+      reason: input.reason,
+      fromPosition: from,
+      toPosition: to,
+    });
     await sql`
       INSERT INTO audit_log (actor_id, action, entity, entity_id, details)
       VALUES (${actor.id}, 'queue_jump', 'booking', ${bookingId}, ${details}::jsonb)`.execute(trx);
