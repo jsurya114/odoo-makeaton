@@ -1,7 +1,15 @@
 // Proves the booking schemas accept good input and give clear messages for bad input.
 
 import { describe, expect, it } from 'vitest';
-import { availabilityQuerySchema, bookingCreateSchema, queueJumpSchema } from './bookings.ts';
+import {
+  availabilityQuerySchema,
+  bookingCreateSchema,
+  breakdownSchema,
+  cancelSchema,
+  leaveSchema,
+  queueJumpSchema,
+  rescheduleSchema,
+} from './bookings.ts';
 
 describe('availabilityQuerySchema', () => {
   it('reads query-string text into numbers', () => {
@@ -72,5 +80,31 @@ describe('queueJumpSchema', () => {
     ).toBe(false);
     expect(queueJumpSchema.safeParse({ priority: 1, reason: '   ' }).success).toBe(false);
     expect(queueJumpSchema.safeParse({ priority: 1, reason: 'no' }).success).toBe(false);
+  });
+});
+
+describe('cancel, reschedule, leave and breakdown schemas', () => {
+  it('need a real reason to cancel', () => {
+    expect(cancelSchema.safeParse({ reason: 'Farmer called, rain damage' }).success).toBe(true);
+    expect(cancelSchema.safeParse({ reason: '  ' }).success).toBe(false);
+  });
+
+  it('take a slot to reschedule', () => {
+    expect(
+      rescheduleSchema.safeParse({ slot: { startsAt: '2026-06-25T06:00:00+05:30', hours: 3 } }).success,
+    ).toBe(true);
+    expect(rescheduleSchema.safeParse({ slot: { startsAt: 'tomorrow', hours: 3 } }).success).toBe(false);
+  });
+
+  it('need leave that ends after it starts', () => {
+    const ok = { from: '2026-06-25T00:00:00+05:30', to: '2026-06-26T00:00:00+05:30' };
+    expect(leaveSchema.parse(ok).reassign).toBe(false);
+    expect(leaveSchema.safeParse({ from: ok.to, to: ok.from }).success).toBe(false);
+  });
+
+  it('default a breakdown to 24 hours and cap it at 10 days', () => {
+    expect(breakdownSchema.parse({ description: 'Gearbox broke' }).hours).toBe(24);
+    expect(breakdownSchema.safeParse({ description: 'Gearbox broke', hours: 300 }).success).toBe(false);
+    expect(breakdownSchema.safeParse({ description: '', hours: 5 }).success).toBe(false);
   });
 });

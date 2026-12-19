@@ -20,7 +20,8 @@
     "closeMenu": "Close menu",
     "signOut": "Sign out",
     "retry": "Try again",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "close": "Close"
   },
   "auth": {
     "title": "Welcome back",
@@ -267,5 +268,66 @@
     "engineHoursAtFill": "Hour meter at the fill",
     "fuelSave": "Save diesel",
     "fuelSaved": "Diesel saved."
+  },
+  "board": {
+    "title": "Booking board",
+    "live": "Live",
+    "offline": "Not live",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "today": "Today",
+    "date": "Date",
+    "hours": "Hours of the day",
+    "gridLabel": "Machines by time of day",
+    "job": "Job",
+    "travel": "{{minutes}} min travel",
+    "kind": {
+      "breakdown": "Breakdown",
+      "maintenance": "Maintenance",
+      "service": "Service",
+      "leave": "Leave"
+    },
+    "queue": {
+      "title": "Waiting list",
+      "position": "No.",
+      "farmer": "Farmer",
+      "village": "Village",
+      "service": "Service",
+      "preferredDate": "Wanted on",
+      "priority": "Priority",
+      "normal": "In order",
+      "jumped": "Moved up",
+      "empty": "Nobody is waiting.",
+      "hint": "Numbers count within each service, so every service has its own number 1."
+    },
+    "newBooking": "New booking",
+    "operator": "Operator",
+    "machineOrOperator": "Machine or operator",
+    "form": {
+      "title": "New booking",
+      "findFarmer": "Find a farmer",
+      "findFarmerHint": "Type at least two letters of the name or phone",
+      "farmer": "Farmer",
+      "field": "Field",
+      "service": "Service",
+      "choose": "Choose…",
+      "date": "Date wanted",
+      "quantity": "Hours or acres",
+      "start": "Start time (optional)",
+      "startHint": "Leave empty to put the request on the waiting list",
+      "hours": "Hours of work",
+      "acres": "acres",
+      "book": "Book the slot",
+      "joinQueue": "Join the waiting list",
+      "saving": "Saving…",
+      "booked": "Booking made.",
+      "queued": "Added to the waiting list at number {{position}}.",
+      "chooseFarmer": "Choose a farmer",
+      "chooseField": "Choose a field",
+      "chooseService": "Choose a service",
+      "quantityError": "Enter more than zero",
+      "hoursError": "Enter 0.5 to 12 hours"
+    },
+    "hour": "{{hour}} {{period}}"
   }
 }

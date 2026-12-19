@@ -92,10 +92,6 @@ docs/               Requirements, plan, standards, data model, journal
 .githooks/          Commit, branch and push rules
 ```
 
-## Tech stack
-
-The web shell uses React 19, Vite, TypeScript, React Router, TanStack Query, Tailwind CSS 4, shared Zod schemas, react-hook-form and react-i18next. The full stack and implementation rules are in [engineering standards](docs/engineering-standards.md#1-stack).
-
 ## Getting started
 
 Requirements: Node.js 22.12 or later, npm and PostgreSQL 15.
@@ -129,6 +125,8 @@ npm run dev
 ```
 
 Open `http://localhost:5173`. Vite proxies `/api` requests to the API at `http://localhost:4000`; the login screen uses `/api/auth/login` and `/api/auth/me`.
+
+If the web app is served from another origin, set `WEB_ORIGIN` in `apps/api/.env` to that origin. The API sends CORS headers to that one origin only.
 
 ### Database
 

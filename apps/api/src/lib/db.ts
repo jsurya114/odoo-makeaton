@@ -1,10 +1,11 @@
 // Database access: one connection pool, and withTransaction for multi-step writes.
-// Types are generated into db-types.ts by `npm run db:types` (issue #2); until then rows are loosely typed.
+// The generated row types are in @dharti/shared/db-types (`npm run db:types`). Rows stay loosely typed here until
+// each module's queries are moved to `Kysely<DB>` in its own PR, so this change does not touch other modules.
 
 import { Kysely, PostgresDialect, type Transaction } from 'kysely';
 import pg from 'pg';
 
-// Replaced by the generated DB interface once db-types.ts exists.
+// Switch to `DB` (import type { DB } from '@dharti/shared/db-types') when every module's queries type-check.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Database = any;
 
