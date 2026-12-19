@@ -22,6 +22,17 @@ describe('cursors', () => {
       Buffer.from(JSON.stringify(['2026-12-19', '42; DROP TABLE farmer'])).toString('base64url'),
     ],
     ['a timestamp that is too long', Buffer.from(JSON.stringify(['x'.repeat(41), 1])).toString('base64url')],
+    [
+      'text in place of a timestamp',
+      Buffer.from(JSON.stringify(['not-a-timestamp', 1])).toString('base64url'),
+    ],
+    [
+      'a month that does not exist',
+      Buffer.from(JSON.stringify(['2026-13-01 10:00:00+05:30', 1])).toString('base64url'),
+    ],
+    ['February 30', Buffer.from(JSON.stringify(['2026-02-30 10:00:00+05:30', 1])).toString('base64url')],
+    ['a zero id', Buffer.from(JSON.stringify(['2026-12-19 10:00:00+05:30', 0])).toString('base64url')],
+    ['a negative id', Buffer.from(JSON.stringify(['2026-12-19 10:00:00+05:30', -4])).toString('base64url')],
   ])('refuse %s with a 400', (_name, cursor) => {
     expect(() => decodeCursor(cursor)).toThrowError(
       expect.objectContaining({ status: 400, code: 'BAD_CURSOR' }),
@@ -42,4 +53,13 @@ describe('toCursorPage', () => {
     expect(page.items).toEqual(rows.slice(0, 2));
     expect(decodeCursor(page.nextCursor ?? undefined)).toEqual(positionOf(rows[1]!));
   });
+});
+
+describe('decodeCursor with real database timestamps', () => {
+  it.each(['2026-12-19 17:12:34.359614+05:30', '2026-12-19 11:42:34+00', '2026-02-28 00:00:00.5+05:30'])(
+    'accepts %s',
+    (at) => {
+      expect(decodeCursor(encodeCursor({ at, id: 7 }))).toEqual({ at, id: 7 });
+    },
+  );
 });

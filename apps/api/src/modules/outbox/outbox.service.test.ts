@@ -68,6 +68,16 @@ describe('queue', () => {
     expect(notify).toHaveBeenCalledWith({ name: OUTBOX_CHANGED, data: { id: 1 } });
   });
 
+  it('stays silent inside a transaction until the caller announces after the commit', async () => {
+    const { store } = fakeStore();
+    const notify = vi.fn(async () => {});
+    const service = createOutboxService(store, notify);
+    const queued = await service.queue(request, { announce: false });
+    expect(notify).not.toHaveBeenCalled();
+    await service.announceChanged(queued.id);
+    expect(notify).toHaveBeenCalledWith({ name: OUTBOX_CHANGED, data: { id: 1 } });
+  });
+
   it('queues one message for one dedupe key, however often it is asked', async () => {
     const { store, inserted } = fakeStore();
     const service = createOutboxService(store, async () => {});
@@ -110,6 +120,17 @@ describe('queue', () => {
 });
 
 describe('list', () => {
+  it('answers a malformed cursor with 400 before any query, not a database error', async () => {
+    const list = vi.fn(async () => []);
+    const service = createOutboxService(fakeStore({ list }).store, async () => {});
+    const cursor = Buffer.from(JSON.stringify(['not-a-timestamp', 1])).toString('base64url');
+    await expect(service.list({ status: 'queued', limit: 20, cursor })).rejects.toMatchObject({
+      status: 400,
+      code: 'BAD_CURSOR',
+    });
+    expect(list).not.toHaveBeenCalled();
+  });
+
   it('sends one page and a cursor that continues after its last row', async () => {
     const store = fakeStore({ list: async () => [row(5), row(4), row(3)] }).store;
     const page = await createOutboxService(store, async () => {}).list({ status: 'queued', limit: 2 });
