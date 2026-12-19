@@ -13,19 +13,19 @@ import { createUserFinder } from './modules/auth/auth.queries.ts';
 
 const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
+const services = createAppContainer(db, (event) => publish(db, event));
 const hub = createEventHub();
 startEventListener(config.DATABASE_URL, hub);
-const services = createAppContainer(db, (event) => publish(db, event));
 
 const app = createApp({
   secret: config.JWT_SECRET,
   secureCookie: process.env.NODE_ENV === 'production',
   findUser: createUserFinder(db),
   loadUser: createUserLoader(db),
+  ...services,
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
-  ...services,
 });
 
 app.listen(config.PORT, () => {

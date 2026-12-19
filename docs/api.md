@@ -18,21 +18,13 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 
 ## Route map
 
-| Method | Path                  | Auth               | Refs         |
-| ------ | --------------------- | ------------------ | ------------ |
-| GET    | `/health`             | none               | none         |
-| POST   | `/auth/login`         | none               | none         |
-| POST   | `/auth/logout`        | none               | none         |
-| GET    | `/auth/me`            | any signed-in user | none         |
-| GET    | `/events`             | any signed-in user | none         |
-| GET    | `/invoices`           | owner, staff       | PS-23        |
-| POST   | `/invoices`           | owner, staff       | PS-23, PS-25 |
-| GET    | `/invoices/:id`       | owner, staff       | PS-23        |
-| GET    | `/invoices/:id/print` | owner, staff       | PS-23, PS-25 |
-| GET    | `/payments`           | owner, staff       | PS-24        |
-| POST   | `/payments`           | owner, staff       | PS-24        |
-| GET    | `/khata`              | owner, staff       | PS-23, PS-24 |
-| GET    | `/khata/:farmerId`    | owner, staff       | PS-23, PS-24 |
+| Method | Path           | Auth               | Refs |
+| ------ | -------------- | ------------------ | ---- |
+| GET    | `/health`      | none               | none |
+| POST   | `/auth/login`  | none               | none |
+| POST   | `/auth/logout` | none               | none |
+| GET    | `/auth/me`     | any signed-in user | none |
+| GET    | `/events`      | any signed-in user | none |
 
 Add each route here and below it in the same commit that adds the route.
 
@@ -63,9 +55,26 @@ Returns `200 { id, role }` for the signed-in user, or `401`.
 
 ### GET /events
 
-A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `invoice.created`. Payloads carry ids only; the screen refetches what changed.
+A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`. Payloads carry ids only; the screen refetches what changed.
 
 Events come from PostgreSQL `LISTEN/NOTIFY` on the channel `dharti_events`, so every API process sends them to its own open screens. A service publishes with `publish(db, { name, data })` from `lib/events.ts` after it writes.
+
+## Errors from database rules
+
+The error handler (`apps/api/src/lib/db-errors.ts`) maps each constraint name to one message and code. `machine_within_service_hours` returns `409` with code `MACHINE_SERVICE_DUE` and the database's sentence, for example "TR-03 has 1 h left before its service; this job needs 3 h".
+
+## Billing, payments and khata
+
+| Method | Path                  | Auth         | Refs         |
+| ------ | --------------------- | ------------ | ------------ |
+| GET    | `/invoices`           | owner, staff | PS-23        |
+| POST   | `/invoices`           | owner, staff | PS-23, PS-25 |
+| GET    | `/invoices/:id`       | owner, staff | PS-23        |
+| GET    | `/invoices/:id/print` | owner, staff | PS-23, PS-25 |
+| GET    | `/payments`           | owner, staff | PS-24        |
+| POST   | `/payments`           | owner, staff | PS-24        |
+| GET    | `/khata`              | owner, staff | PS-23, PS-24 |
+| GET    | `/khata/:farmerId`    | owner, staff | PS-23, PS-24 |
 
 ### GET /invoices
 
@@ -81,7 +90,7 @@ Creates one bill from confirmed, unbilled job cards for the same farmer. **Auth:
 
 **Request:** `{ "farmerId": 1, "jobCardIds": [1, 2], "dueOn": "2026-12-26" }`. Choose 1 to 100 distinct job card ids. The API takes quantities and booked rates from `job_card_billable`, locks the selected cards to prevent double billing, and inserts the invoice and its lines in one transaction. Invoice numbers follow `DAR/YYYY-YY/NNNNNN`. The tax note records that no GST was charged for agricultural machinery hire.
 
-**Response `201`:** invoice details, including Hindi service descriptions and itemized quantities, rates and amounts.
+**Response `201`:** invoice details, including Hindi service descriptions and itemized quantities, rates and amounts. Publishes `invoice.created`.
 
 **Errors:** `400` invalid input or due date before today · `401` not signed in · `403` wrong role · `409` a card is unconfirmed, belongs to another farmer, is already billed, or has no billable quantity recorded (`JOB_CARD_NOT_BILLABLE`, `JOB_CARD_ALREADY_BILLED`).
 
@@ -136,7 +145,3 @@ Returns one farmer's current balance summary from `farmer_balance`. **Auth:** ow
 **Errors:** `400` invalid id · `401` not signed in · `403` wrong role · `404` farmer not found.
 
 **Follow-up:** Sending unpaid dues reminders belongs to the outbox module. This API exposes balances and receipts for that dependent work.
-
-## Errors from database rules
-
-The error handler (`apps/api/src/lib/db-errors.ts`) maps each constraint name to one message and code. `machine_within_service_hours` returns `409` with code `MACHINE_SERVICE_DUE` and the database's sentence, for example "TR-03 has 1 h left before its service; this job needs 3 h".
