@@ -70,7 +70,7 @@ expect fail "a committed .env"                  scripts/ci/check-files.sh "$base
 git rm -q .env; save "chore(repo): remove env"
 expect fail "a .env added then deleted"         scripts/ci/check-files.sh "$base"
 new_repo; git switch -q -c side; git commit -q --allow-empty -m "chore(repo): side"; git switch -q -
-git merge -q --no-ff --no-commit side >/dev/null; printf 'A=1\n' > .env; git add -f .env; git commit -q -m "Merge side"
+git merge -q --no-ff --no-commit side >/dev/null 2>&1; printf 'A=1\n' > .env; git add -f .env; git commit -q -m "Merge side"
 git rm -q .env; save "chore(repo): remove env"
 expect fail "a .env that only a merge added"    scripts/ci/check-files.sh "$base"
 
