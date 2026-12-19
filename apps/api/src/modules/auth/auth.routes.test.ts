@@ -86,6 +86,19 @@ describe('POST /api/auth/login', () => {
     expect(answers.filter((s) => s === 429)).toHaveLength(4);
   });
 
+  it('does not let one refused address use up the phone\'s tries', async () => {
+    const app = build(3, 5);
+    for (let i = 0; i < 10; i++) {
+      await request(app).post('/api/auth/login').set('X-Forwarded-For', '10.0.0.1').send({ phone: '9876543210', secret: 'wrong-pin' });
+    }
+    // 3 tries from the noisy address counted; the other 7 were refused before reaching the phone's count.
+    const others: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      others.push((await request(app).post('/api/auth/login').set('X-Forwarded-For', '10.0.0.2').send({ phone: '9876543210', secret: 'wrong-pin' })).status);
+    }
+    expect(others).toEqual([401, 401, 429, 429]); // 5 allowed for the phone, 3 already used by the noisy address
+  });
+
   it('refuses a malformed phone with field messages', async () => {
     const res = await login(build(), '123', 'correct-pin');
     expect(res.status).toBe(400);

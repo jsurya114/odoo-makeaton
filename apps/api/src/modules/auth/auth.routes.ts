@@ -35,9 +35,16 @@ export function authRouter(options: AuthRouterOptions): Router {
     const input = req.validated?.body as LoginInput;
     const addressKey = `${input.phone}|${req.ip ?? ''}`;
     const accountKey = input.phone;
-    // Count both tries now, before any slow work, so a burst of requests cannot all pass the check.
-    const wait = Math.max(accountLimiter.attempt(accountKey), limiter.attempt(addressKey));
-    if (wait > 0) tooManyTries(res, wait);
+    // Count the tries now, before any slow work, so a burst of requests cannot all pass the check.
+    // An address that is already refused never touches the phone's count, so one noisy address
+    // cannot use up the tries that belong to the real user on another address.
+    const addressWait = limiter.attempt(addressKey);
+    if (addressWait > 0) tooManyTries(res, addressWait);
+    const accountWait = accountLimiter.attempt(accountKey);
+    if (accountWait > 0) {
+      limiter.release(addressKey);
+      tooManyTries(res, accountWait);
+    }
     const user = await authenticate(findUser, input);
     // A correct sign-in clears this address's tries and gives back the account's try.
     limiter.reset(addressKey);
