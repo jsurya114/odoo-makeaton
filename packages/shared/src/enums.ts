@@ -1,0 +1,8 @@
+// Enum values shared by the API and the web app. Each list mirrors a
+// PostgreSQL enum in db/migrations/0001_initial_schema.sql exactly.
+
+export const AREA_UNITS = ['acre', 'bigha'] as const;
+export type AreaUnit = (typeof AREA_UNITS)[number];
+
+export const LANGUAGE_CODES = ['hi', 'en'] as const;
+export type LanguageCode = (typeof LANGUAGE_CODES)[number];
