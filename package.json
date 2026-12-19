@@ -14,7 +14,8 @@
     "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build --workspace @dharti/web",
     "lint": "eslint apps/api/src apps/web/src",
     "format:check": "prettier --check apps/api/src apps/web/src packages/shared/src apps/web/index.html apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts eslint.config.js README.md docs/api.md docs/journal package.json",
-    "format:write": "prettier --write apps/api/src apps/web/src packages/shared/src apps/web/index.html apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts eslint.config.js README.md docs/api.md docs/journal package.json"
+    "format:write": "prettier --write apps/api/src apps/web/src packages/shared/src apps/web/index.html apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts eslint.config.js README.md docs/api.md docs/journal package.json",
+    "docs:dictionary": "node scripts/gen-data-dictionary.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

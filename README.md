@@ -2,7 +2,7 @@
 
 The digital backbone of an agricultural equipment rental business, from the first farmer request to the final payment after harvest.
 
-See the [database ER diagram and data model](docs/data-model.md#entity-relationship-diagram) for the current schema.
+See the [ER diagram and data model](docs/data-model.md#entity-relationship-diagram) for the design and the [data dictionary](docs/data-dictionary.md) for every table and column.
 
 ## Tech stack
 
