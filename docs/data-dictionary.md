@@ -540,7 +540,7 @@ The operator's record of one job: start and end meter readings, stuck time, area
 | Name | Fires |
 |---|---|
 | `job_card_advances_engine_hours` | `BEFORE INSERT OR UPDATE OF hour_meter_start, hour_meter_end, machine_id, counted_engine_hours ON job_card FOR EACH ROW EXECUTE FUNCTION advance_engine_hours_from_job_card()` |
-| `job_card_removes_engine_hours` | `AFTER DELETE ON job_card FOR EACH ROW EXECUTE FUNCTION remove_engine_hours_of_deleted_job_card()` |
+| `job_card_history_kept` | `BEFORE DELETE ON job_card FOR EACH ROW EXECUTE FUNCTION refuse_delete_of_counted_job_card()` |
 
 ### fuel_log
 
@@ -1262,8 +1262,8 @@ Rules that a plain constraint cannot express live in functions and triggers, so 
 | `interval_dist` | `interval, interval` | `interval` |
 | `machine_planned_engine_hours` | `p_machine_id integer, p_exclude_block_id bigint` | `numeric` |
 | `oid_dist` | `oid, oid` | `oid` |
+| `refuse_delete_of_counted_job_card` |  | `trigger` |
 | `release_calendar_of_cancelled_booking` |  | `trigger` |
-| `remove_engine_hours_of_deleted_job_card` |  | `trigger` |
 | `reset_service_hours_from_maintenance` |  | `trigger` |
 | `schedule_work_hours` | `starts_at timestamp with time zone, ends_at timestamp with time zone, travel_minutes smallint` | `numeric` |
 | `set_limit` | `real` | `real` |

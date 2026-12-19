@@ -9,9 +9,9 @@
 --
 -- Now every job card records the hours it has added to the meter
 -- (counted_engine_hours), and the meter moves only by changes to that
--- number: a new card adds its hours, a correction adds the difference, a
--- change of machine moves the hours across, and a deleted card takes them
--- off. A booked block's hours shrink by the hours worked on that booking
+-- number: a new card adds its hours, a correction adds the difference, and
+-- a change of machine moves the hours across. A confirmed card cannot be lowered
+-- or moved, and a card that has added hours cannot be deleted. A booked block's hours shrink by the hours worked on that booking
 -- and machine, counted once for the whole booking (never per block) and
 -- never below zero. The start-reading trigger from 0003 is removed because
 -- a wrong start reading can no longer give anyone free hours.
@@ -28,16 +28,22 @@ ALTER TABLE job_card
 COMMENT ON COLUMN job_card.counted_engine_hours IS
     'Hours this card has added to machine.engine_hours. Set by trigger only; never edited by hand.';
 
--- Cards closed before this migration: the meter already includes their hours (0003 raised it to their end
--- reading), so record them as counted and later corrections move the meter by the difference.
-UPDATE job_card SET counted_engine_hours = greatest(hour_meter_end - hour_meter_start, 0)
-WHERE hour_meter_end IS NOT NULL;
+-- Cards closed before this migration are frozen at 0 counted hours: the meter already holds whatever the old
+-- rule gave them, and that cannot be recovered from the readings. A later correction to such a card can only
+-- add hours (never take any off), so the mistake can only make a machine look more worked, never less.
+-- (No environment has job cards yet: they start with the job-card module.)
 
 CREATE FUNCTION advance_engine_hours_from_job_card() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
     v_new numeric := greatest(coalesce(NEW.hour_meter_end - NEW.hour_meter_start, 0), 0);
 BEGIN
+    -- A card the farmer has confirmed is history: its hours may not be lowered or moved to another machine.
+    IF TG_OP = 'UPDATE' AND OLD.farmer_confirmed_at IS NOT NULL
+       AND (v_new < OLD.counted_engine_hours OR OLD.machine_id <> NEW.machine_id) THEN
+        RAISE EXCEPTION 'A job card the farmer has confirmed cannot have its hours lowered'
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'job_card_confirmed_hours_kept';
+    END IF;
     IF TG_OP = 'UPDATE' AND OLD.machine_id = NEW.machine_id THEN
         UPDATE machine SET engine_hours = engine_hours + (v_new - OLD.counted_engine_hours)
         WHERE id = NEW.machine_id;
@@ -56,16 +62,20 @@ CREATE TRIGGER job_card_advances_engine_hours
     BEFORE INSERT OR UPDATE OF hour_meter_start, hour_meter_end, machine_id, counted_engine_hours ON job_card
     FOR EACH ROW EXECUTE FUNCTION advance_engine_hours_from_job_card();
 
-CREATE FUNCTION remove_engine_hours_of_deleted_job_card() RETURNS trigger
+-- Job cards are operational history: they are cancelled or corrected, never deleted once they have added hours.
+CREATE FUNCTION refuse_delete_of_counted_job_card() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-    UPDATE machine SET engine_hours = engine_hours - OLD.counted_engine_hours WHERE id = OLD.machine_id;
+    IF OLD.counted_engine_hours > 0 THEN
+        RAISE EXCEPTION 'A job card that has added engine hours cannot be deleted'
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'job_card_history_kept';
+    END IF;
     RETURN OLD;
 END $$;
 
-CREATE TRIGGER job_card_removes_engine_hours
-    AFTER DELETE ON job_card
-    FOR EACH ROW EXECUTE FUNCTION remove_engine_hours_of_deleted_job_card();
+CREATE TRIGGER job_card_history_kept
+    BEFORE DELETE ON job_card
+    FOR EACH ROW EXECUTE FUNCTION refuse_delete_of_counted_job_card();
 
 -- Hours still to run: the work hours of every live block of a booking on a machine, added up, minus the hours
 -- already worked on that booking and machine, never below zero. Worked hours are taken off once per booking

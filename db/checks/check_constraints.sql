@@ -257,23 +257,29 @@ SELECT pg_temp.expect_ok('Correcting that card to 2 hours takes 1 hour back off 
         IF after <> before - 1 THEN RAISE EXCEPTION 'meter moved by %, expected -1', after - before; END IF;
     END $do$ $q$);
 
-SELECT pg_temp.expect_ok('Deleting that card takes its hours off the meter', $q$
+SELECT pg_temp.expect_error('A card that has added hours cannot be deleted', $q$
+    DELETE FROM job_card
+    WHERE machine_id = (SELECT id FROM machine WHERE code = 'TR-05') AND hour_meter_start = 0 AND hour_meter_end = 2 $q$, '23514');
+
+SELECT pg_temp.expect_error('A card the farmer has confirmed cannot be lowered', $q$
     DO $do$
-    DECLARE before numeric; after numeric;
     BEGIN
-        SELECT engine_hours INTO before FROM machine WHERE code = 'TR-05';
-        DELETE FROM job_card
+        UPDATE job_card SET farmer_confirmed_at = now(), finished_field_photo_path = 'photo.jpg'
         WHERE machine_id = (SELECT id FROM machine WHERE code = 'TR-05') AND hour_meter_start = 0 AND hour_meter_end = 2;
-        SELECT engine_hours INTO after FROM machine WHERE code = 'TR-05';
-        IF after <> before - 2 THEN RAISE EXCEPTION 'meter moved by %, expected -2', after - before; END IF;
-    END $do$ $q$);
+        UPDATE job_card SET hour_meter_end = 1, ended_at = '2026-06-28 07:00+05:30'
+        WHERE machine_id = (SELECT id FROM machine WHERE code = 'TR-05') AND hour_meter_start = 0 AND hour_meter_end = 2;
+    END $do$ $q$, '23514');
 
 SELECT pg_temp.expect_ok('Hours worked are taken off once per booking, not once per block', $q$
     DO $do$
     DECLARE v_booking bigint; planned numeric;
     BEGIN
-        SELECT b.id INTO v_booking FROM booking b
-        WHERE NOT EXISTS (SELECT 1 FROM job_card jc WHERE jc.booking_id = b.id) ORDER BY b.id LIMIT 1;
+        INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, preferred_date, queued_at,
+                             quoted_rate, estimated_quantity, created_by)
+        SELECT farmer_id, field_id, rental_service_id, season_id, '2026-07-01', '2026-06-30 08:00+05:30',
+               quoted_rate, 6, created_by
+        FROM booking ORDER BY id LIMIT 1
+        RETURNING id INTO v_booking;
         INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
         SELECT m.id, 'job', v_booking, d.s, d.s + interval '3 hours'
         FROM machine m,
