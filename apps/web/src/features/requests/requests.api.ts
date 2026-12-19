@@ -23,6 +23,10 @@ export const requestKeys = {
   list: (filters: RequestFilters) => [...requestKeys.lists(), filters] as const,
 };
 
+/** Opens the booking form for a caller. Booking there answers this request. */
+export const bookRequestPath = (farmerId: number, requestId: number) =>
+  `/bookings${toQueryString({ farmer: farmerId, request: requestId })}`;
+
 /** One page of requests, oldest first (the person who called first is served first). */
 export function useRequests(filters: RequestFilters) {
   return useQuery({

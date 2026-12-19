@@ -1,5 +1,5 @@
 // New booking from the board: pick the farmer and field, the service and the slot. Without a start time the
-// request joins the waiting list. A refused slot (409) comes back as a toast with the server's own sentence.
+// booking joins the waiting list. A refused slot (409) comes back as a toast with the server's own sentence.
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '../../../components/common/FormField';
@@ -7,16 +7,21 @@ import { SelectField } from '../../../components/common/SelectField';
 import { useToast } from '../../../components/common/Toast';
 import { ApiError } from '../../../lib/api-client';
 import { ui } from '../../../lib/ui';
-import { useFarmerFields, useFarmers } from '../../farmers/farmers.api';
+import { useFarmer, useFarmerFields, useFarmers } from '../../farmers/farmers.api';
 import { useCreateBooking, useServices } from '../bookings.api';
 
-export function BookingForm({ date, onDone }: { date: string; onDone: () => void }) {
+/** The farmer, and the request being answered, when the form is opened from the request inbox. */
+export type BookingStart = { farmerId: number; requestId?: number };
+
+type BookingFormProps = { date: string; from?: BookingStart | undefined; onDone: () => void };
+
+export function BookingForm({ date, from, onDone }: BookingFormProps) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const create = useCreateBooking();
   const services = useServices();
   const [search, setSearch] = useState('');
-  const [farmerId, setFarmerId] = useState('');
+  const [farmerId, setFarmerId] = useState(from ? String(from.farmerId) : '');
   const [fieldId, setFieldId] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [preferredDate, setPreferredDate] = useState(date);
@@ -30,6 +35,13 @@ export function BookingForm({ date, onDone }: { date: string; onDone: () => void
     sort: 'name',
     page: 1,
   });
+  // The caller may not be on the first page of names, so their own option is added to the list.
+  const caller = useFarmer(from?.farmerId ?? 0);
+  const listed = farmers.data?.items ?? [];
+  const choices =
+    caller.data && !search && !listed.some((farmer) => farmer.id === caller.data.id)
+      ? [caller.data, ...listed]
+      : listed;
   const fields = useFarmerFields(Number(farmerId) || 0, 1);
   const hindi = i18n.resolvedLanguage === 'hi';
 
@@ -55,6 +67,8 @@ export function BookingForm({ date, onDone }: { date: string; onDone: () => void
         serviceId: Number(serviceId),
         preferredDate,
         estimatedQuantity: Number(quantity),
+        // Only the caller's own booking answers their request; staff may have picked someone else since.
+        ...(from?.requestId && Number(farmerId) === from.farmerId ? { requestId: from.requestId } : {}),
         ...(start ? { slot: { startsAt: `${preferredDate}T${start}:00+05:30`, hours: Number(hours) } } : {}),
       },
       {
@@ -99,7 +113,7 @@ export function BookingForm({ date, onDone }: { date: string; onDone: () => void
           }}
           options={[
             { value: '', label: t('board.form.choose') },
-            ...(farmers.data?.items ?? []).map((farmer) => ({
+            ...choices.map((farmer) => ({
               value: String(farmer.id),
               label: `${farmer.fullName} · ${(hindi ? farmer.villageNameHi : null) ?? farmer.villageName}`,
             })),

@@ -51,6 +51,7 @@ export function useFarmer(id: number) {
   return useQuery({
     queryKey: farmerKeys.detail(id),
     queryFn: () => getJson<FarmerProfile>(`/farmers/${id}`),
+    enabled: id > 0,
     staleTime: 0,
   });
 }
