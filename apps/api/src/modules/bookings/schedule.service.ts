@@ -54,7 +54,8 @@ export async function getDaySchedule(db: Kysely<Database>, date: string): Promis
       FROM machine_schedule ms
       LEFT JOIN booking b ON b.id = ms.booking_id
       LEFT JOIN farmer fa ON fa.id = b.farmer_id
-      LEFT JOIN village v ON v.id = fa.village_id
+      LEFT JOIN field fi ON fi.id = b.field_id
+      LEFT JOIN village v ON v.id = COALESCE(fi.village_id, fa.village_id)
       WHERE NOT ms.is_cancelled AND ms.starts_at < ${dayEnd} AND ms.ends_at > ${dayStart}
       ORDER BY ms.machine_id, ms.starts_at`.execute(db)
   ).rows;
@@ -69,7 +70,12 @@ export async function getDaySchedule(db: Kysely<Database>, date: string): Promis
 
   return {
     date,
-    machines: machines.map((m) => ({ id: Number(m.id), code: String(m.code), type: String(m.type), status: String(m.status) })),
+    machines: machines.map((m) => ({
+      id: Number(m.id),
+      code: String(m.code),
+      type: String(m.type),
+      status: String(m.status),
+    })),
     machineBlocks: machineBlocks.map((b) => ({
       id: Number(b.id),
       machineId: Number(b.machine_id),

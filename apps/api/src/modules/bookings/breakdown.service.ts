@@ -32,7 +32,9 @@ export async function reportBreakdown(
 ): Promise<BreakdownResult> {
   return db.transaction().execute(async (trx) => {
     const machine = (
-      await sql<Row>`SELECT id, code, machine_type_id, engine_hours::float8 AS engine_hours FROM machine WHERE id = ${machineId} FOR UPDATE`.execute(trx)
+      await sql<Row>`SELECT id, code, machine_type_id, engine_hours::float8 AS engine_hours FROM machine WHERE id = ${machineId} FOR UPDATE`.execute(
+        trx,
+      )
     ).rows[0];
     if (!machine) throw new HttpError(404, 'That machine does not exist', undefined, 'NOT_FOUND');
 
@@ -43,16 +45,25 @@ export async function reportBreakdown(
       await sql<Row>`
         SELECT ms.booking_id FROM machine_schedule ms JOIN booking b ON b.id = ms.booking_id
         WHERE ms.machine_id = ${machineId} AND ms.kind = 'job' AND NOT ms.is_cancelled AND b.status = 'in_progress'
-          AND tstzrange(ms.starts_at, ms.ends_at, '[)') && tstzrange(${from}::timestamptz, ${to}::timestamptz, '[)')`.execute(trx)
+          AND tstzrange(ms.starts_at, ms.ends_at, '[)') && tstzrange(${from}::timestamptz, ${to}::timestamptz, '[)')`.execute(
+        trx,
+      )
     ).rows;
     if (inProgress.length > 0) {
-      throw new HttpError(409, `${String(machine.code)} is in the middle of a job (booking #${Number(inProgress[0]!.booking_id)}). Close the job card first`, undefined, 'JOB_IN_PROGRESS');
+      throw new HttpError(
+        409,
+        `${String(machine.code)} is in the middle of a job (booking #${Number(inProgress[0]!.booking_id)}). Close the job card first`,
+        undefined,
+        'JOB_IN_PROGRESS',
+      );
     }
 
     const event = (
       await sql<Row>`
         INSERT INTO maintenance_event (machine_id, kind, reported_by, engine_hours, description)
-        VALUES (${machineId}, 'breakdown', ${actor.id}, ${Number(machine.engine_hours)}, ${input.description}) RETURNING id`.execute(trx)
+        VALUES (${machineId}, 'breakdown', ${actor.id}, ${Number(machine.engine_hours)}, ${input.description}) RETURNING id`.execute(
+        trx,
+      )
     ).rows[0]!;
     const eventId = Number(event.id);
 
@@ -91,7 +102,9 @@ export async function reportBreakdown(
         // A refused move (for example the machine would pass its service) must not abort the whole report.
         await sql`SAVEPOINT try_replacement`.execute(trx);
         try {
-          await sql`UPDATE machine_schedule SET machine_id = ${Number(candidate.id)} WHERE id = ${Number(block.id)}`.execute(trx);
+          await sql`UPDATE machine_schedule SET machine_id = ${Number(candidate.id)} WHERE id = ${Number(block.id)}`.execute(
+            trx,
+          );
           await sql`RELEASE SAVEPOINT try_replacement`.execute(trx);
           movedTo = String(candidate.code);
           break;
@@ -101,7 +114,9 @@ export async function reportBreakdown(
       }
 
       const bookingId = Number(block.booking_id);
-      const workStart = new Date(new Date(block.starts_at as string).getTime() + Number(block.travel_minutes) * 60_000);
+      const workStart = new Date(
+        new Date(block.starts_at as string).getTime() + Number(block.travel_minutes) * 60_000,
+      );
       if (movedTo) {
         result.moved.push({ bookingId, toMachine: movedTo });
         await queueMessage(trx, {
@@ -112,21 +127,37 @@ export async function reportBreakdown(
         });
       } else {
         // No replacement: free the whole booking and put it back in the queue where it was.
-        await sql`UPDATE machine_schedule SET is_cancelled = true WHERE booking_id = ${bookingId} AND kind = 'job' AND NOT is_cancelled`.execute(trx);
-        await sql`UPDATE operator_schedule SET is_cancelled = true WHERE booking_id = ${bookingId} AND kind = 'job' AND NOT is_cancelled`.execute(trx);
+        await sql`UPDATE machine_schedule SET is_cancelled = true WHERE booking_id = ${bookingId} AND kind = 'job' AND NOT is_cancelled`.execute(
+          trx,
+        );
+        await sql`UPDATE operator_schedule SET is_cancelled = true WHERE booking_id = ${bookingId} AND kind = 'job' AND NOT is_cancelled`.execute(
+          trx,
+        );
         await sql`UPDATE booking SET status = 'queued' WHERE id = ${bookingId}`.execute(trx);
-        const farmer = (await sql<Row>`SELECT full_name, phone FROM farmer WHERE id = ${Number(block.farmer_id)}`.execute(trx)).rows[0]!;
-        result.backInQueue.push({ bookingId, farmerName: String(farmer.full_name), farmerPhone: String(farmer.phone) });
+        const farmer = (
+          await sql<Row>`SELECT full_name, phone FROM farmer WHERE id = ${Number(block.farmer_id)}`.execute(
+            trx,
+          )
+        ).rows[0]!;
+        result.backInQueue.push({
+          bookingId,
+          farmerName: String(farmer.full_name),
+          farmerPhone: String(farmer.phone),
+        });
       }
     }
 
     // The machine's own calendar is clear now, so the breakdown block can go in.
     await sql`
       INSERT INTO machine_schedule (machine_id, kind, starts_at, ends_at, note)
-      VALUES (${machineId}, 'breakdown', ${from}::timestamptz, ${to}::timestamptz, ${input.description})`.execute(trx);
+      VALUES (${machineId}, 'breakdown', ${from}::timestamptz, ${to}::timestamptz, ${input.description})`.execute(
+      trx,
+    );
     await sql`
       INSERT INTO audit_log (actor_id, action, entity, entity_id, details)
-      VALUES (${actor.id}, 'machine_breakdown', 'machine', ${machineId}, ${JSON.stringify({ maintenanceEventId: eventId, from, to, moved: result.moved, backInQueue: result.backInQueue.map((b) => b.bookingId) })}::jsonb)`.execute(trx);
+      VALUES (${actor.id}, 'machine_breakdown', 'machine', ${machineId}, ${JSON.stringify({ maintenanceEventId: eventId, from, to, moved: result.moved, backInQueue: result.backInQueue.map((b) => b.bookingId) })}::jsonb)`.execute(
+      trx,
+    );
     return result;
   });
 }

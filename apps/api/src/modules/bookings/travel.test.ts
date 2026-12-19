@@ -21,6 +21,8 @@ describe('travel', () => {
     const minutes = travelMinutes(indore, dewas);
     expect(minutes % 5).toBe(0);
     expect(minutes).toBeGreaterThanOrEqual(65);
-    expect(travelMinutes({ latitude: 0, longitude: 0 }, { latitude: 60, longitude: 100 })).toBe(MAX_TRAVEL_MINUTES);
+    expect(travelMinutes({ latitude: 0, longitude: 0 }, { latitude: 60, longitude: 100 })).toBe(
+      MAX_TRAVEL_MINUTES,
+    );
   });
 });

@@ -51,12 +51,21 @@ interface Row {
 
 const HOUR_MS = 3_600_000;
 
+/** Hours already booked for the operator in the week of the slot, so work is spread evenly. */
+export const weekLoad = (slotStart: Date) => sql`(
+  SELECT coalesce(sum(extract(epoch FROM os.ends_at - os.starts_at)), 0) FROM operator_schedule os
+  WHERE os.operator_id = u.id AND os.kind = 'job' AND NOT os.is_cancelled
+    AND os.starts_at >= date_trunc('week', ${slotStart}::timestamptz AT TIME ZONE 'Asia/Kolkata') AT TIME ZONE 'Asia/Kolkata'
+    AND os.starts_at < (date_trunc('week', ${slotStart}::timestamptz AT TIME ZONE 'Asia/Kolkata') + interval '7 days') AT TIME ZONE 'Asia/Kolkata')`;
+
 export async function findAvailability(db: Kysely<Database>, request: SlotRequest): Promise<Availability> {
   const startsAt = request.startsAt;
   const endsAt = new Date(startsAt.getTime() + request.hours * HOUR_MS);
 
   const service = (
-    await sql<Row>`SELECT id, code, name, needs_operator FROM rental_service WHERE id = ${request.serviceId}`.execute(db)
+    await sql<Row>`SELECT id, code, name, needs_operator FROM rental_service WHERE id = ${request.serviceId}`.execute(
+      db,
+    )
   ).rows[0];
   if (!service) throw new HttpError(404, 'That service does not exist', undefined, 'NOT_FOUND');
 
@@ -91,7 +100,8 @@ export async function findAvailability(db: Kysely<Database>, request: SlotReques
           FROM machine_schedule ms
           JOIN booking b ON b.id = ms.booking_id
           JOIN farmer fa ON fa.id = b.farmer_id
-          JOIN village v ON v.id = fa.village_id
+          LEFT JOIN field fi ON fi.id = b.field_id
+          JOIN village v ON v.id = COALESCE(fi.village_id, fa.village_id)
           WHERE ms.machine_id = m.id AND ms.kind = 'job' AND NOT ms.is_cancelled
             AND ms.ends_at <= ${startsAt}
             AND (ms.ends_at AT TIME ZONE 'Asia/Kolkata')::date = (${startsAt}::timestamptz AT TIME ZONE 'Asia/Kolkata')::date
@@ -120,7 +130,22 @@ export async function findAvailability(db: Kysely<Database>, request: SlotReques
       if (busy || (hoursLeft !== null && hoursLeft < request.hours)) continue;
       options.push({ machineId: Number(m.id), code: String(m.code), travelMinutes: travel, hoursLeft });
     }
-    requirements.push({ machineType: String(req.code), machineTypeName: String(req.name), quantity: Number(req.quantity), options });
+    requirements.push({
+      machineType: String(req.code),
+      machineTypeName: String(req.name),
+      quantity: Number(req.quantity),
+      options,
+    });
+  }
+
+  // The operator rides with the machine, so they are needed from the earliest departure of the machines that
+  // would be booked (the same window the booking itself uses), not only from the start of the work.
+  let departure = startsAt;
+  for (const r of requirements) {
+    for (const option of r.options.slice(0, r.quantity)) {
+      const leaves = new Date(startsAt.getTime() - option.travelMinutes * 60_000);
+      if (leaves < departure) departure = leaves;
+    }
   }
 
   let operators: OperatorOption[] = [];
@@ -132,19 +157,25 @@ export async function findAvailability(db: Kysely<Database>, request: SlotReques
           AND NOT EXISTS (
             SELECT 1 FROM operator_schedule os
             WHERE os.operator_id = u.id AND NOT os.is_cancelled
-              AND tstzrange(os.starts_at, os.ends_at, '[)') && tstzrange(${startsAt}::timestamptz, ${endsAt}::timestamptz, '[)'))
-        ORDER BY u.full_name`.execute(db)
+              AND tstzrange(os.starts_at, os.ends_at, '[)') && tstzrange(${departure}::timestamptz, ${endsAt}::timestamptz, '[)'))
+        ORDER BY ${weekLoad(startsAt)}, u.id`.execute(db)
     ).rows.map((o) => ({ operatorId: Number(o.id), fullName: String(o.full_name) }));
   }
 
   const problems: string[] = [];
   for (const r of requirements) {
-    if (r.options.length < r.quantity) problems.push(`No free ${r.machineTypeName.toLowerCase()} at that time`);
+    if (r.options.length < r.quantity)
+      problems.push(`No free ${r.machineTypeName.toLowerCase()} at that time`);
   }
   if (service.needs_operator && operators.length === 0) problems.push('No operator is free at that time');
 
   return {
-    service: { id: Number(service.id), code: String(service.code), name: String(service.name), needsOperator: Boolean(service.needs_operator) },
+    service: {
+      id: Number(service.id),
+      code: String(service.code),
+      name: String(service.name),
+      needsOperator: Boolean(service.needs_operator),
+    },
     startsAt: startsAt.toISOString(),
     endsAt: endsAt.toISOString(),
     requirements,

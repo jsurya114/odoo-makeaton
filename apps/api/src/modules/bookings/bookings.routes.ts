@@ -20,6 +20,7 @@ import {
   type CancelInput,
   type LeaveInput,
   type QueueJumpInput,
+  type QueueQuery,
   type RescheduleInput,
 } from '@dharti/shared';
 import { publish } from '../../lib/events.ts';
@@ -40,7 +41,14 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
 
   router.get('/availability', ...office, validate(availabilityQuerySchema, 'query'), async (req, res) => {
     const q = req.validated?.query as AvailabilityQuery;
-    res.json(await findAvailability(db, { serviceId: q.serviceId, villageId: q.villageId, startsAt: new Date(q.startsAt), hours: q.hours }));
+    res.json(
+      await findAvailability(db, {
+        serviceId: q.serviceId,
+        villageId: q.villageId,
+        startsAt: new Date(q.startsAt),
+        hours: q.hours,
+      }),
+    );
   });
 
   router.get('/schedule', ...office, validate(scheduleQuerySchema, 'query'), async (req, res) => {
@@ -48,12 +56,15 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
   });
 
   router.get('/queue', ...office, validate(queueQuerySchema, 'query'), async (req, res) => {
-    res.json({ items: await listQueue(db, (req.validated?.query as { serviceId?: number }).serviceId) });
+    res.json(await listQueue(db, req.validated?.query as QueueQuery));
   });
 
   router.post('/bookings', ...office, validate(bookingCreateSchema), async (req, res) => {
     const booking = await createBooking(db, req.validated?.body as BookingCreateInput, { id: req.user!.id });
-    await publish(db, { name: booking.status === 'scheduled' ? 'schedule.changed' : 'queue.changed', data: { bookingId: booking.id } });
+    await publish(db, {
+      name: booking.status === 'scheduled' ? 'schedule.changed' : 'queue.changed',
+      data: { bookingId: booking.id },
+    });
     res.status(201).json(booking);
   });
 
@@ -70,36 +81,64 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
     },
   );
 
-  router.post('/bookings/:id/cancel', ...office, validate(idParamsSchema, 'params'), validate(cancelSchema), async (req, res) => {
-    const { id } = req.validated?.params as { id: number };
-    const result = await cancelBooking(db, id, req.validated?.body as CancelInput, { id: req.user!.id });
-    await publish(db, { name: 'schedule.changed', data: { bookingId: id } });
-    await publish(db, { name: 'queue.changed', data: { bookingId: id } });
-    res.json(result);
-  });
+  router.post(
+    '/bookings/:id/cancel',
+    ...office,
+    validate(idParamsSchema, 'params'),
+    validate(cancelSchema),
+    async (req, res) => {
+      const { id } = req.validated?.params as { id: number };
+      const result = await cancelBooking(db, id, req.validated?.body as CancelInput, { id: req.user!.id });
+      await publish(db, { name: 'schedule.changed', data: { bookingId: id } });
+      await publish(db, { name: 'queue.changed', data: { bookingId: id } });
+      res.json(result);
+    },
+  );
 
-  router.post('/bookings/:id/reschedule', ...office, validate(idParamsSchema, 'params'), validate(rescheduleSchema), async (req, res) => {
-    const { id } = req.validated?.params as { id: number };
-    const result = await rescheduleBooking(db, id, req.validated?.body as RescheduleInput, { id: req.user!.id });
-    await publish(db, { name: 'schedule.changed', data: { bookingId: id } });
-    await publish(db, { name: 'queue.changed', data: { bookingId: id } });
-    res.json(result);
-  });
+  router.post(
+    '/bookings/:id/reschedule',
+    ...office,
+    validate(idParamsSchema, 'params'),
+    validate(rescheduleSchema),
+    async (req, res) => {
+      const { id } = req.validated?.params as { id: number };
+      const result = await rescheduleBooking(db, id, req.validated?.body as RescheduleInput, {
+        id: req.user!.id,
+      });
+      await publish(db, { name: 'schedule.changed', data: { bookingId: id } });
+      await publish(db, { name: 'queue.changed', data: { bookingId: id } });
+      res.json(result);
+    },
+  );
 
-  router.post('/operators/:id/leave', ...office, validate(idParamsSchema, 'params'), validate(leaveSchema), async (req, res) => {
-    const { id } = req.validated?.params as { id: number };
-    const result = await addLeave(db, id, req.validated?.body as LeaveInput, { id: req.user!.id });
-    await publish(db, { name: 'schedule.changed', data: { operatorId: id } });
-    res.status(201).json(result);
-  });
+  router.post(
+    '/operators/:id/leave',
+    ...office,
+    validate(idParamsSchema, 'params'),
+    validate(leaveSchema),
+    async (req, res) => {
+      const { id } = req.validated?.params as { id: number };
+      const result = await addLeave(db, id, req.validated?.body as LeaveInput, { id: req.user!.id });
+      await publish(db, { name: 'schedule.changed', data: { operatorId: id } });
+      res.status(201).json(result);
+    },
+  );
 
-  router.post('/machines/:id/breakdown', ...office, validate(idParamsSchema, 'params'), validate(breakdownSchema), async (req, res) => {
-    const { id } = req.validated?.params as { id: number };
-    const result = await reportBreakdown(db, id, req.validated?.body as BreakdownInput, { id: req.user!.id });
-    await publish(db, { name: 'schedule.changed', data: { machineId: id } });
-    await publish(db, { name: 'queue.changed', data: { machineId: id } });
-    res.status(201).json(result);
-  });
+  router.post(
+    '/machines/:id/breakdown',
+    ...office,
+    validate(idParamsSchema, 'params'),
+    validate(breakdownSchema),
+    async (req, res) => {
+      const { id } = req.validated?.params as { id: number };
+      const result = await reportBreakdown(db, id, req.validated?.body as BreakdownInput, {
+        id: req.user!.id,
+      });
+      await publish(db, { name: 'schedule.changed', data: { machineId: id } });
+      await publish(db, { name: 'queue.changed', data: { machineId: id } });
+      res.status(201).json(result);
+    },
+  );
 
   return router;
 }

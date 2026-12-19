@@ -1,10 +1,10 @@
 # API reference
 
-| Field | Value |
-|---|---|
-| Version | 0.1 |
-| Owner | Each route's author |
-| Last updated | 19 December 2026 |
+| Field             | Value                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Version           | 0.1                                                                                                                                                     |
+| Owner             | Each route's author                                                                                                                                     |
+| Last updated      | 19 December 2026                                                                                                                                        |
 | Related documents | [Engineering standards §6–§8](engineering-standards.md#6-backend-and-api) · [Documentation rules §5](documentation-rules.md#5-api-documentation-format) |
 
 Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and `GET /health` needs the auth cookie.
@@ -18,22 +18,26 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 
 ## Route map
 
-| Method | Path | Auth | Refs |
-|---|---|---|---|
-| GET | `/health` | none | none |
-| POST | `/auth/login` | none | none |
-| POST | `/auth/logout` | none | none |
-| GET | `/auth/me` | any signed-in user | none |
-| GET | `/events` | any signed-in user | none |
-| GET | `/availability` | owner, staff | PS-6, PS-7 |
-| POST | `/bookings` | owner, staff | PS-6, PS-7 |
-| GET | `/queue` | owner, staff | PS-8 |
-| POST | `/bookings/:id/queue-jump` | owner, staff | PS-8 |
-| GET | `/schedule` | owner, staff | PS-6 |
-| POST | `/bookings/:id/cancel` | owner, staff | PS-10 |
-| POST | `/bookings/:id/reschedule` | owner, staff | PS-10 |
-| POST | `/operators/:id/leave` | owner, staff | PS-7 |
-| POST | `/machines/:id/breakdown` | owner, staff | PS-21 |
+| Method | Path                             | Auth               | Refs         |
+| ------ | -------------------------------- | ------------------ | ------------ |
+| GET    | `/health`                        | none               | none         |
+| POST   | `/auth/login`                    | none               | none         |
+| POST   | `/auth/logout`                   | none               | none         |
+| GET    | `/auth/me`                       | any signed-in user | none         |
+| GET    | `/events`                        | any signed-in user | none         |
+| GET    | `/availability`                  | owner, staff       | PS-6, PS-7   |
+| POST   | `/bookings`                      | owner, staff       | PS-6, PS-7   |
+| GET    | `/queue`                         | owner, staff       | PS-8         |
+| POST   | `/bookings/:id/queue-jump`       | owner, staff       | PS-8         |
+| GET    | `/schedule`                      | owner, staff       | PS-6         |
+| POST   | `/bookings/:id/cancel`           | owner, staff       | PS-10        |
+| POST   | `/bookings/:id/reschedule`       | owner, staff       | PS-10        |
+| POST   | `/operators/:id/leave`           | owner, staff       | PS-7         |
+| POST   | `/machines/:id/breakdown`        | owner, staff       | PS-21        |
+| GET    | `/tool-checkouts`                | owner, staff       | PS-16, PS-18 |
+| POST   | `/tool-checkouts`                | owner, staff       | PS-16        |
+| GET    | `/tool-checkouts/:id/settlement` | owner, staff       | PS-17        |
+| POST   | `/tool-checkouts/:id/return`     | owner, staff       | PS-16, PS-17 |
 
 Add each route here and below it in the same commit that adds the route.
 
@@ -47,12 +51,12 @@ Staff sign in with a password and operators with a PIN; both use the phone numbe
 
 Request: `{ "phone": "9876543210", "secret": "…" }`. `phone` is 10 digits starting with 6 to 9. `secret` is 4 to 72 characters.
 
-| Result | Meaning |
-|---|---|
-| `200 { id, fullName, role }` | Sets an httpOnly, `SameSite=Lax` cookie valid for 12 hours (`Secure` in production). The token holds only the user id; the role is read from the database on every request. |
-| `400` `VALIDATION` | Malformed phone or missing secret; `fields` names each one. |
-| `401` `BAD_LOGIN` | Wrong secret, unknown phone and inactive user all return the same message and take the same time, so the answer never says which was wrong. |
-| `429` `TOO_MANY_TRIES` | More than 5 tries for one phone and address, or more than 20 for one phone from any address, in 15 minutes. A try is counted when it starts, so requests sent at once cannot all pass. `Retry-After` gives the wait in seconds. A correct sign-in clears the address count and gives back the phone's try. |
+| Result                       | Meaning                                                                                                                                                                                                                                                                                                    |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `200 { id, fullName, role }` | Sets an httpOnly, `SameSite=Lax` cookie valid for 12 hours (`Secure` in production). The token holds only the user id; the role is read from the database on every request.                                                                                                                                |
+| `400` `VALIDATION`           | Malformed phone or missing secret; `fields` names each one.                                                                                                                                                                                                                                                |
+| `401` `BAD_LOGIN`            | Wrong secret, unknown phone and inactive user all return the same message and take the same time, so the answer never says which was wrong.                                                                                                                                                                |
+| `429` `TOO_MANY_TRIES`       | More than 5 tries for one phone and address, or more than 20 for one phone from any address, in 15 minutes. A try is counted when it starts, so requests sent at once cannot all pass. `Retry-After` gives the wait in seconds. A correct sign-in clears the address count and gives back the phone's try. |
 
 ### POST /auth/logout
 
@@ -64,7 +68,7 @@ Returns `200 { id, role }` for the signed-in user, or `401`.
 
 ### GET /events
 
-A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`. Payloads carry ids only; the screen refetches what changed.
+A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `tools.changed`. Payloads carry ids only; the screen refetches what changed.
 
 Events come from PostgreSQL `LISTEN/NOTIFY` on the channel `dharti_events`, so every API process sends them to its own open screens. A service publishes with `publish(db, { name, data })` from `lib/events.ts` after it writes.
 
@@ -75,7 +79,8 @@ Query: `serviceId`, `villageId`, `startsAt` (ISO 8601 with offset), `hours` (0.5
 Returns what is free for the slot: `{ service, startsAt, endsAt, requirements: [{ machineType, quantity, options: [{ machineId, code, travelMinutes, hoursLeft }] }], operators: [{ operatorId, fullName }], bookable, problems }`.
 
 - A machine is listed only if it is available, has no live block overlapping the slot (including its travel), and has enough engine hours left before its service for the job (`hoursLeft`, `null` for machines with no engine).
-- `travelMinutes` is the drive from the village of the machine's previous job **that same day** (straight-line distance at 30 km/h, rounded up to 5 minutes). A machine with no earlier job that day starts from the depot with no travel. Both are assumptions until the owner gives real road times.
+- `travelMinutes` is the drive from the village of the machine's previous job **that same day** to the village of the **field** (a farmer's field can be in another village than their home) (straight-line distance at 30 km/h, rounded up to 5 minutes). A machine with no earlier job that day starts from the depot with no travel. Both are assumptions until the owner gives real road times.
+- `operators` are free from the earliest departure of the machines that would be booked (the operator rides with the machine), listed with the least booked hours that week first, so a booking uses the same window and spreads the work.
 - `bookable` is false, with a sentence in `problems`, when any needed machine type or the operator has none free.
 
 ### POST /bookings
@@ -91,7 +96,7 @@ Creates the booking, prices it from the rate card (the farmer group's own rate f
 
 ### GET /queue
 
-Query: `serviceId` (optional). Returns `{ items: [{ bookingId, serviceId, serviceName, position, farmerId, farmerName, villageName, preferredDate, queuedAt, priority, overrideReason }] }`. Within a service, higher priority first, then the time the farmer first asked.
+Query: `serviceId` (optional), `q` (part of the farmer's name), `page`, `pageSize` (default 20, at most 100). Returns `{ items, total, page, pageSize, pages }` where each item is `{ bookingId, serviceId, serviceName, position, farmerId, farmerName, villageName, preferredDate, queuedAt, priority, overrideReason }`. Within a service, higher priority first, then the time the farmer first asked.
 
 ### POST /bookings/:id/queue-jump
 
@@ -120,6 +125,55 @@ Body: `{ description, startsAt?, hours? }` (starts now, 24 hours by default, at 
 Messages are queued in `notification_outbox`; sending them is issue #12. Cancel and reschedule send `schedule.changed` and `queue.changed`, leave and breakdown send the same, on `GET /events`.
 
 Creating a booking sends `schedule.changed` (scheduled) or `queue.changed` (queued), and a queue jump sends `queue.changed`, on `GET /events`.
+
+### GET /tool-checkouts
+
+Lists checked-out tools by due time. **Auth:** owner, staff.
+
+**Query**
+
+| Param      | Type   | Rules                                                    |
+| ---------- | ------ | -------------------------------------------------------- |
+| `page`     | number | Default 1                                                |
+| `pageSize` | number | Default 20, at most 100                                  |
+| `q`        | string | Optional tool code or farmer name, at least 2 characters |
+| `status`   | string | `out` by default; `overdue` or `returned`                |
+
+**Response `200`:** `{ items, total, page, pageSize, pages }`. Each item includes the farmer and tool, checkout conditions, return time and settlement fields from `tool_checkout_settlement`.
+
+### POST /tool-checkouts
+
+Checks out an active take-home tool. **Auth:** owner, staff.
+
+**Request:** `{ "toolId": 1, "farmerId": 1, "bookingId": 1, "dueBackAt": "2026-12-22T12:00:00+05:30", "conditionOut": "good" }`. `bookingId` is optional and, when present, must belong to the farmer. `conditionOut` is `good` or `worn`.
+
+The API snapshots the current group rate (then the standard rate) and the rental service deposit. The partial unique index prevents a second open checkout for the same tool.
+
+**Response `201`:** the checkout and current settlement view, including the due time, daily rate, deposit and overdue status.
+
+**Errors:** `400` malformed fields or due time not in the future · `401` not signed in · `403` wrong role · `404` tool/farmer/booking not found · `409` tool already out (`TOOL_OUT`); inactive, damaged, lost or not take-home (`TOOL_UNAVAILABLE`); or no current rate (`RATE_NOT_FOUND`).
+
+### GET /tool-checkouts/:id/settlement
+
+Returns the checkout and database-calculated settlement. **Auth:** owner, staff.
+
+**Response `200`:** includes `lateDays`, `lateFee`, `damageCharge`, `depositAmount`, `refundDue` and `shortfallToKhata`. The view is the source of truth for settlement and overdue calculations.
+
+**Errors:** `400` invalid id · `401` not signed in · `403` wrong role · `404` checkout not found.
+
+### POST /tool-checkouts/:id/return
+
+Checks a tool back in and records its return condition. **Auth:** owner, staff.
+
+**Request:** `{ "conditionIn": "damaged", "damageNote": "Cracked tank", "damageCharge": "400.00" }`. Conditions are `good`, `worn`, `damaged` or `lost`. Explain each damage charge; `damaged` and `lost` returns require a positive charge and a note.
+
+The API locks the checkout, calculates the deposit refund using the database settlement rule, and updates the tool's current condition in one transaction.
+
+**Response `200`:** the updated checkout and settlement.
+
+**Errors:** `400` invalid fields · `401` not signed in · `403` wrong role · `404` checkout not found · `409` already returned.
+
+**Follow-ups:** Posting a settlement shortfall to khata belongs to the billing/payments service. Generating overdue messages belongs to the outbox service; this API exposes overdue checkouts until that service is available.
 
 ## Errors from database rules
 

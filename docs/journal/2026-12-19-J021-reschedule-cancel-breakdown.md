@@ -15,3 +15,7 @@
 - Database and migrations: None.
 - Checks and results: the booking integration suite is now 23 tests against a real PostgreSQL 15 database and passes on repeated runs: cancel needs a reason, frees the slot and records who and why; reschedule keeps history and queues a rendered message; a refused reschedule keeps the old slot; a queued booking can be placed; leave is refused over jobs, hands them over on request, and is not saved when nobody can take them; a breakdown moves the jobs, sends the texts and blocks the machine; with no spare tractor the job goes back in the queue and is listed; a machine in the middle of a job is refused. 74 shared and 42 API tests pass in CI mode.
 - Follow-ups: Demo scene 6 needs the booking board screen (issue #9) to show it. The SMS sender (issue #12) reads `notification_outbox`. A reschedule that keeps travel from the old machine is approximate when the replacement machine comes from a different village. Operators cannot report a breakdown themselves yet; the workshop screen (issue #5) will call this route.
+
+## Update: merged with the reviewed booking engine
+
+Merged the review fixes of PR #38 (travel to the field village, operator window from departure, paged queue, even operator load). Reschedule now also uses the field village. The integration suite is 26 tests.

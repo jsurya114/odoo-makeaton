@@ -13,21 +13,37 @@ export function renderTemplate(body: string, values: Record<string, string>): st
   return body.replace(/\{([a-z_]+)\}/g, (whole, key: string) => values[key] ?? whole);
 }
 
-const dateText = (d: Date) => d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
-const timeText = (d: Date) => d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit', hour12: true });
+const dateText = (d: Date) =>
+  d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
+const timeText = (d: Date) =>
+  d.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
 export const whenText = (d: Date) => `${dateText(d)}, ${timeText(d)}`;
 
 export async function queueMessage(
   trx: Kysely<Database>,
   message: { farmerId: number; templateCode: string; values: Record<string, string>; dedupeKey: string },
 ): Promise<boolean> {
-  const farmer = (await sql<Row>`SELECT full_name, phone, preferred_language FROM farmer WHERE id = ${message.farmerId}`.execute(trx)).rows[0];
+  const farmer = (
+    await sql<Row>`SELECT full_name, phone, preferred_language FROM farmer WHERE id = ${message.farmerId}`.execute(
+      trx,
+    )
+  ).rows[0];
   if (!farmer) return false;
   const template = (
-    await sql<Row>`SELECT body FROM message_template WHERE code = ${message.templateCode} AND language = ${String(farmer.preferred_language)}::language_code`.execute(trx)
+    await sql<Row>`SELECT body FROM message_template WHERE code = ${message.templateCode} AND language = ${String(farmer.preferred_language)}::language_code`.execute(
+      trx,
+    )
   ).rows[0];
   if (!template) return false;
-  const body = renderTemplate(String(template.body), { farmer_name: String(farmer.full_name), ...message.values });
+  const body = renderTemplate(String(template.body), {
+    farmer_name: String(farmer.full_name),
+    ...message.values,
+  });
   const inserted = await sql<Row>`
     INSERT INTO notification_outbox (channel, to_phone, template_code, language, body, dedupe_key)
     VALUES ('sms', ${String(farmer.phone)}, ${message.templateCode}, ${String(farmer.preferred_language)}::language_code, ${body}, ${message.dedupeKey})

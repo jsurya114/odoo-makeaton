@@ -64,10 +64,10 @@ export const fieldCreateSchema = z
   })
   // Acres can be checked here; bigha is checked by the service after conversion,
   // because the factor depends on the district.
-  .refine(
-    (field) => field.enteredUnit !== 'acre' || Number(field.enteredArea) <= MAX_FIELD_ACRES,
-    { error: `A field can be at most ${MAX_FIELD_ACRES} acres`, path: ['enteredArea'] },
-  );
+  .refine((field) => field.enteredUnit !== 'acre' || Number(field.enteredArea) <= MAX_FIELD_ACRES, {
+    error: `A field can be at most ${MAX_FIELD_ACRES} acres`,
+    path: ['enteredArea'],
+  });
 
 export type FarmerCreateInput = z.infer<typeof farmerCreateSchema>;
 export type FieldCreateInput = z.infer<typeof fieldCreateSchema>;
