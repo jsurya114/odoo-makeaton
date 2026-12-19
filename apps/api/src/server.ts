@@ -3,12 +3,14 @@
 import { createApp } from './app.ts';
 import { loadConfig } from './lib/config.ts';
 import { createDb } from './lib/db.ts';
-import { startEventListener } from './lib/events.ts';
+import { publish, startEventListener } from './lib/events.ts';
 import { logger } from './lib/logger.ts';
 import { createRateLimiter } from './lib/rate-limit.ts';
 import { createEventHub } from './lib/sse.ts';
 import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
+import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
+import { createFarmersService } from './modules/farmers/farmers.service.ts';
 
 const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
@@ -23,6 +25,7 @@ const app = createApp({
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
+  farmers: createFarmersService(createFarmersStore(db), (event) => publish(db, event)),
 });
 
 app.listen(config.PORT, () => {
