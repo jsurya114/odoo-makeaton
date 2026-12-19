@@ -6,7 +6,7 @@ import { sql } from 'kysely';
 import type { BookingCreateInput } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
 import { HttpError } from '../../lib/http-error.ts';
-import { findAvailability } from './availability.service.ts';
+import { findAvailability, weekLoad } from './availability.service.ts';
 
 interface Row {
   [column: string]: unknown;
@@ -31,6 +31,12 @@ export async function createBooking(
   return db.transaction().execute(async (trx) => {
     const farmer = (await sql<Row>`SELECT id, village_id, farmer_group_id FROM farmer WHERE id = ${input.farmerId}`.execute(trx)).rows[0];
     if (!farmer) throw new HttpError(404, 'That farmer does not exist', { farmerId: 'Choose a farmer from the list' }, 'NOT_FOUND');
+
+    // Travel is measured to the field, which can be in another village than the farmer's home.
+    const field = (
+      await sql<Row>`SELECT village_id FROM field WHERE id = ${input.fieldId} AND farmer_id = ${input.farmerId}`.execute(trx)
+    ).rows[0];
+    if (!field) throw new HttpError(400, 'That field does not belong to this farmer', { fieldId: 'Choose one of this farmer\'s fields' }, 'WRONG_FIELD');
 
     const service = (await sql<Row>`SELECT id, needs_operator FROM rental_service WHERE id = ${input.serviceId}`.execute(trx)).rows[0];
     if (!service) throw new HttpError(404, 'That service does not exist', { serviceId: 'Choose a service from the list' }, 'NOT_FOUND');
@@ -75,7 +81,7 @@ export async function createBooking(
       const endsAt = new Date(startsAt.getTime() + input.slot.hours * HOUR_MS);
       const availability = await findAvailability(trx, {
         serviceId: input.serviceId,
-        villageId: Number(farmer.village_id),
+        villageId: Number(field.village_id),
         startsAt,
         hours: input.slot.hours,
       });
@@ -113,7 +119,7 @@ export async function createBooking(
                 SELECT 1 FROM operator_schedule os
                 WHERE os.operator_id = u.id AND NOT os.is_cancelled
                   AND tstzrange(os.starts_at, os.ends_at, '[)') && tstzrange(${windowStart}::timestamptz, ${endsAt}::timestamptz, '[)'))
-            ORDER BY u.id LIMIT 1`.execute(trx)
+            ORDER BY ${weekLoad(startsAt)}, u.id LIMIT 1`.execute(trx)
         ).rows[0];
         if (!operator) throw new HttpError(409, 'No operator is free at that time', { slot: 'No operator is free at that time' }, 'SLOT_NOT_FREE');
         await sql`

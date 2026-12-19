@@ -1,6 +1,7 @@
 // Input rules for availability, bookings and the fair queue, shared by the API and the booking board.
 
 import { z } from 'zod';
+import { listQuerySchema } from '../pagination.ts';
 
 const CHOOSE_FROM_LIST = 'Choose a value from the list';
 
@@ -61,10 +62,12 @@ export const queueJumpSchema = z.object({
     .max(300, { error: 'Keep the reason under 300 characters' }),
 });
 
-export const queueQuerySchema = z.object({ serviceId: idSchema.optional() });
+// Every list is paged (engineering standards section 7); q searches the farmer's name.
+export const queueQuerySchema = listQuerySchema.extend({ serviceId: idSchema.optional() });
 
 export const scheduleQuerySchema = z.object({ date: z.iso.date({ error: 'Enter a date' }) });
 
+export type QueueQuery = z.infer<typeof queueQuerySchema>;
 export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
 export type BookingCreateInput = z.infer<typeof bookingCreateSchema>;
 export type QueueJumpInput = z.infer<typeof queueJumpSchema>;

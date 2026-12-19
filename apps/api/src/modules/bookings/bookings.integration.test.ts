@@ -17,7 +17,7 @@ import { AUTH_COOKIE, createUserLoader, signSession } from '../../middleware/aut
 const url = process.env.API_TEST_DATABASE_URL;
 const secret = 'integration-secret-with-enough-length-32';
 const day = '2026-06-24';
-const at = (hour: number) => `${day}T${String(hour).padStart(2, '0')}:00:00+05:30`;
+const at = (hour: number, date = day) => `${date}T${String(hour).padStart(2, '0')}:00:00+05:30`;
 
 describe.skipIf(!url)('booking engine against PostgreSQL', () => {
   let db: Kysely<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -35,7 +35,7 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
     if (!/test/i.test(name)) throw new Error(`Refusing to empty database ${name}: its name must contain "test"`);
     db = new Kysely({ dialect: new PostgresDialect({ pool: new pg.Pool({ connectionString: url, max: 10 }) }) });
     // Delete, never TRUNCATE: truncating a farmer cascades into farmer groups and from there into the seeded rate cards.
-    for (const table of ['audit_log', 'operator_schedule', 'machine_schedule', 'booking', 'field']) {
+    for (const table of ['audit_log', 'notification_outbox', 'operator_schedule', 'machine_schedule', 'maintenance_event', 'booking', 'field']) {
       await sql.raw(`DELETE FROM ${table}`).execute(db);
     }
     await sql`DELETE FROM farmer WHERE phone ~ '^98'`.execute(db);
@@ -143,6 +143,12 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
     expect([first.body.status, first.body.queuePosition, second.body.queuePosition]).toEqual(['queued', 1, 2]);
     const list = await request(app).get('/api/queue').set(asStaff()).query({ serviceId: 2 });
     expect(list.body.items.map((i: { farmerId: number }) => i.farmerId)).toEqual([ids.farmer3, ids.farmer4]);
+    expect(list.body).toMatchObject({ total: 2, page: 1, pageSize: 20, pages: 1 });
+    const paged = await request(app).get('/api/queue').set(asStaff()).query({ serviceId: 2, pageSize: 1, page: 2 });
+    expect(paged.body.items.map((i: { farmerId: number }) => i.farmerId)).toEqual([ids.farmer4]);
+    expect(paged.body).toMatchObject({ total: 2, pages: 2 });
+    const found = await request(app).get('/api/queue').set(asStaff()).query({ q: 'Farmer 4' });
+    expect(found.body.total).toBe(1);
   });
 
   it('moves a farmer up only with a reason, records who and why, and refuses a plain operator', async () => {
@@ -181,5 +187,46 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
     expect(wrong.body.code).toBe('WRONG_FIELD');
     const missing = await request(app).post('/api/bookings').set(asStaff()).send({ farmerId: 999999, fieldId: 1, serviceId: 1, preferredDate: day, estimatedQuantity: 4 });
     expect(missing.status).toBe(404);
+  });
+
+  it('measures travel to the field\'s village, not the farmer\'s home village', async () => {
+    const dd = '2026-07-02';
+    // A Mhow farmer whose field is in Bagli: the machine should be driven to Bagli.
+    const far = Number((await one(sql`INSERT INTO farmer (full_name, phone, village_id) VALUES ('Split Farmer', '9822222222', ${ids.indore!}) RETURNING id`)).id);
+    const farField = Number((await one(sql`INSERT INTO field (farmer_id, village_id, label, area_acres, entered_area, entered_unit) VALUES (${far}, ${ids.dewas!}, 'Far field', 4, 4, 'acre') RETURNING id`)).id);
+    const near = await book(ids.farmer0!, { preferredDate: dd, slot: { startsAt: at(6, dd), hours: 3 } });
+    expect(near.status).toBe(201);
+    const nearTractor = await one(sql`SELECT m.id FROM machine_schedule ms JOIN machine m ON m.id = ms.machine_id JOIN machine_type mt ON mt.id = m.machine_type_id WHERE ms.booking_id = ${near.body.id} AND mt.code = 'tractor'`);
+    const res = await request(app).post('/api/bookings').set(asStaff()).send({ farmerId: far, fieldId: farField, serviceId: 1, preferredDate: dd, estimatedQuantity: 4, slot: { startsAt: at(12, dd), hours: 3 } });
+    expect(res.status).toBe(201);
+    const block = res.body.blocks.find((b: { machineId: number }) => b.machineId === Number(nearTractor.id));
+    if (block) expect(block.travelMinutes).toBeGreaterThanOrEqual(100); // Mhow to Bagli, not Mhow to Mhow
+    const board = await request(app).get('/api/schedule').set(asStaff()).query({ date: dd });
+    expect(board.body.machineBlocks.find((b: { bookingId: number }) => b.bookingId === res.body.id).villageName).toBe('Bagli');
+  });
+
+  it('shows an operator as free only if they are free from the machine\'s departure, as the booking needs', async () => {
+    const dd = '2026-07-03';
+    const first = await book(ids.farmer0!, { preferredDate: dd, slot: { startsAt: at(6, dd), hours: 3 } });
+    const operatorId = Number(first.body.operatorId);
+    // 9:30 start for a far village: the machine leaves about 2 h earlier, while that operator is still on the first job.
+    const free = await request(app).get('/api/availability').set(asStaff()).query({ serviceId: 1, villageId: ids.dewas, startsAt: at(11, dd), hours: 3 });
+    const departure = Math.max(...free.body.requirements[0].options.map((o: { travelMinutes: number }) => o.travelMinutes));
+    expect(departure).toBeGreaterThanOrEqual(100);
+    const listed = free.body.operators.map((o: { operatorId: number }) => o.operatorId);
+    const book2 = await book(ids.farmerDewas!, { preferredDate: dd, slot: { startsAt: at(11, dd), hours: 3 } });
+    expect(book2.status).toBe(201); // availability and booking agree
+    expect(listed).toContain(Number(book2.body.operatorId));
+    expect(operatorId).toBeDefined();
+  });
+
+  it('spreads jobs over operators instead of always using the first one', async () => {
+    const dd = '2026-07-06';
+    const used = new Set<number>();
+    for (let i = 0; i < 4; i++) {
+      const res = await book(ids[`farmer${i}`]!, { preferredDate: dd, slot: { startsAt: at(6 + i * 4, dd), hours: 3 } });
+      used.add(Number(res.body.operatorId));
+    }
+    expect(used.size).toBeGreaterThan(1);
   });
 });

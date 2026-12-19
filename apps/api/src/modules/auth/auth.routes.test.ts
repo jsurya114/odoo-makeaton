@@ -29,10 +29,10 @@ function build(maxFailures = 3, accountMax = 20) {
     limiter: createRateLimiter(maxFailures, 60_000),
     accountLimiter: createRateLimiter(accountMax, 60_000),
     hub: createEventHub(),
-    db: {} as never,
   });
 }
-const login = (app: ReturnType<typeof build>, phone: string, pin: string) => request(app).post('/api/auth/login').send({ phone, secret: pin });
+const login = (app: ReturnType<typeof build>, phone: string, pin: string) =>
+  request(app).post('/api/auth/login').send({ phone, secret: pin });
 
 describe('POST /api/auth/login', () => {
   it('opens an httpOnly session cookie for a correct secret, and /me then works', async () => {
@@ -72,7 +72,9 @@ describe('POST /api/auth/login', () => {
 
   it('counts a burst of tries at once, so guesses sent together cannot all be tried', async () => {
     const app = build(5);
-    const answers = await Promise.all(Array.from({ length: 20 }, () => login(app, '9876543210', 'wrong-pin')));
+    const answers = await Promise.all(
+      Array.from({ length: 20 }, () => login(app, '9876543210', 'wrong-pin')),
+    );
     expect(answers.filter((r) => r.status === 401)).toHaveLength(5);
     expect(answers.filter((r) => r.status === 429)).toHaveLength(15);
   });
@@ -81,21 +83,38 @@ describe('POST /api/auth/login', () => {
     const app = build(100, 4);
     const answers: number[] = [];
     for (let i = 0; i < 8; i++) {
-      answers.push((await request(app).post('/api/auth/login').set('X-Forwarded-For', `10.0.0.${i}`).send({ phone: '9876543210', secret: 'wrong-pin' })).status);
+      answers.push(
+        (
+          await request(app)
+            .post('/api/auth/login')
+            .set('X-Forwarded-For', `10.0.0.${i}`)
+            .send({ phone: '9876543210', secret: 'wrong-pin' })
+        ).status,
+      );
     }
     expect(answers.filter((s) => s === 401)).toHaveLength(4);
     expect(answers.filter((s) => s === 429)).toHaveLength(4);
   });
 
-  it('does not let one refused address use up the phone\'s tries', async () => {
+  it("does not let one refused address use up the phone's tries", async () => {
     const app = build(3, 5);
     for (let i = 0; i < 10; i++) {
-      await request(app).post('/api/auth/login').set('X-Forwarded-For', '10.0.0.1').send({ phone: '9876543210', secret: 'wrong-pin' });
+      await request(app)
+        .post('/api/auth/login')
+        .set('X-Forwarded-For', '10.0.0.1')
+        .send({ phone: '9876543210', secret: 'wrong-pin' });
     }
     // 3 tries from the noisy address counted; the other 7 were refused before reaching the phone's count.
     const others: number[] = [];
     for (let i = 0; i < 4; i++) {
-      others.push((await request(app).post('/api/auth/login').set('X-Forwarded-For', '10.0.0.2').send({ phone: '9876543210', secret: 'wrong-pin' })).status);
+      others.push(
+        (
+          await request(app)
+            .post('/api/auth/login')
+            .set('X-Forwarded-For', '10.0.0.2')
+            .send({ phone: '9876543210', secret: 'wrong-pin' })
+        ).status,
+      );
     }
     expect(others).toEqual([401, 401, 429, 429]); // 5 allowed for the phone, 3 already used by the noisy address
   });

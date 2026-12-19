@@ -13,6 +13,7 @@ import {
   type AvailabilityQuery,
   type BookingCreateInput,
   type QueueJumpInput,
+  type QueueQuery,
 } from '@dharti/shared';
 import { publish } from '../../lib/events.ts';
 import type { Database } from '../../lib/db.ts';
@@ -37,7 +38,7 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
   });
 
   router.get('/queue', ...office, validate(queueQuerySchema, 'query'), async (req, res) => {
-    res.json({ items: await listQueue(db, (req.validated?.query as { serviceId?: number }).serviceId) });
+    res.json(await listQueue(db, req.validated?.query as QueueQuery));
   });
 
   router.post('/bookings', ...office, validate(bookingCreateSchema), async (req, res) => {
