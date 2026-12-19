@@ -86,3 +86,19 @@ export function formatDate(date: string): string {
   const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
   return match && month ? `${Number(match[3])} ${month} ${match[1]}` : date;
 }
+
+/**
+ * Formats a moment (an ISO time with a zone, such as a due-back time) as the calendar day it falls on in India:
+ * "2026-12-19T19:00:00.000Z" is half past midnight on 20 December in IST, so it shows "20 Dec 2026".
+ */
+export function formatInstantDate(instant: string): string {
+  const time = new Date(instant);
+  if (Number.isNaN(time.getTime())) return instant;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(time);
+  return formatDate(parts);
+}

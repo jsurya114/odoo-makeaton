@@ -1,10 +1,31 @@
 // Choose a village by typing part of its name in English or Hindi. Used by the farmer form, the field form and the filter.
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { VillageItem } from '@dharti/shared';
 import { localizedName } from '../../../lib/localized';
 import { useDebouncedValue } from '../../../lib/use-debounced-value';
 import { useVillages } from '../farmers.api';
+
+/**
+ * Keyboard use without a mouse: ArrowDown from the box goes to the first result, Arrow keys move between results,
+ * ArrowUp from the first result returns to the box, and Escape closes the list. Enter or Space picks the focused result.
+ */
+function moveWithArrows(event: KeyboardEvent<HTMLElement>, setOpen: (open: boolean) => void): void {
+  const widget = event.currentTarget;
+  const input = widget.querySelector('input');
+  const options = Array.from(widget.querySelectorAll('button'));
+  const at = options.indexOf(document.activeElement as HTMLButtonElement);
+  if (event.key === 'Escape') {
+    setOpen(false);
+    input?.focus();
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    options[at + 1]?.focus();
+  } else if (event.key === 'ArrowUp' && at >= 0) {
+    event.preventDefault();
+    (at === 0 ? input : options[at - 1])?.focus();
+  }
+}
 
 /** Props for a controlled village picker. */
 type VillagePickerProps = {
@@ -47,7 +68,14 @@ export function VillagePicker({ label, value, onChange, error }: VillagePickerPr
       <label className="text-sm font-medium" htmlFor="village-search">
         {label}
       </label>
-      <div className="relative">
+      <div
+        className="relative"
+        // The list stays open while focus is anywhere inside this widget, so Tab can move from the box to a result.
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        }}
+        onKeyDown={(event) => moveWithArrows(event, setOpen)}
+      >
         <input
           id="village-search"
           type="search"
@@ -56,7 +84,6 @@ export function VillagePicker({ label, value, onChange, error }: VillagePickerPr
           aria-invalid={Boolean(error)}
           onChange={(event) => setText(event.target.value)}
           onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)}
           className="min-h-12 w-full rounded-lg border border-line bg-surface px-4 text-base text-ink placeholder:text-muted aria-[invalid=true]:border-danger"
         />
         {open && (
@@ -78,8 +105,6 @@ export function VillagePicker({ label, value, onChange, error }: VillagePickerPr
                 <button
                   type="button"
                   className="min-h-11 w-full rounded-lg px-3 text-left text-sm hover:bg-brand-50"
-                  // mousedown keeps the input focused until the choice is made, so the list does not vanish first.
-                  onMouseDown={(event) => event.preventDefault()}
                   onClick={() => onChange(village)}
                 >
                   {localizedName(village.name, village.nameHi, language)}

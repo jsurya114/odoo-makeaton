@@ -6,6 +6,9 @@ import { farmerKeys } from '../features/farmers/farmers.api';
 /** Each live event and the query keys it makes stale. A module adds its own events here as it lands. */
 const EVENT_KEYS: Record<string, QueryKey[]> = {
   'farmer.changed': [farmerKeys.all],
+  // A bill or a payment changes a farmer's khata, which an open profile shows.
+  'invoice.created': [farmerKeys.all],
+  'payment.recorded': [farmerKeys.all],
 };
 
 export function useLiveUpdates(enabled: boolean): void {
@@ -14,6 +17,15 @@ export function useLiveUpdates(enabled: boolean): void {
     if (!enabled) return;
     // The browser reconnects an EventSource by itself after a dropped connection.
     const source = new EventSource('/api/events', { withCredentials: true });
+    // Events sent while the connection was down are lost, so after a reconnect everything listed here is refetched.
+    let opened = false;
+    source.onopen = () => {
+      if (opened)
+        Object.values(EVENT_KEYS)
+          .flat()
+          .forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
+      opened = true;
+    };
     const handlers = Object.entries(EVENT_KEYS).map(([name, keys]) => {
       const handler = () => keys.forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
       source.addEventListener(name, handler);

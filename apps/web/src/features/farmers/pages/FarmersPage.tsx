@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import type { FarmerListItem, VillageItem } from '@dharti/shared';
+import type { FarmerListItem } from '@dharti/shared';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { Pagination } from '../../../components/common/Pagination';
@@ -20,7 +20,9 @@ export function FarmersPage() {
   const { t, i18n } = useTranslation();
   const [params, setParams] = useSearchParams();
   const [text, setText] = useState(params.get('q') ?? '');
-  const [village, setVillage] = useState<VillageItem | null>(null);
+  // The village filter lives in the address too (id for the list, name only to show in the picker).
+  const villageId = Number(params.get('villageId')) || undefined;
+  const village = villageId ? { id: villageId, name: params.get('village') ?? '', nameHi: null } : null;
   const q = useDebouncedValue(text.trim());
   const sort = params.get('sort') === 'newest' ? 'newest' : 'name';
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -28,7 +30,7 @@ export function FarmersPage() {
     sort,
     page,
     ...(q.length >= MIN_SEARCH ? { q } : {}),
-    ...(village ? { villageId: village.id } : {}),
+    ...(villageId ? { villageId } : {}),
   };
   const farmers = useFarmers(filters);
 
@@ -113,8 +115,18 @@ export function FarmersPage() {
           label={t('farmers.village')}
           value={village}
           onChange={(next) => {
-            setVillage(next);
-            change('page', null);
+            setParams((previous) => {
+              const search = new URLSearchParams(previous);
+              if (next) {
+                search.set('villageId', String(next.id));
+                search.set('village', next.name);
+              } else {
+                search.delete('villageId');
+                search.delete('village');
+              }
+              search.delete('page');
+              return search;
+            });
           }}
         />
         <SelectField

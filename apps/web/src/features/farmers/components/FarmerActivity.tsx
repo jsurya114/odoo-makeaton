@@ -1,7 +1,7 @@
 // A farmer's recent bookings and the tools they have out, as two short lists.
 import { useTranslation } from 'react-i18next';
 import type { FarmerProfile } from '@dharti/shared';
-import { DateText } from '../../../components/common/FormattedValue';
+import { DateText, InstantDateText } from '../../../components/common/FormattedValue';
 import { StatusBadge, type StatusTone } from '../../../components/common/StatusBadge';
 
 const STATUS_TONES: Record<string, StatusTone> = {
@@ -55,7 +55,7 @@ export function FarmerActivity({ profile }: { profile: FarmerProfile }) {
                 <p className="font-medium">{tool.toolCode}</p>
                 {tool.dueBackAt && (
                   <p className="text-muted">
-                    {t('farmers.dueBack')} <DateText date={tool.dueBackAt} />
+                    {t('farmers.dueBack')} <InstantDateText at={tool.dueBackAt} />
                   </p>
                 )}
               </li>

@@ -1,7 +1,7 @@
 // Tests for bigha → acre conversion, using the demo script's values.
 
 import { describe, expect, it } from 'vitest';
-import { formatAcres, formatDate, formatMoney, toAcres } from './format.ts';
+import { formatAcres, formatDate, formatInstantDate, formatMoney, toAcres } from './format.ts';
 
 const INDORE_ACRES_PER_BIGHA = '0.2500';
 
@@ -80,5 +80,17 @@ describe('formatDate', () => {
 
   it('keeps text it cannot read', () => {
     expect(formatDate('soon')).toBe('soon');
+  });
+});
+
+describe('formatInstantDate', () => {
+  it('shows the day in India, not the UTC day', () => {
+    expect(formatInstantDate('2026-12-19T19:00:00.000Z')).toBe('20 Dec 2026');
+    expect(formatInstantDate('2026-12-19T18:29:59.000Z')).toBe('19 Dec 2026');
+    expect(formatInstantDate('2026-12-31T20:00:00+00:00')).toBe('1 Jan 2027');
+  });
+
+  it('keeps text it cannot read', () => {
+    expect(formatInstantDate('soon')).toBe('soon');
   });
 });

@@ -1,6 +1,6 @@
 // Money, area and date as the people here read them: ₹1,20,000, 3 acres, 20 Jun 2026. Numbers line up in tables.
 import { useTranslation } from 'react-i18next';
-import { formatAcres, formatDate, formatMoney } from '@dharti/shared';
+import { formatAcres, formatDate, formatInstantDate, formatMoney } from '@dharti/shared';
 
 /** An amount from the API, a decimal string such as "1204.50". */
 export function MoneyText({ amount }: { amount: string }) {
@@ -17,7 +17,12 @@ export function AreaText({ acres }: { acres: string }) {
   );
 }
 
-/** A calendar date from the API, a text such as "2026-06-20". */
+/** A calendar date from the API, a text such as "2026-06-20". Never goes through a Date, so no zone can shift it. */
 export function DateText({ date }: { date: string }) {
   return <span className="tabular-nums">{formatDate(date)}</span>;
+}
+
+/** A moment from the API (an ISO time with a zone), shown as the day it falls on in India. */
+export function InstantDateText({ at }: { at: string }) {
+  return <span className="tabular-nums">{formatInstantDate(at)}</span>;
 }
