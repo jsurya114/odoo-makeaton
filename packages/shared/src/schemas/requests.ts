@@ -27,6 +27,14 @@ export const requestCreateSchema = z.object({
   note: noteSchema.optional(),
 });
 
+/** The channels the "log a contact" form offers: the manual ones, plus a missed call, which has its own route. */
+export const LOGGABLE_CHANNELS = ['missed_call', ...MANUAL_REQUEST_CHANNELS] as const;
+
+/** One form for every contact staff log by hand; the screen sends it to the route its channel needs. */
+export const contactLogSchema = requestCreateSchema.pick({ callerPhone: true, note: true }).extend({
+  channel: z.enum(LOGGABLE_CHANNELS, { error: 'Choose how the farmer reached us' }),
+});
+
 export const requestListQuerySchema = listQuerySchema.extend({
   status: z.enum(REQUEST_STATUSES, { error: 'Choose a status from the list' }).default('new'),
   channel: z.enum(REQUEST_CHANNELS, { error: 'Choose a channel from the list' }).optional(),
@@ -51,6 +59,7 @@ export const callBackSchema = z
 export type MissedCallInput = z.infer<typeof missedCallSchema>;
 export type RequestCreateInput = z.infer<typeof requestCreateSchema>;
 export type RequestListQuery = z.infer<typeof requestListQuerySchema>;
+export type ContactLogInput = z.infer<typeof contactLogSchema>;
 export type CallBackInput = z.infer<typeof callBackSchema>;
 
 export interface RequestItem {

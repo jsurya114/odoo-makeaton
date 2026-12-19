@@ -142,5 +142,64 @@
     "in_progress": "In progress",
     "completed": "Completed",
     "cancelled": "Cancelled"
+  },
+  "requests": {
+    "title": "Requests",
+    "count_one": "{{count}} request",
+    "count_other": "{{count}} requests",
+    "logTitle": "Log a contact",
+    "log": "Log contact",
+    "logged": "Logged. It is in the list below.",
+    "merged": "This number already has an open request, so this was added to it.",
+    "received": "Received",
+    "caller": "Caller",
+    "newCaller": "Not linked yet",
+    "channel": "How they reached us",
+    "phone": "Mobile number",
+    "note": "Note (optional)",
+    "status": "Show",
+    "allChannels": "All",
+    "empty": "No requests here.",
+    "callBack": "Call back",
+    "callBackTitle": "Call back",
+    "callBackKnown": "Call the farmer, then mark it done here.",
+    "callBackNew": "This number is not in the farmer book yet. Add their name and village to save them as a farmer.",
+    "needFarmer": "Enter the farmer’s name and choose a village",
+    "markCalledBack": "Called back",
+    "calledBack": "Marked as called back.",
+    "openFarmer": "Open farmer",
+    "done": "Done",
+    "channels": {
+      "call": "Call",
+      "missed_call": "Missed call",
+      "whatsapp_voice": "Voice note",
+      "walk_in": "Walk-in",
+      "group": "Group",
+      "system_followup": "Follow-up"
+    },
+    "statuses": {
+      "new": "New",
+      "called_back": "Called back",
+      "booked": "Booked",
+      "declined": "Declined"
+    },
+    "detail": "Service and note"
+  },
+  "outbox": {
+    "title": "Outbox",
+    "description": "Messages waiting to be sent. Send each one yourself, then mark it.",
+    "status": "Show",
+    "created": "Created",
+    "to": "To",
+    "message": "Message",
+    "markSent": "Sent",
+    "markFailed": "Failed",
+    "loadMore": "Load more",
+    "empty": "No messages here.",
+    "statuses": {
+      "queued": "Waiting",
+      "sent": "Sent",
+      "failed": "Failed"
+    }
   }
 }
