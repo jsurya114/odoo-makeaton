@@ -8,9 +8,20 @@ type FormFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   hint?: string;
   endAdornment?: ReactNode;
   inputRef?: Ref<HTMLInputElement>;
+  /** React 19 passes ref as a prop, so a form library's register() can be spread straight onto the field. */
+  ref?: Ref<HTMLInputElement>;
 };
 
-export function FormField({ label, error, hint, id, endAdornment, inputRef, ...inputProps }: FormFieldProps) {
+export function FormField({
+  label,
+  error,
+  hint,
+  id,
+  endAdornment,
+  inputRef,
+  ref,
+  ...inputProps
+}: FormFieldProps) {
   const fieldId = id ?? inputProps.name ?? label.toLowerCase().replace(/\s+/g, '-');
   const messageId = `${fieldId}-message`;
 
@@ -22,7 +33,7 @@ export function FormField({ label, error, hint, id, endAdornment, inputRef, ...i
       <div className="relative">
         <input
           {...inputProps}
-          ref={inputRef}
+          ref={inputRef ?? ref}
           id={fieldId}
           aria-invalid={Boolean(error)}
           aria-describedby={error || hint ? messageId : undefined}
