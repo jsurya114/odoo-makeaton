@@ -42,11 +42,22 @@ const input: BreakdownCreateInput = {
   expectedBackAt: '2026-12-20T18:00:00+05:30',
 };
 
-function build(store: Partial<MaintenanceStore> = {}) {
-  const saveBreakdown = vi.fn(async () => saved);
+function build(store: Partial<MaintenanceStore> = {}, savedResult: SavedBreakdown = saved) {
   const outbox: MessageQueue & { queue: ReturnType<typeof vi.fn> } = {
     queue: vi.fn(async () => ({ id: 1, created: true })),
   };
+  const saveBreakdown = vi.fn(
+    async (
+      _machineId: number,
+      _input: BreakdownCreateInput,
+      _reportedBy: number,
+      _now: Date,
+      queueMessages: (outbox: MessageQueue, saved: SavedBreakdown) => Promise<void>,
+    ) => {
+      await queueMessages(outbox, savedResult);
+      return savedResult;
+    },
+  );
   const notify = vi.fn(async () => {});
   const service = createMaintenanceService(
     {
@@ -55,7 +66,6 @@ function build(store: Partial<MaintenanceStore> = {}) {
       saveBreakdown,
       ...store,
     },
-    outbox,
     notify,
     () => NOW,
   );
@@ -120,11 +130,19 @@ describe('reportBreakdown', () => {
   });
 
   it('names the village of the job the machine was on', async () => {
-    const { service, outbox } = build({
-      saveBreakdown: async () => ({ ...saved, village: { name: 'Hatod', nameHi: 'हातोद' } }),
-    });
+    const { service, outbox } = build({}, { ...saved, village: { name: 'Hatod', nameHi: 'हातोद' } });
     await service.reportBreakdown(9, input, 2);
     expect(outbox.queue.mock.calls[0]![0].params.village_name).toBe('Hatod');
+  });
+
+  it('does not report success when a required message cannot be queued', async () => {
+    const { service, outbox, notify } = build();
+    outbox.queue.mockImplementationOnce(async () => ({ id: 1, created: true }));
+    outbox.queue.mockImplementationOnce(async () => {
+      throw new Error('outbox unavailable');
+    });
+    await expect(service.reportBreakdown(9, input, 2)).rejects.toThrow('outbox unavailable');
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it('announces the change so the workshop and booking screens refresh', async () => {

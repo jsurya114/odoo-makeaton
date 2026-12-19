@@ -7,6 +7,8 @@ import { getOffset } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
 import { withTransaction } from '../../lib/db.ts';
 import { HttpError } from '../../lib/http-error.ts';
+import { createOutboxStore } from '../outbox/outbox.queries.ts';
+import { createOutboxService, type OutboxService } from '../outbox/outbox.service.ts';
 
 /** A farmer to tell about the delay, with the service name in both languages for the message. */
 export interface WaitingFarmer {
@@ -42,6 +44,7 @@ export interface MaintenanceStore {
     input: BreakdownCreateInput,
     reportedBy: number,
     now: Date,
+    queueMessages: (outbox: OutboxService, saved: SavedBreakdown) => Promise<void>,
   ): Promise<SavedBreakdown>;
 }
 
@@ -100,35 +103,65 @@ async function blockStart(trx: Transaction<Database>, machineId: number, now: Da
  */
 async function releaseJobs(trx: Transaction<Database>, machineId: number, from: string, until: string) {
   const rows = await trx
-    .selectFrom('machine_schedule as ms')
-    .innerJoin('booking as b', 'b.id', 'ms.booking_id')
+    .selectFrom('booking as b')
     .select('b.id')
-    .distinct()
-    .where('ms.machine_id', '=', machineId)
-    .where('ms.kind', '=', 'job')
-    .where('ms.is_cancelled', '=', false)
-    .where('ms.starts_at', '>=', from)
-    .where('ms.starts_at', '<', until)
     .where('b.status', '=', 'scheduled')
+    .where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('machine_schedule as ms')
+          .select('ms.id')
+          .whereRef('ms.booking_id', '=', 'b.id')
+          .where('ms.machine_id', '=', machineId)
+          .where('ms.kind', '=', 'job')
+          .where('ms.is_cancelled', '=', false)
+          .where('ms.starts_at', '>=', from)
+          .where('ms.starts_at', '<', until),
+      ),
+    )
+    // A job card means work has already started or finished; it must keep its slot and booking state.
+    .where((eb) =>
+      eb.not(
+        eb.exists(eb.selectFrom('job_card as jc').select('jc.id').whereRef('jc.booking_id', '=', 'b.id')),
+      ),
+    )
+    // Serialize with cancellations and job-card creation before changing the booking state.
+    .forUpdate()
     .execute();
   const ids = rows.map((row) => Number(row.id));
   if (ids.length === 0) return ids;
+
+  const transitioned = await trx
+    .updateTable('booking')
+    .set({ status: 'queued' })
+    .where('id', 'in', ids)
+    .where('status', '=', 'scheduled')
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb.selectFrom('job_card as jc').select('jc.id').whereRef('jc.booking_id', '=', 'booking.id'),
+        ),
+      ),
+    )
+    .returning('id')
+    .execute();
+  const releasedIds = transitioned.map((row) => Number(row.id));
+  if (releasedIds.length === 0) return releasedIds;
 
   // The whole booking goes back: a seed drill job also frees its tractor and its operator.
   await trx
     .updateTable('machine_schedule')
     .set({ is_cancelled: true })
-    .where('booking_id', 'in', ids)
+    .where('booking_id', 'in', releasedIds)
     .where('is_cancelled', '=', false)
     .execute();
   await trx
     .updateTable('operator_schedule')
     .set({ is_cancelled: true })
-    .where('booking_id', 'in', ids)
+    .where('booking_id', 'in', releasedIds)
     .where('is_cancelled', '=', false)
     .execute();
-  await trx.updateTable('booking').set({ status: 'queued' }).where('id', 'in', ids).execute();
-  return ids;
+  return releasedIds;
 }
 
 /** Everyone still waiting for this kind of machine, and the jobs just released: all of them may be late. */
@@ -204,7 +237,7 @@ export function createMaintenanceStore(db: Kysely<Database>): MaintenanceStore {
       return Number(row.total);
     },
 
-    saveBreakdown(machineId, input, reportedBy, now) {
+    saveBreakdown(machineId, input, reportedBy, now, queueMessages) {
       return withTransaction(db, async (trx) => {
         // Locking the machine makes two reports of the same breakdown wait for each other.
         const machine = await trx
@@ -283,7 +316,7 @@ export function createMaintenanceStore(db: Kysely<Database>): MaintenanceStore {
             .execute(),
         ]);
 
-        return {
+        const saved: SavedBreakdown = {
           maintenanceEventId: Number(event.id),
           machineId,
           machineCode: String(machine.code),
@@ -294,6 +327,11 @@ export function createMaintenanceStore(db: Kysely<Database>): MaintenanceStore {
           waitingFarmers,
           staffPhones: staff.map((row) => String(row.phone)),
         };
+        // Queue every required message in the same transaction as the breakdown. A queue failure rolls
+        // back the calendar, machine status, released bookings, and all messages together.
+        const transactionalOutbox = createOutboxService(createOutboxStore(trx), async () => {});
+        await queueMessages(transactionalOutbox, saved);
+        return saved;
       });
     },
   };

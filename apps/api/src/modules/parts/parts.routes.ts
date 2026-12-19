@@ -10,12 +10,13 @@ import {
   type SparePartPurchaseInput,
 } from '@dharti/shared';
 import { requireRole } from '../../middleware/auth.ts';
+import { noStore } from '../../middleware/no-store.ts';
 import { validate } from '../../middleware/validate.ts';
 import type { PartsService } from './parts.service.ts';
 
 export function partsRouter(service: PartsService, authenticate: RequestHandler): Router {
   const router = Router();
-  router.use('/spare-parts', authenticate, requireRole('owner', 'staff'));
+  router.use('/spare-parts', authenticate, requireRole('owner', 'staff'), noStore);
 
   router.get('/spare-parts', validate(sparePartListQuerySchema, 'query'), async (req, res) => {
     res.json(await service.list(req.validated?.query as SparePartListQuery));

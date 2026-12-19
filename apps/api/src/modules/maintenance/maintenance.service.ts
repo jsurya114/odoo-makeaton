@@ -44,7 +44,6 @@ function placeName(saved: SavedBreakdown, language: LanguageCode): string {
 
 export function createMaintenanceService(
   store: MaintenanceStore,
-  outbox: MessageQueue,
   notify: Notifier,
   now: () => Date = () => new Date(),
 ): MaintenanceService {
@@ -58,7 +57,11 @@ export function createMaintenanceService(
   }
 
   /** One alert per person, in the language they read. The dedupe key stops a retry from sending it twice. */
-  async function alertPeople(saved: SavedBreakdown, input: BreakdownCreateInput): Promise<number> {
+  async function alertPeople(
+    saved: SavedBreakdown,
+    input: BreakdownCreateInput,
+    outbox: MessageQueue,
+  ): Promise<number> {
     const people: { phone: string; language: LanguageCode }[] = saved.staffPhones.map((phone) => ({
       phone,
       language: STAFF_LANGUAGE,
@@ -81,7 +84,7 @@ export function createMaintenanceService(
     return people.length;
   }
 
-  async function tellWaitingFarmers(saved: SavedBreakdown): Promise<number> {
+  async function tellWaitingFarmers(saved: SavedBreakdown, outbox: MessageQueue): Promise<number> {
     for (const farmer of saved.waitingFarmers) {
       await outbox.queue({
         toPhone: farmer.phone,
@@ -97,9 +100,10 @@ export function createMaintenanceService(
     return saved.waitingFarmers.length;
   }
 
-  // The breakdown is already saved when we announce it, so a failed announcement is logged, not returned.
+  // The database work has committed before any event is announced, so a failed announcement is logged.
   async function announce(machineId: number): Promise<void> {
     try {
+      await notify({ name: 'outbox.changed', data: {} });
       await notify({ name: MAINTENANCE_CHANGED, data: { machineId } });
       await notify({ name: SCHEDULE_CHANGED, data: { machineId } });
     } catch (error) {
@@ -119,18 +123,24 @@ export function createMaintenanceService(
     async reportBreakdown(machineId, input, reportedBy) {
       const current = now();
       checkExpectedBack(input.expectedBackAt, current);
-      const saved = await store.saveBreakdown(machineId, input, reportedBy, current);
-      // Messages are queued after the breakdown commits. Each has a dedupe key, so queuing again is safe.
-      const peopleAlerted = await alertPeople(saved, input);
-      const farmersNotified = await tellWaitingFarmers(saved);
+      const saved = await store.saveBreakdown(
+        machineId,
+        input,
+        reportedBy,
+        current,
+        async (transactionalOutbox, result) => {
+          await alertPeople(result, input, transactionalOutbox);
+          await tellWaitingFarmers(result, transactionalOutbox);
+        },
+      );
       await announce(machineId);
       return {
         maintenanceEventId: saved.maintenanceEventId,
         machineId,
         machineCode: saved.machineCode,
         releasedBookingIds: saved.releasedBookingIds,
-        farmersNotified,
-        peopleAlerted,
+        farmersNotified: saved.waitingFarmers.length,
+        peopleAlerted: saved.staffPhones.length + (input.mechanicPhone ? 1 : 0),
       };
     },
   };

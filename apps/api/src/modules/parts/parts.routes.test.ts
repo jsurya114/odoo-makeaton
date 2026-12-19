@@ -42,7 +42,8 @@ describe('GET /spare-parts', () => {
 
   it('lists only parts to reorder when asked', async () => {
     const { app, service } = build();
-    await request(app).get('/api/spare-parts?reorderOnly=true&q=belt').set('Cookie', as(2));
+    const res = await request(app).get('/api/spare-parts?reorderOnly=true&q=belt').set('Cookie', as(2));
+    expect(res.headers['cache-control']).toContain('no-store');
     expect(service.list).toHaveBeenCalledWith({ page: 1, pageSize: 20, reorderOnly: true, q: 'belt' });
   });
 });
@@ -55,6 +56,7 @@ describe('POST /spare-parts/:id/purchases', () => {
       .set('Cookie', as(2))
       .send({ quantity: 2, unitCost: '1850.00' });
     expect(res.status).toBe(201);
+    expect(res.headers['cache-control']).toContain('no-store');
     expect(service.recordPurchase).toHaveBeenCalledWith(4, { quantity: 2, unitCost: '1850.00' }, 2);
   });
 

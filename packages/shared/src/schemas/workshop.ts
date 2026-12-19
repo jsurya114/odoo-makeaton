@@ -46,11 +46,14 @@ export const sparePartListQuerySchema = listQuerySchema.extend({
 });
 
 export const sparePartPurchaseSchema = z.object({
-  quantity: z.coerce
-    .number({ error: 'Enter how many arrived' })
-    .int({ error: 'Enter a whole number' })
-    .min(1, { error: 'Enter at least 1' })
-    .max(1000, { error: 'Enter at most 1000' }),
+  quantity: z.preprocess(
+    (value) => (typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value),
+    z
+      .number({ error: 'Enter how many arrived' })
+      .int({ error: 'Enter a whole number' })
+      .min(1, { error: 'Enter at least 1' })
+      .max(1000, { error: 'Enter at most 1000' }),
+  ),
   unitCost: z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/, { error: 'Enter a price with up to 2 decimals' }),
 });
 

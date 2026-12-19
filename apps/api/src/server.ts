@@ -45,7 +45,7 @@ const app = createApp({
   farmers,
   outbox,
   requests: createRequestsService(createRequestsStore(db), farmers, outbox, notify),
-  maintenance: createMaintenanceService(createMaintenanceStore(db), outbox, notify),
+  maintenance: createMaintenanceService(createMaintenanceStore(db), notify),
   parts: createPartsService(createPartsStore(db), notify),
   toolCheckouts,
 });

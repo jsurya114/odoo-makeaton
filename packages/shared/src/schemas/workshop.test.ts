@@ -57,6 +57,9 @@ describe('sparePartPurchaseSchema', () => {
     { quantity: 0, unitCost: '10' },
     { quantity: 2.5, unitCost: '10' },
     { quantity: 1001, unitCost: '10' },
+    { quantity: true, unitCost: '10' },
+    { quantity: ['2'], unitCost: '10' },
+    { quantity: '2.0', unitCost: '10' },
     { quantity: 2, unitCost: '10.555' },
     { quantity: 2, unitCost: '-1' },
   ])('refuses %o', (input) => {
