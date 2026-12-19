@@ -52,7 +52,8 @@ export function AppShell() {
   const { t, i18n } = useTranslation();
   const { data: session, isPending, error, refetch } = useCurrentUser();
   const [isMenuOpen, setMenuOpen] = useState(false);
-  useLiveUpdates(Boolean(session?.user));
+  // The API refuses the live stream to partners (it carries the business's own activity).
+  useLiveUpdates(Boolean(session?.user) && session?.user.role !== 'partner');
   useEffect(() => {
     document.title = t('app.name');
   }, [t, i18n.resolvedLanguage]);
