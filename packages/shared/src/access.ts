@@ -1,0 +1,26 @@
+// Which role may open which web screen. Each list mirrors the requireRole() guard on the API routes that
+// screen calls, so a role never lands on a page whose data the server will refuse with 403.
+import type { UserRole } from './enums.ts';
+
+/** Office screens call owner and staff routes; the job screens call operator routes. Partners have none yet. */
+export const SCREEN_ROLES = {
+  home: ['owner', 'staff'],
+  bookings: ['owner', 'staff'],
+  farmers: ['owner', 'staff'],
+  requests: ['owner', 'staff'],
+  outbox: ['owner', 'staff'],
+  jobs: ['operator'],
+} as const satisfies Record<string, readonly UserRole[]>;
+
+export type Screen = keyof typeof SCREEN_ROLES;
+
+export function canOpenScreen(role: UserRole, screen: Screen): boolean {
+  return (SCREEN_ROLES[screen] as readonly UserRole[]).includes(role);
+}
+
+/** The first screen a role opens, and where it is sent back to from a screen it may not open. */
+export function homeScreen(role: UserRole): Screen | null {
+  if (canOpenScreen(role, 'home')) return 'home';
+  if (canOpenScreen(role, 'jobs')) return 'jobs';
+  return null;
+}

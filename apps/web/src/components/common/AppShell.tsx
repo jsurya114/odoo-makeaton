@@ -17,19 +17,22 @@ import {
 import { ApiError } from '../../lib/api-client';
 import { useLiveUpdates } from '../../lib/sse';
 import { initials, longDate, ui } from '../../lib/ui';
-import { useCurrentUser, useLogout, type AuthUser, type UserRole } from '../../features/auth/auth.api';
+import { canOpenScreen, type Screen } from '@dharti/shared';
+import { useCurrentUser, useLogout, type AuthUser } from '../../features/auth/auth.api';
 import { Logo, LogoMark } from '../brand/Logo';
 import { LanguageToggle } from './LanguageToggle';
+import { SCREEN_PATHS } from './RequireScreen';
 
-type MenuItem = { path: string; key: string; roles: UserRole[]; icon: LucideIcon };
+type MenuItem = { screen: Screen; icon: LucideIcon };
 
+// Each item shows only to the roles that may open its screen (SCREEN_ROLES in @dharti/shared).
 const MENU_ITEMS: MenuItem[] = [
-  { path: '/', key: 'home', roles: ['owner', 'staff', 'operator'], icon: LayoutDashboard },
-  { path: '/bookings', key: 'bookings', roles: ['owner', 'staff'], icon: CalendarDays },
-  { path: '/farmers', key: 'farmers', roles: ['owner', 'staff'], icon: UsersRound },
-  { path: '/requests', key: 'requests', roles: ['owner', 'staff'], icon: ClipboardList },
-  { path: '/jobs', key: 'jobs', roles: ['operator'], icon: Briefcase },
-  { path: '/outbox', key: 'outbox', roles: ['owner', 'staff'], icon: Mail },
+  { screen: 'home', icon: LayoutDashboard },
+  { screen: 'bookings', icon: CalendarDays },
+  { screen: 'farmers', icon: UsersRound },
+  { screen: 'requests', icon: ClipboardList },
+  { screen: 'jobs', icon: Briefcase },
+  { screen: 'outbox', icon: Mail },
 ];
 
 export function AppShell() {
@@ -69,7 +72,7 @@ export function AppShell() {
       </main>
     );
   }
-  const menuItems = MENU_ITEMS.filter((item) => item.roles.includes(user.role));
+  const menuItems = MENU_ITEMS.filter((item) => canOpenScreen(user.role, item.screen));
 
   return (
     <div className="min-h-screen bg-canvas md:grid md:grid-cols-[16.5rem_1fr]">
@@ -191,10 +194,10 @@ function Navigation({ items, onNavigate }: { items: MenuItem[]; onNavigate: () =
     <nav aria-label={t('shell.workspace')}>
       <ul className="grid list-none gap-1 p-0">
         {items.map((item) => (
-          <li key={item.path}>
+          <li key={item.screen}>
             <NavLink
-              to={item.path}
-              end={item.path === '/'}
+              to={SCREEN_PATHS[item.screen]}
+              end={item.screen === 'home'}
               onClick={onNavigate}
               className={({ isActive }) =>
                 `group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.95rem] font-medium no-underline transition ${
@@ -212,7 +215,7 @@ function Navigation({ items, onNavigate }: { items: MenuItem[]; onNavigate: () =
                     className={`size-5 ${isActive ? 'text-brand-600' : 'text-muted group-hover:text-brand-600'}`}
                     aria-hidden
                   />
-                  {t(`navigation.${item.key}`)}
+                  {t(`navigation.${item.screen}`)}
                 </>
               )}
             </NavLink>
