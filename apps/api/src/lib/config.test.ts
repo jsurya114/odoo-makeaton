@@ -9,6 +9,18 @@ describe('loadConfig', () => {
   it('accepts a real secret and applies defaults', () => {
     const config = loadConfig({ JWT_SECRET: good });
     expect(config.PORT).toBe(4000);
+    expect(config.WEB_ORIGIN).toBe('http://localhost:5173');
+  });
+
+  it('accepts a web origin and refuses one with a path or trailing slash', () => {
+    expect(loadConfig({ JWT_SECRET: good, WEB_ORIGIN: 'https://rentals.example' }).WEB_ORIGIN).toBe(
+      'https://rentals.example',
+    );
+    expect(() => loadConfig({ JWT_SECRET: good, WEB_ORIGIN: 'https://rentals.example/' })).toThrow(/origin/);
+    expect(() => loadConfig({ JWT_SECRET: good, WEB_ORIGIN: 'https://rentals.example/app' })).toThrow(
+      /origin/,
+    );
+    expect(() => loadConfig({ JWT_SECRET: good, WEB_ORIGIN: 'not a url' })).toThrow();
   });
 
   it('refuses a missing secret', () => {

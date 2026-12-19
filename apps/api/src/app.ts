@@ -7,6 +7,7 @@ import type { Database } from './lib/db.ts';
 import type { RateLimiter } from './lib/rate-limit.ts';
 import type { EventHub } from './lib/sse.ts';
 import { requireAuth, type UserLoader } from './middleware/auth.ts';
+import { allowWebOrigin } from './middleware/cors.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import type { UserFinder } from './modules/auth/auth.queries.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
@@ -35,6 +36,8 @@ import type { RequestsService } from './modules/requests/requests.service.ts';
 
 export interface AppDeps {
   secret: string;
+  /** The web app's origin, the only one given CORS headers. Leave out in tests that do not need CORS. */
+  webOrigin?: string;
   secureCookie: boolean;
   findUser: UserFinder;
   loadUser: UserLoader;
@@ -60,8 +63,10 @@ export interface AppDeps {
 export function createApp(deps?: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
-  // The web app is served from the same origin (a dev proxy or the production server), so no CORS is needed.
   app.set('trust proxy', 'loopback');
+  // The web app usually reaches the API through the same origin (the Vite proxy in dev). When it is
+  // served from its own origin instead, only that origin may call the API from a browser.
+  if (deps?.webOrigin) app.use(allowWebOrigin(deps.webOrigin));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
 
