@@ -5,6 +5,7 @@ import { RequireScreen } from './components/common/RequireScreen';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { BookingBoardPage } from './features/bookings/pages/BookingBoardPage';
 import { DashboardPage } from './features/dashboard/pages/DashboardPage';
+import { SharedReportPage } from './features/dashboard/pages/SharedReportPage';
 import { FarmerNewPage } from './features/farmers/pages/FarmerNewPage';
 import { FarmerProfilePage } from './features/farmers/pages/FarmerProfilePage';
 import { FarmersPage } from './features/farmers/pages/FarmersPage';
@@ -24,6 +25,8 @@ import { SparePartsPage } from './features/workshop/pages/SparePartsPage';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  // A share link opens without a sign-in, outside the shell.
+  { path: '/share/:token', element: <SharedReportPage /> },
   {
     path: '/',
     element: <AppShell />,

@@ -1,18 +1,25 @@
 // The owner's dashboard: today, the last 7 days or a season; profit and use per machine; dues by village.
 // The choices live in the address, so a refresh or a shared link shows the same numbers.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { ChartColumn } from 'lucide-react';
+import { ChartColumn, Share2 } from 'lucide-react';
 import { DASHBOARD_PERIODS, formatDate, type DashboardPeriod, type DashboardRange } from '@dharti/shared';
+import { Drawer } from '../../../components/common/Drawer';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { SelectField } from '../../../components/common/SelectField';
 import { ApiError } from '../../../lib/api-client';
 import { ui } from '../../../lib/ui';
 import { MachineTable } from '../components/MachineTable';
+import { SharePanel } from '../components/SharePanel';
 import { SummaryCards } from '../components/SummaryCards';
 import { VillageDuesTable } from '../components/VillageDuesTable';
-import { useDashboardSummary, type DashboardPeriodFilter } from '../dashboard.api';
+import {
+  useDashboardMachines,
+  useDashboardSummary,
+  useVillageDues,
+  type DashboardPeriodFilter,
+} from '../dashboard.api';
 
 const isPeriod = (value: string | null): value is DashboardPeriod =>
   DASHBOARD_PERIODS.includes(value as DashboardPeriod);
@@ -37,6 +44,9 @@ export function DashboardPage() {
   const machinePage = Math.max(1, Number(params.get('page')) || 1);
   const duesPage = Math.max(1, Number(params.get('duesPage')) || 1);
   const summary = useDashboardSummary(filter);
+  const [isSharing, setSharing] = useState(false);
+  const machines = useDashboardMachines({ ...filter, idleOnly, page: machinePage });
+  const dues = useVillageDues(duesPage);
 
   useEffect(() => {
     document.title = `${t('dashboard.title')} · ${t('app.name')}`;
@@ -63,6 +73,12 @@ export function DashboardPage() {
         title={t('dashboard.title')}
         description={range ? describe(range) : undefined}
         icon={ChartColumn}
+        action={
+          <button type="button" className={ui.secondary} onClick={() => setSharing(true)}>
+            <Share2 className="size-4" aria-hidden />
+            {t('dashboard.share.open')}
+          </button>
+        }
       />
       <div className="grid items-end gap-4 sm:grid-cols-2 lg:max-w-2xl">
         <SelectField
@@ -99,16 +115,18 @@ export function DashboardPage() {
       {data && <SummaryCards summary={data} />}
 
       <MachineTable
-        filter={filter}
+        machines={machines}
         idleOnly={idleOnly}
-        page={machinePage}
         onIdleOnlyChange={(next) => change({ idle: next ? 'true' : null })}
         onPageChange={(next) => change({ page: next > 1 ? String(next) : null })}
       />
       <VillageDuesTable
-        page={duesPage}
+        dues={dues}
         onPageChange={(next) => change({ duesPage: next > 1 ? String(next) : null })}
       />
+      <Drawer open={isSharing} title={t('dashboard.share.title')} onClose={() => setSharing(false)}>
+        {isSharing && <SharePanel />}
+      </Drawer>
     </section>
   );
 }

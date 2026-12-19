@@ -444,7 +444,34 @@
     "noIdle": "No machine was idle in this period.",
     "duesByVillage": "Dues by village",
     "farmersOwing": "Farmers owing",
-    "noDues": "No farmer owes money."
+    "noDues": "No farmer owes money.",
+    "share": {
+      "open": "Share",
+      "title": "Share a read-only report",
+      "help": "Make a link to one report for this season. Anyone with the link can see it, without signing in, until it expires or you revoke it. It shows totals by machine and village, never farmers' names or phone numbers.",
+      "report": "Report",
+      "reports": {
+        "owner_summary": "Season summary",
+        "machine_profit": "Profit by machine",
+        "dues_by_village": "Dues by village"
+      },
+      "days": "Works for (days)",
+      "daysHint": "From 1 to {{count}} days.",
+      "create": "Create and copy link",
+      "newLink": "New link",
+      "copy": "Copy link",
+      "copied": "Link copied. Send it to whoever needs it.",
+      "copyFailed": "Could not copy. Copy the link from the box.",
+      "revoke": "Revoke",
+      "revoked": "Link revoked. It no longer works.",
+      "active": "Links that work now",
+      "none": "No links yet.",
+      "until": "Works until",
+      "pageTitle": "Shared report",
+      "readOnlyUntil": "Read-only, until",
+      "deadTitle": "This link no longer works",
+      "deadHelp": "It has expired or the owner revoked it. Ask for a new link."
+    }
   },
   "workshop": {
     "title": "Workshop",
