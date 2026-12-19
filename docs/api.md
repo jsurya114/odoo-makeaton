@@ -1,10 +1,10 @@
 # API reference
 
-| Field | Value |
-|---|---|
-| Version | 0.1 |
-| Owner | Each route's author |
-| Last updated | 19 December 2026 |
+| Field             | Value                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Version           | 0.1                                                                                                                                                     |
+| Owner             | Each route's author                                                                                                                                     |
+| Last updated      | 19 December 2026                                                                                                                                        |
 | Related documents | [Engineering standards §6–§8](engineering-standards.md#6-backend-and-api) · [Documentation rules §5](documentation-rules.md#5-api-documentation-format) |
 
 Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and `GET /health` needs the auth cookie.
@@ -18,7 +18,29 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 
 ## Route map
 
-| Method | Path | Auth | Refs |
-|---|---|---|---|
+| Method | Path          | Auth | Refs      |
+| ------ | ------------- | ---- | --------- |
+| POST   | `/auth/login` | No   | Issue #15 |
+| GET    | `/auth/me`    | Yes  | Issue #15 |
+
+### POST /auth/login
+
+Create a session for an active staff account. **Auth:** none. Refs: issue #15.
+
+**Request**
+
+Staff accounts send `{ "phone": "9000000001", "password": "…" }`. Operators send `{ "phone": "9000000001", "pin": "…" }`. The client does not send a role; the server loads it from the account record.
+
+**Response `200`:** `{ "user": { "id": "1", "fullName": "…", "role": "office" } }` and an httpOnly, SameSite=Lax session cookie.
+
+**Errors:** `400` invalid credentials fields · `401` credentials not accepted · `429` too many attempts
+
+### GET /auth/me
+
+Return the current active account for the session cookie. **Auth:** required. Refs: issue #15.
+
+**Response `200`:** `{ "user": { "id": "1", "fullName": "…", "role": "office" } }`
+
+**Errors:** `401` no valid session
 
 Add each route here and below it in the same commit that adds the route.
