@@ -130,10 +130,10 @@ JOIN machine m            ON m.id = js.machine_id
 JOIN partner_equipment pe ON pe.id = m.partner_equipment_id;
 
 CREATE VIEW partner_wallet AS
-SELECT p.user_id                                       AS partner_id,
-       coalesce(earned.amount, 0)                      AS earned,
-       coalesce(paid.amount, 0)                        AS paid_out,
-       coalesce(earned.amount, 0) - coalesce(paid.amount, 0) AS balance
+SELECT p.user_id                                                        AS partner_id,
+       coalesce(earned.amount, 0)::numeric(12,2)                         AS earned,
+       coalesce(paid.amount, 0)::numeric(12,2)                           AS paid_out,
+       (coalesce(earned.amount, 0) - coalesce(paid.amount, 0))::numeric(12,2) AS balance
 FROM partner p
 LEFT JOIN (SELECT partner_id, sum(partner_amount) AS amount FROM partner_wallet_line GROUP BY partner_id) earned
        ON earned.partner_id = p.user_id
