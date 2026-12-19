@@ -2,12 +2,12 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.5 |
+| Version | 0.6 |
 | Owner | Database owner (Jasil M) |
 | Last updated | 19 December 2026 |
 | Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql) and [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql) and [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql) and [`0005_booking_edge_cases.sql`](../db/migrations/0005_booking_edge_cases.sql): 34 tables and 11 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 60 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), and [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql): 35 tables and 12 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 68 check cases.
 
 This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
 
@@ -31,9 +31,9 @@ flowchart LR
 
 ## Entity relationship diagram
 
-This diagram describes migrations `0001` to `0005`. Migrations `0003` to `0005` add no tables or foreign keys; see [Migration 0003](#migration-0003-service-hours-and-travel) and [Migration 0005](#migration-0005-edge-cases-from-the-field). The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included.
+This diagram describes migrations `0001` to `0006`. Migrations `0003`, `0004`, and `0006` add no tables or foreign keys; see [Migration 0003](#migration-0003-service-hours-and-travel), [Migration 0005](#migration-0005-the-operator-in-the-field), and [Migration 0006](#migration-0006-edge-cases-from-the-field). The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included.
 
-All 34 tables and all 62 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migrations for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
+All 35 tables and all 65 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migrations for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
 
 ### Reading the diagram
 
@@ -171,6 +171,12 @@ erDiagram
         bigint job_card_id FK
         bigint filled_by FK
     }
+    field_cash {
+        bigint id PK
+        bigint job_card_id FK
+        bigint collected_by FK
+        bigint handed_over_to FK
+    }
     tool_checkout {
         bigint id PK
         integer tool_id FK
@@ -296,6 +302,9 @@ erDiagram
     machine ||..o{ fuel_log : "machine_id"
     job_card |o..o{ fuel_log : "job_card_id"
     app_user ||..o{ fuel_log : "filled_by"
+    job_card ||..o{ field_cash : "job_card_id"
+    app_user ||..o{ field_cash : "collected_by"
+    app_user |o..o{ field_cash : "handed_over_to"
     tool ||..o{ tool_checkout : "tool_id"
     farmer ||..o{ tool_checkout : "farmer_id"
     booking |o..o{ tool_checkout : "booking_id"
@@ -373,6 +382,7 @@ Views calculate values from the tables above and do not introduce foreign-key re
 | `machine_diesel_check` | `machine`, `fuel_log` | Weekly fuel totals and meter-based consumption ratio |
 | `machine_profit` | `machine`, `invoice`, `invoice_line`, `job_card`, `fuel_log`, `maintenance_event`, `spare_part_movement`, `expense` | All-time billed income, running costs, profit, and meter hours per machine |
 | `operator_hours` | `job_card` | Daily meter and clock hours per operator |
+| `operator_job` | `operator_schedule`, `booking`, `farmer`, `field`, `village`, `rental_service`, `machine_schedule`, `machine`, `machine_type`, `job_card` | One row per job on an operator's calendar, with the farmer, field, machine and job-card state (migration `0005`) |
 
 ## Migration 0003: service hours and travel
 
@@ -397,15 +407,19 @@ Views calculate values from the tables above and do not introduce foreign-key re
 
 **Rule for the booking service:** write the operator's job block with the same `starts_at` (departure) and `ends_at` as the machine block.
 
-## Migration 0005: edge cases from the field
+## Migration 0005: the operator in the field
 
-[`0005_booking_edge_cases.sql`](../db/migrations/0005_booking_edge_cases.sql) covers [issue #4](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/4). The mechanic role was already removed in `0002`; cash collected by operators is the job-cards module's `field_cash` table.
+[`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql) adds the `operator_job` view for an operator's calendar and the `field_cash` table for cash collected on site. A handover must name its recipient and cannot precede collection. Cash stays separate from a farmer payment until the office receives it.
+
+## Migration 0006: edge cases from the field
+
+[`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql) covers [issue #4](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/4). The mechanic role was already removed in `0002`.
 
 | Object | Kind | Rule it enforces |
 |---|---|---|
 | `rental_service.minimum_charge` | Column | The smallest bill for one job of the service, for tiny fields; `0` means none. Values are in [`0005_minimum_charge.sql`](../db/seeds/0005_minimum_charge.sql). |
-| `booking_takes_minimum_charge` | `BEFORE INSERT` trigger on `booking` | Copies the service's minimum into `booking.minimum_charge`, whatever the caller sends, so later changes to the service do not move old bills |
-| `job_card_billable.billable_amount` | View column | `greatest(round(billable_quantity × quoted_rate, 2), minimum_charge)`. A 0.3-hour job at ₹1,000 an hour bills ₹1,000. |
+| `booking_takes_minimum_charge` | `BEFORE INSERT OR UPDATE` trigger on `booking` | Copies the service's minimum when a booking is created or its service changes; otherwise preserves the stored snapshot, so caller updates and later service price changes do not move old bills |
+| `job_card_billable.billable_amount` | View column | `greatest(round(billable_quantity × quoted_rate, 2), minimum_charge)`. A 0.3-hour job at ₹1,000 an hour bills ₹1,000; invoice creation adds the SQL-calculated minimum adjustment as a separate line. |
 | `booking.booked_by_name`, `booked_by_phone` | Columns | Who booked for the farmer (sarpanch, son, neighbour). `booked_by_is_named`: a phone needs a name. The phone must be a valid mobile. |
 | `job_card.farmer_disputed_at` | Column | When the farmer refused to confirm. A disputed card is not billed until the farmer confirms; the dispute and its note stay on the card. |
 | `dispute_is_explained`, `dispute_needs_finished_job`, `confirm_after_dispute` | Checks on `job_card` | A dispute needs the farmer's reason and a finished job; a confirmation can only come after the dispute |

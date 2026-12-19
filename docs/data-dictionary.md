@@ -24,7 +24,7 @@ This document lists every table, column, rule and index in the database. It is *
 
 ## Contents
 
-- [Summary](#summary): 34 tables, 11 views, 21 enumerated types
+- [Summary](#summary): 35 tables, 12 views, 21 enumerated types
 - [People and places](#people-and-places)
 - [Requests, bookings and seasons](#requests-bookings-and-seasons)
 - [Fleet, services and rates](#fleet-services-and-rates)
@@ -47,7 +47,7 @@ This document lists every table, column, rule and index in the database. It is *
 | Requests, bookings and seasons | [season](#season), [booking_request](#booking-request), [booking](#booking) |
 | Fleet, services and rates | [machine_type](#machine-type), [machine](#machine), [rental_service](#rental-service), [service_requirement](#service-requirement), [rate_card](#rate-card) |
 | Scheduling | [machine_schedule](#machine-schedule), [operator_schedule](#operator-schedule) |
-| Field work | [job_card](#job-card), [fuel_log](#fuel-log) |
+| Field work | [job_card](#job-card), [fuel_log](#fuel-log), [field_cash](#field-cash) |
 | Tools | [tool](#tool), [tool_checkout](#tool-checkout) |
 | Maintenance and parts | [maintenance_event](#maintenance-event), [spare_part](#spare-part), [spare_part_movement](#spare-part-movement) |
 | Billing and payments | [invoice](#invoice), [invoice_line](#invoice-line), [payment](#payment) |
@@ -586,6 +586,35 @@ A diesel fill for a machine, optionally tied to a job.
 |---|---|
 | `fuel_log_machine_idx` | `USING btree (machine_id, filled_at)` |
 
+### field_cash
+
+Cash an operator took from a farmer on site, recorded against the job card. Open until an office user marks it handed over.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | `bigint` | NOT NULL | `generated always` | PK |
+| `job_card_id` | `bigint` | NOT NULL |  | FK → job_card.id |
+| `amount` | `numeric(12,2)` | NOT NULL |  |  |
+| `collected_by` | `bigint` | NOT NULL |  | FK → app_user.id |
+| `collected_at` | `timestamp with time zone` | NOT NULL | `now()` |  |
+| `handed_over_at` | `timestamp with time zone` | null |  |  |
+| `handed_over_to` | `bigint` | null |  | FK → app_user.id |
+
+**Rules**
+
+| Name | Kind | Definition |
+|---|---|---|
+| `field_cash_amount_check` | Check | `CHECK ((amount > (0)::numeric))` |
+| `handover_after_collection` | Check | `CHECK (((handed_over_at IS NULL) OR (handed_over_at >= collected_at)))` |
+| `handover_is_complete` | Check | `CHECK (((handed_over_at IS NULL) = (handed_over_to IS NULL)))` |
+
+**Indexes**
+
+| Name | Definition |
+|---|---|
+| `field_cash_job_card_idx` | `USING btree (job_card_id)` |
+| `field_cash_open_idx` | `USING btree (collected_at) WHERE (handed_over_at IS NULL)` |
+
 ## Tools
 
 Small tools that leave with the farmer.
@@ -1036,6 +1065,7 @@ Views calculate values from the tables, so balances, stock and profit are never 
 | `machine_service_budget` | Engine hours left before service for each engine machine, counting hours already booked (migration 0003). | `machine_id`, `code`, `service_interval_hours`, `hours_since_service`, `planned_hours`, `hours_left` |
 | `machine_service_due` | Which machines are due or overdue for service by engine hours. | `machine_id`, `code`, `machine_type`, `engine_hours`, `last_service_engine_hours`, `service_interval_hours`, `hours_since_service`, `hours_overdue`, `is_due` |
 | `operator_hours` | Meter and clock hours per operator per day. | `operator_id`, `work_date`, `meter_hours`, `clock_hours` |
+| `operator_job` | One row per job on an operator's calendar, with farmer, field, machine and job card state, for the phone screen. | `operator_id`, `booking_id`, `starts_at`, `ends_at`, `farmer_id`, `farmer_name`, `farmer_phone`, `field_label`, `area_acres`, `village_name`, `village_name_hi`, `service_name`, `service_name_hi`, `billing_unit`, `machine_id`, `machine_code`, `machine_engine_hours`, `job_card_id`, `job_started_at`, `job_ended_at`, `job_confirmed_at` |
 | `spare_part_stock` | Stock on hand for each part and whether it is below its reorder level. | `spare_part_id`, `part_no`, `name`, `machine_type_id`, `on_hand`, `reorder_level`, `needs_reorder` |
 | `tool_checkout_settlement` | Late days, late fee, damage charge, deposit refund and any shortfall for each tool loan. | `tool_checkout_id`, `tool_id`, `farmer_id`, `due_back_at`, `returned_at`, `is_overdue_now`, `late_days`, `late_fee`, `damage_charge`, `deposit_amount`, `refund_due`, `shortfall_to_khata` |
 

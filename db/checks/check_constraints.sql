@@ -334,7 +334,25 @@ SELECT pg_temp.expect_error('Travel must fit inside its block', $q$
     SELECT m.id, 'job', (SELECT max(id) FROM booking), '2026-06-30 06:00+05:30', '2026-06-30 07:00+05:30', 90
     FROM machine m WHERE m.code = 'TR-06' $q$, '23514');
 
--- ---------- Edge cases from the field (migration 0005) ----------
+-- ---------- Cash collected in the field (migration 0005) ----------
+SELECT pg_temp.expect_error('Field cash must be more than zero', $q$
+    INSERT INTO field_cash (job_card_id, amount, collected_by)
+    SELECT (SELECT max(id) FROM job_card), 0, id FROM app_user WHERE phone = '9000000002' $q$, '23514');
+
+SELECT pg_temp.expect_error('A handover must name who received the cash', $q$
+    INSERT INTO field_cash (job_card_id, amount, collected_by, handed_over_at)
+    SELECT (SELECT max(id) FROM job_card), 500, id, now() FROM app_user WHERE phone = '9000000002' $q$, '23514');
+
+SELECT pg_temp.expect_error('Cash cannot be handed over before it was collected', $q$
+    INSERT INTO field_cash (job_card_id, amount, collected_by, collected_at, handed_over_at, handed_over_to)
+    SELECT (SELECT max(id) FROM job_card), 500, o.id, now(), now() - interval '1 hour', s.id
+    FROM app_user o, app_user s WHERE o.phone = '9000000002' AND s.phone = '9000000001' $q$, '23514');
+
+SELECT pg_temp.expect_ok('Cash collected on site is recorded against the job card', $q$
+    INSERT INTO field_cash (job_card_id, amount, collected_by)
+    SELECT (SELECT max(id) FROM job_card), 500, id FROM app_user WHERE phone = '9000000002' $q$);
+
+-- ---------- Edge cases from the field (migration 0006) ----------
 SELECT pg_temp.expect_error('Nobody can be given the old mechanic role', $q$
     INSERT INTO app_user (full_name, phone, role, password_hash)
     VALUES ('Mechanic Test', '9000000004', 'mechanic', 'test-hash') $q$, '22P02');
@@ -455,7 +473,8 @@ SELECT pg_temp.expect_error('A UPI payment with no reference at all is refused',
 SELECT CASE WHEN passed THEN 'PASS' ELSE 'FAIL' END AS result, test, detail FROM check_result;
 
 \echo '== Bill follows the job card (expect 3.5 billable hours = ₹3,500; the 0.3-hour tiny field bills the ₹1,000 minimum) =='
-SELECT billing_unit, meter_hours, downtime_hours, billable_quantity, quoted_rate, minimum_charge, billable_amount
+SELECT billing_unit, meter_hours, downtime_hours, billable_quantity, quoted_rate, minimum_charge,
+       minimum_charge_adjustment, billable_amount
 FROM job_card_billable ORDER BY job_card_id;
 
 \echo '== Deposit settlement (expect 3 late days, ₹900 late fee, ₹400 damage, ₹0 refund, ₹300 to khata) =='

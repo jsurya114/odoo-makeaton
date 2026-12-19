@@ -37,6 +37,7 @@ const AREAS = [
   ['Field work', 'What happened in the field.', {
     job_card: "The operator's record of one job: start and end meter readings, stuck time, area covered, finished-field photo and the farmer's confirmation. Billing is calculated from it.",
     fuel_log: 'A diesel fill for a machine, optionally tied to a job.',
+    field_cash: 'Cash an operator took from a farmer on site, recorded against the job card. Open until an office user marks it handed over.',
   }],
   ['Tools', 'Small tools that leave with the farmer.', {
     tool: 'One tool that can be checked out, such as a sprayer or a pump.',
@@ -76,6 +77,7 @@ const VIEWS = {
   machine_service_budget: 'Engine hours left before service for each engine machine, counting hours already booked (migration 0003).',
   machine_service_due: 'Which machines are due or overdue for service by engine hours.',
   operator_hours: 'Meter and clock hours per operator per day.',
+  operator_job: "One row per job on an operator's calendar, with farmer, field, machine and job card state, for the phone screen.",
   spare_part_stock: 'Stock on hand for each part and whether it is below its reorder level.',
   tool_checkout_settlement: 'Late days, late fee, damage charge, deposit refund and any shortfall for each tool loan.',
 };

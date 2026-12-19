@@ -1,5 +1,5 @@
 -- =====================================================================
--- 0005: edge cases from the field (issue #4)
+-- 0006: edge cases from the field (issue #4)
 --
 --   1. Minimum charge: a tiny field still pays for the trip. Each service
 --      has a minimum charge; a booking keeps the value it had when booked
@@ -62,6 +62,7 @@ SELECT jc.id AS job_card_id,
        round(jc.downtime_minutes / 60.0, 2)      AS downtime_hours,
        q.billable_quantity,
        b.minimum_charge,
+       greatest(b.minimum_charge - round(q.billable_quantity * b.quoted_rate, 2), 0) AS minimum_charge_adjustment,
        greatest(round(q.billable_quantity * b.quoted_rate, 2), b.minimum_charge) AS billable_amount
 FROM job_card jc
 JOIN booking b         ON b.id = jc.booking_id
