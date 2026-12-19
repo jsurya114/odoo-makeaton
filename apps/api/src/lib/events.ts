@@ -17,7 +17,8 @@ const MAX_PAYLOAD_BYTES = 7000;
 
 export async function publish(db: Kysely<Database>, event: LiveEvent): Promise<void> {
   const payload = JSON.stringify(event);
-  if (Buffer.byteLength(payload) > MAX_PAYLOAD_BYTES) throw new Error('Event payload is too large; send ids only');
+  if (Buffer.byteLength(payload) > MAX_PAYLOAD_BYTES)
+    throw new Error('Event payload is too large; send ids only');
   await sql`SELECT pg_notify(${EVENT_CHANNEL}, ${payload})`.execute(db);
 }
 

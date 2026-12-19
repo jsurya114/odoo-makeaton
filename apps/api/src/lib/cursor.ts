@@ -22,18 +22,28 @@ export function decodeCursor(cursor: string | undefined): CursorPosition | undef
   try {
     const [at, id] = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')) as unknown[];
     // A cursor is only ever compared in SQL as a timestamp and a number, never put in the text of a query.
-    if (typeof at === 'string' && at.length <= 40 && typeof id === 'number' && Number.isSafeInteger(id)) return { at, id };
+    if (typeof at === 'string' && at.length <= 40 && typeof id === 'number' && Number.isSafeInteger(id))
+      return { at, id };
   } catch {
     // Falls through to the same refusal as any other bad cursor.
   }
-  throw new HttpError(400, 'That page marker is not valid. Reload the list', { cursor: 'That page marker is not valid' }, 'BAD_CURSOR');
+  throw new HttpError(
+    400,
+    'That page marker is not valid. Reload the list',
+    { cursor: 'That page marker is not valid' },
+    'BAD_CURSOR',
+  );
 }
 
 /**
  * Turns the rows of a query that asked for limit + 1 rows into a page. The extra row only proves there is
  * a next page; it is not sent.
  */
-export function toCursorPage<T>(rows: T[], limit: number, positionOf: (row: T) => CursorPosition): CursorPageResult<T> {
+export function toCursorPage<T>(
+  rows: T[],
+  limit: number,
+  positionOf: (row: T) => CursorPosition,
+): CursorPageResult<T> {
   if (rows.length <= limit) return { items: rows, nextCursor: null };
   const items = rows.slice(0, limit);
   return { items, nextCursor: encodeCursor(positionOf(items[items.length - 1]!)) };

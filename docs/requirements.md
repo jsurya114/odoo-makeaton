@@ -53,9 +53,9 @@ existence alone does not mark a requirement done.
 
 | ID | Requirement | Acceptance outcome | Owner | Status |
 |---|---|---|---|---|
-| PS-16 | Check tools out and back in, recording condition both times | Staff know the current holder and cannot issue the same tool to another farmer while it is out | C | todo |
-| PS-17 | Calculate late charges and settle the deposit against damage | Late days and damage appear separately, with the remaining refund or amount owed calculated correctly | C | todo |
-| PS-18 | Identify overdue tools and contact farmers | Staff can find tools past their due time and generate a reminder for the holder | C | todo |
+| PS-16 | Check tools out and back in, recording condition both times | Staff know the current holder and cannot issue the same tool to another farmer while it is out | C | doing |
+| PS-17 | Calculate late charges and settle the deposit against damage | Late days and damage appear separately, with the remaining refund or amount owed calculated correctly | C | doing |
+| PS-18 | Identify overdue tools and contact farmers | Staff can find tools past their due time and generate a reminder for the holder | C | doing |
 
 ## 5. The wheat harvest in March
 

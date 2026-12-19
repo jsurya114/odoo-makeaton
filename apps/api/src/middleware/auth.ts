@@ -30,7 +30,11 @@ declare module 'express-serve-static-core' {
 
 export function createUserLoader(db: Kysely<Database>): UserLoader {
   return async (id) => {
-    const row = await db.selectFrom('app_user').select(['id', 'role', 'is_active']).where('id', '=', id).executeTakeFirst();
+    const row = await db
+      .selectFrom('app_user')
+      .select(['id', 'role', 'is_active'])
+      .where('id', '=', id)
+      .executeTakeFirst();
     return row ? { id: Number(row.id), role: String(row.role), isActive: Boolean(row.is_active) } : undefined;
   };
 }
