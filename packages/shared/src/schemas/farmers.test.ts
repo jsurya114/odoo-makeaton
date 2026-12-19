@@ -1,7 +1,7 @@
 // Tests for the farmer and field input rules shared by the API and the forms.
 
 import { describe, expect, it } from 'vitest';
-import { farmerCreateSchema, fieldCreateSchema } from './farmers.ts';
+import { farmerCreateSchema, farmerListQuerySchema, fieldCreateSchema } from './farmers.ts';
 
 const ramesh = { fullName: '  Ramesh Patel ', phone: '9000000001', villageId: 4 };
 
@@ -155,5 +155,25 @@ describe('fieldCreateSchema', () => {
   it('refuses a missing field name', () => {
     const result = fieldCreateSchema.safeParse({ ...nearTheCanal, label: '' });
     expect(firstMessage(result)).toBe('Give the field a name, e.g. “Near the canal”');
+  });
+});
+
+describe('farmerListQuerySchema', () => {
+  it('defaults to the first page of 20, sorted by name', () => {
+    expect(farmerListQuerySchema.parse({})).toEqual({ page: 1, pageSize: 20, sort: 'name' });
+  });
+
+  it('reads the filters a browser sends as text', () => {
+    const query = farmerListQuerySchema.parse({ q: ' ramesh ', villageId: '4', page: '2', sort: 'newest' });
+    expect(query).toMatchObject({ q: 'ramesh', villageId: 4, page: 2, sort: 'newest' });
+  });
+
+  it.each([
+    ['a page size over the cap', { pageSize: '101' }],
+    ['a one-letter search', { q: 'a' }],
+    ['a sort column that is not on the list', { sort: 'phone' }],
+    ['a village that is not a number', { villageId: 'x' }],
+  ])('refuses %s', (_name, query) => {
+    expect(farmerListQuerySchema.safeParse(query).success).toBe(false);
   });
 });
