@@ -1,0 +1,181 @@
+// Job card rules (PS-11 to PS-13): an operator starts only a job on their own calendar, finishes it once with
+// the meter, stuck time and area, adds a finished-field photo, and the farmer confirms or disputes on the
+// operator's phone. The database holds the hard rules (meters in order, stuck time explained, evidence before
+// confirmation); this service gives each of them a clear answer and a status.
+
+import path from 'node:path';
+import type {
+  JobCardDisputeInput,
+  JobCardFinishInput,
+  JobCardItem,
+  JobCardStartInput,
+  JobListQuery,
+  OperatorJob,
+  PageResult,
+  UserRole,
+} from '@dharti/shared';
+import { createPageResult } from '@dharti/shared';
+import type { Notifier } from '../../lib/events.ts';
+import { HttpError } from '../../lib/http-error.ts';
+import { logger } from '../../lib/logger.ts';
+import { resolveMoment } from '../../lib/moment.ts';
+import { CONTENT_TYPES, detectImage, type ImageKind, type PhotoStorage } from '../../lib/uploads.ts';
+import type { JobCardsStore, OwnedJobCard } from './job-cards.queries.ts';
+
+export const JOB_CARD_CHANGED = 'job-card.changed';
+
+const START_TIME = { field: 'startedAt', code: 'BAD_START_TIME', subject: 'start' };
+const END_TIME = { field: 'endedAt', code: 'BAD_END_TIME', subject: 'end' };
+const PHOTO_FOLDER = 'job-cards';
+
+export interface Actor {
+  id: number;
+  role: UserRole;
+}
+
+export interface PhotoFile {
+  path: string;
+  contentType: string;
+}
+
+export interface JobCardsService {
+  listJobs(actor: Actor, query: JobListQuery): Promise<PageResult<OperatorJob>>;
+  start(actor: Actor, input: JobCardStartInput): Promise<JobCardItem>;
+  get(actor: Actor, id: number): Promise<JobCardItem>;
+  finish(actor: Actor, id: number, input: JobCardFinishInput): Promise<JobCardItem>;
+  savePhoto(actor: Actor, id: number, bytes: Buffer): Promise<JobCardItem>;
+  photoFile(actor: Actor, id: number): Promise<PhotoFile>;
+  confirm(actor: Actor, id: number): Promise<JobCardItem>;
+  dispute(actor: Actor, id: number, input: JobCardDisputeInput): Promise<JobCardItem>;
+}
+
+/** "1204.5" becomes 12045, so readings compare exactly. */
+const toTenths = (reading: string): number => Math.round(Number(reading) * 10);
+
+const handled = (code: string, message: string) => new HttpError(409, message, undefined, code);
+
+export function createJobCardsService(
+  store: JobCardsStore,
+  storage: PhotoStorage,
+  notify: Notifier,
+  now: () => Date = () => new Date(),
+): JobCardsService {
+  // The change is already saved when we announce it, so a failed announcement is logged, not returned.
+  async function announce(card: { id: number; bookingId: number }): Promise<void> {
+    try {
+      await notify({ name: JOB_CARD_CHANGED, data: { id: card.id, bookingId: card.bookingId } });
+    } catch (error) {
+      logger.warn('Could not announce a job card change', { id: card.id, error: String(error) });
+    }
+  }
+
+  const present = ({ photoPath: _photoPath, ...item }: OwnedJobCard): JobCardItem => item;
+
+  // An operator sees only their own cards; for anyone else's the answer is "not found", never "not yours".
+  async function load(actor: Actor, id: number): Promise<OwnedJobCard> {
+    const card = await store.findCard(id);
+    if (!card || (actor.role === 'operator' && card.operatorId !== actor.id)) throw new HttpError(404, 'Job card not found');
+    return card;
+  }
+
+  async function reload(actor: Actor, id: number): Promise<JobCardItem> {
+    const card = await load(actor, id);
+    await announce(card);
+    return present(card);
+  }
+
+  return {
+    async listJobs(actor, query) {
+      // An operator can only ever ask for their own day, whatever operatorId they send.
+      const filter = { operatorId: actor.role === 'operator' ? actor.id : query.operatorId, date: query.date };
+      const [items, total] = await Promise.all([store.listJobs(filter, query), store.countJobs(filter)]);
+      return createPageResult(items, total, query);
+    },
+
+    async start(actor, input) {
+      const job = await store.findJobForStart(input.bookingId);
+      if (!job || job.operatorId !== actor.id) throw new HttpError(404, 'Job not found');
+      if (job.jobCardId !== null) throw handled('JOB_STARTED', 'This job has already been started');
+      const id = await store.insertCard({
+        bookingId: input.bookingId,
+        machineId: job.machineId,
+        operatorId: actor.id,
+        startedAt: resolveMoment(input.startedAt, now(), START_TIME),
+        hourMeterStart: input.hourMeterStart,
+      });
+      return reload(actor, id);
+    },
+
+    async get(actor, id) {
+      return present(await load(actor, id));
+    },
+
+    async finish(actor, id, input) {
+      const card = await load(actor, id);
+      if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      if (card.endedAt) throw handled('JOB_FINISHED', 'This job has already been finished');
+      const endedAt = resolveMoment(input.endedAt, now(), END_TIME);
+      if (endedAt <= new Date(card.startedAt)) {
+        const message = 'The end time must be after the start time';
+        throw new HttpError(400, message, { endedAt: message }, 'BAD_END_TIME');
+      }
+      // Meters have one decimal, so compare in tenths. Several database checks fail when the end is below the
+      // start; this names the real mistake instead of whichever check the database happens to report first.
+      if (toTenths(input.hourMeterEnd) < toTenths(card.hourMeterStart)) {
+        const message = 'The end reading cannot be lower than the start reading';
+        throw new HttpError(400, message, { hourMeterEnd: message }, 'METER_ORDER');
+      }
+      const saved = await store.finishCard(id, {
+        endedAt,
+        hourMeterEnd: input.hourMeterEnd,
+        downtimeMinutes: input.downtimeMinutes,
+        downtimeReason: input.downtimeMinutes > 0 ? (input.downtimeReason ?? null) : null,
+        areaCoveredAcres: input.areaCoveredAcres,
+      });
+      if (!saved) throw handled('JOB_FINISHED', 'This job has already been finished');
+      return reload(actor, id);
+    },
+
+    async savePhoto(actor, id, bytes) {
+      const card = await load(actor, id);
+      if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      // What the file really is comes from its first bytes, never from the name or type the phone sent.
+      const kind = detectImage(bytes);
+      if (!kind) {
+        const message = 'The photo must be a JPEG, PNG or WebP image';
+        throw new HttpError(400, message, { photo: message }, 'BAD_PHOTO');
+      }
+      const stored = await storage.save(PHOTO_FOLDER, String(id), bytes, kind);
+      if (!(await store.setPhotoPath(id, stored))) {
+        await storage.remove(stored);
+        throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      }
+      // The replaced photo is no longer referenced by anything. Failing to delete it must not fail the upload.
+      if (card.photoPath) await storage.remove(card.photoPath).catch((error: unknown) => logger.warn('Could not remove an old photo', { id, error: String(error) }));
+      return reload(actor, id);
+    },
+
+    async photoFile(actor, id) {
+      const card = await load(actor, id);
+      const file = card.photoPath ? storage.resolve(card.photoPath) : null;
+      if (!card.photoPath || !file) throw new HttpError(404, 'No photo for this job card');
+      const kind = path.extname(card.photoPath).slice(1) as ImageKind;
+      return { path: file, contentType: CONTENT_TYPES[kind] ?? 'application/octet-stream' };
+    },
+
+    async confirm(actor, id) {
+      const card = await load(actor, id);
+      if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      // The database refuses confirmation until the job has end readings and a photo (confirm_needs_evidence).
+      if (!(await store.confirmCard(id))) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      return reload(actor, id);
+    },
+
+    async dispute(actor, id, input) {
+      const card = await load(actor, id);
+      if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      if (!(await store.disputeCard(id, input.note))) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      return reload(actor, id);
+    },
+  };
+}

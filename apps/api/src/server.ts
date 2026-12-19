@@ -6,11 +6,18 @@ import { createDb } from './lib/db.ts';
 import { publish, startEventListener, type Notifier } from './lib/events.ts';
 import { logger } from './lib/logger.ts';
 import { createRateLimiter } from './lib/rate-limit.ts';
+import { createPhotoStorage } from './lib/uploads.ts';
 import { createEventHub } from './lib/sse.ts';
 import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
 import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
+import { createFieldCashStore } from './modules/field-cash/field-cash.queries.ts';
+import { createFieldCashService } from './modules/field-cash/field-cash.service.ts';
+import { createFuelStore } from './modules/fuel/fuel.queries.ts';
+import { createFuelService } from './modules/fuel/fuel.service.ts';
+import { createJobCardsStore } from './modules/job-cards/job-cards.queries.ts';
+import { createJobCardsService } from './modules/job-cards/job-cards.service.ts';
 import { createOutboxStore } from './modules/outbox/outbox.queries.ts';
 import { createOutboxService } from './modules/outbox/outbox.service.ts';
 import { createRequestsStore } from './modules/requests/requests.queries.ts';
@@ -25,6 +32,8 @@ startEventListener(config.DATABASE_URL, hub);
 const notify: Notifier = (event) => publish(db, event);
 const farmers = createFarmersService(createFarmersStore(db), notify);
 
+const jobCards = createJobCardsService(createJobCardsStore(db), createPhotoStorage(config.UPLOAD_DIR), notify);
+
 const app = createApp({
   secret: config.JWT_SECRET,
   secureCookie: process.env.NODE_ENV === 'production',
@@ -36,6 +45,9 @@ const app = createApp({
   farmers,
   outbox: createOutboxService(createOutboxStore(db), notify),
   requests: createRequestsService(createRequestsStore(db), farmers, notify),
+  jobCards,
+  fieldCash: createFieldCashService(createFieldCashStore(db), jobCards, notify),
+  fuel: createFuelService(createFuelStore(db), jobCards, notify),
 });
 
 app.listen(config.PORT, () => {

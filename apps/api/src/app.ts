@@ -11,7 +11,13 @@ import { authRouter } from './modules/auth/auth.routes.ts';
 import { eventsRouter } from './modules/events/events.routes.ts';
 import { farmersRouter } from './modules/farmers/farmers.routes.ts';
 import type { FarmersService } from './modules/farmers/farmers.service.ts';
+import { fieldCashRouter } from './modules/field-cash/field-cash.routes.ts';
+import type { FieldCashService } from './modules/field-cash/field-cash.service.ts';
+import { fuelRouter } from './modules/fuel/fuel.routes.ts';
+import type { FuelService } from './modules/fuel/fuel.service.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
+import { jobCardsRouter } from './modules/job-cards/job-cards.routes.ts';
+import type { JobCardsService } from './modules/job-cards/job-cards.service.ts';
 import { outboxRouter } from './modules/outbox/outbox.routes.ts';
 import type { OutboxService } from './modules/outbox/outbox.service.ts';
 import { requestsRouter } from './modules/requests/requests.routes.ts';
@@ -29,6 +35,9 @@ export interface AppDeps {
   farmers?: FarmersService;
   outbox?: OutboxService;
   requests?: RequestsService;
+  jobCards?: JobCardsService;
+  fieldCash?: FieldCashService;
+  fuel?: FuelService;
 }
 
 /** Without deps only /api/health is mounted, which is enough for tests of the error handling. */
@@ -48,6 +57,9 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
     if (deps.outbox) app.use('/api', outboxRouter(deps.outbox, authenticate));
     if (deps.requests) app.use('/api', requestsRouter(deps.requests, authenticate));
+    if (deps.jobCards) app.use('/api', jobCardsRouter(deps.jobCards, authenticate));
+    if (deps.fieldCash) app.use('/api', fieldCashRouter(deps.fieldCash, authenticate));
+    if (deps.fuel) app.use('/api', fuelRouter(deps.fuel, authenticate));
     // Feature modules are mounted here as they land.
   }
 
