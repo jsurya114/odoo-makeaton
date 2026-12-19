@@ -50,7 +50,7 @@ PostgreSQL is the core of the application. It enforces the rules that must never
 | Live updates | Postgres `LISTEN/NOTIFY` → Server-Sent Events | Every open booking board updates within a second; one-way, so no WebSocket server |
 | Auth | bcrypt, JWT in an httpOnly cookie | Staff use a password; operators use phone and PIN; farmers never log in |
 | Files | multer to a local `uploads/` folder | Job card photos without a cloud service |
-| Web | React 19, Vite, TypeScript, React Router | One app for office, owner and operators |
+| Web | React 19, Vite, TypeScript, React Router | One app for staff, owner and operators |
 | Server state | TanStack Query | The client cache, refreshed by SSE events ([§8](#8-caching)) |
 | UI | Tailwind 4, shadcn/ui, Recharts | Consistent, accessible parts we own in the repo |
 | Forms | react-hook-form + Zod resolver | Shared schemas give identical messages |
