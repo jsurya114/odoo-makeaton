@@ -7,11 +7,11 @@
 | Last updated | 19 December 2026 |
 | Related documents | [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql): 34 tables and 10 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 17 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql) and [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql): 34 tables and 11 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 37 check cases.
 
 ## Entity relationship diagram
 
-This diagram describes migrations `0001` and `0002`. The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included. The remaining changes in [issue #4](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/4) require later migrations.
+This diagram describes migrations `0001` to `0003`. Migration `0003` adds no tables or foreign keys; see [Migration 0003](#migration-0003-service-hours-and-travel). The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included. The remaining changes in [issue #4](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/4) require later migrations.
 
 All 34 tables and all 62 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migrations for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
 
@@ -345,6 +345,29 @@ Views calculate values from the tables above and do not introduce foreign-key re
 | `machine_diesel_check` | `machine`, `fuel_log` | Weekly fuel totals and meter-based consumption ratio |
 | `machine_profit` | `machine`, `invoice`, `invoice_line`, `job_card`, `fuel_log`, `maintenance_event`, `spare_part_movement`, `expense` | All-time billed income, running costs, profit, and meter hours per machine |
 | `operator_hours` | `job_card` | Daily meter and clock hours per operator |
+
+## Migration 0003: service hours and travel
+
+[`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql) adds four rules about the machine calendar.
+
+| Object | Kind | Rule it enforces |
+|---|---|---|
+| `machine_within_service_hours` | `BEFORE` trigger on `machine_schedule` | A job may not take an engine past its service: hours run since the last service + hours already booked + this job's work hours ≤ `service_interval_hours`. It locks the machine row first, so simultaneous bookings are checked one after the other. Raises `23514` with constraint name `machine_within_service_hours`. |
+| `travel_fits_in_block` | Check on `machine_schedule` | `starts_at` is departure, so the drive sits inside the block and the exclusion constraint covers it; travel must be shorter than the block |
+| `meter_within_elapsed_time` | Check on `job_card` | An end reading needs an end time, and the meter hours it adds cannot exceed the elapsed time by more than 0.5 h. A mistyped reading such as 12450 for 1245 is refused, so it cannot push a machine's meter far past its service. |
+| `job_card_start_matches_machine` | `BEFORE` trigger on `job_card` | The start reading cannot be more than 1 h ahead of the machine's own meter (`meter_start_matches_machine`, `23514`), so a made-up start cannot be used to move the meter |
+| `job_card_advances_engine_hours` | `AFTER` trigger on `job_card` | An end meter reading moves `machine.engine_hours` forward (never back). An overrun past the interval makes the machine due at once. |
+| `scheduled_service_is_genuine` | `BEFORE` trigger on `maintenance_event` | A resolved `scheduled_service` needs a reading between the last service and the meter, and a service block on the machine calendar (`service_reading_matches_meter`, `service_needs_calendar_block`, both `23514`) |
+| `scheduled_service_resets_budget` | `AFTER` trigger on `maintenance_event` | A genuine resolved `scheduled_service` sets `last_service_engine_hours` to the reading at service |
+| `cancelled_booking_releases_calendar` | `AFTER` trigger on `booking` | Cancelling a booking cancels its machine and operator blocks, so the slots are free again |
+| `machine_service_budget` | View | Per engine: interval, hours since service, planned hours, hours left. The booking board shows it. |
+| `machine_planned_engine_hours()` | Function | Work hours of live job blocks whose booking is open and whose job card has no end reading |
+| `schedule_work_hours()` | Function | A block's length minus its travel, in hours |
+| `rental_service.engine_hours_per_acre` | Column | Sizes per-acre jobs on the calendar; only for acre-billed services |
+
+**Booked hours are planned, not actual.** A block counts its work time, unrounded, until a closed job card overlaps that block's own time; then the meter counts instead. Blocks of cancelled bookings are released.
+
+**Rule for the booking service:** write the operator's job block with the same `starts_at` (departure) and `ends_at` as the machine block.
 
 ## Keeping this model current
 
