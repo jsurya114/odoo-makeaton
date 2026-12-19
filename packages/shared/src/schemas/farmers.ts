@@ -79,6 +79,14 @@ export interface FarmerListItem {
   villageNameHi: string | null;
 }
 
+/** A village for the pickers on the farmer and field forms. */
+export interface VillageItem {
+  id: number;
+  name: string;
+  nameHi: string | null;
+  districtName: string;
+}
+
 export interface FieldItem {
   id: number;
   villageId: number;
