@@ -169,4 +169,19 @@ SELECT code, hours_since_service, service_interval_hours, hours_overdue, is_due 
 \echo '== Fair queue =='
 SELECT queue_position, booking_id, queued_at, queue_priority, queue_override_reason FROM booking_queue;
 
+-- A printed FAIL must also fail npm/CI and psql with ON_ERROR_STOP.
+DO $$
+DECLARE
+    failures text;
+BEGIN
+    SELECT string_agg(test || ': ' || detail, E'\n') INTO failures
+    FROM check_result WHERE NOT passed;
+    IF failures IS NOT NULL THEN
+        RAISE EXCEPTION 'Constraint checks failed: %', failures;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM check_result) THEN
+        RAISE EXCEPTION 'Constraint checks failed: no results';
+    END IF;
+END $$;
+
 ROLLBACK;

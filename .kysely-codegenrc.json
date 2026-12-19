@@ -1,0 +1,9 @@
+{
+  "dialect": "postgres",
+  "camelCase": true,
+  "defaultSchemas": ["public"],
+  "includePattern": "public.*",
+  "numericParser": "string",
+  "typeOnlyImports": true,
+  "outFile": "./packages/db-types/src/database-types.ts"
+}

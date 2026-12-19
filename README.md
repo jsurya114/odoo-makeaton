@@ -9,8 +9,11 @@ See the [database ER diagram and data model](docs/data-model.md#entity-relations
 Use Node.js 22.12 or later and npm. From the repository root:
 
 ```bash
-npm install
+npm ci
 ```
+
+Before running checks, follow [Database setup and commands](db/README.md) to
+configure local PostgreSQL and reset the development database.
 
 ```bash
 npm run check

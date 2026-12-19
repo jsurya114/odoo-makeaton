@@ -1,0 +1,201 @@
+// SQL tooling for issue #2: ordered, atomic migrations and rollback-only checks.
+// Bookkeeping is kept outside public so generated application types stay clean.
+import { createHash, randomUUID } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+
+export const root = fileURLToPath(new URL('../../', import.meta.url));
+const MIGRATION_LOCK = 16439202;
+
+/** Read a local PostgreSQL URL without exposing its credentials in diagnostics. */
+export function databaseUrl(value = process.env.DATABASE_URL) {
+  if (!value) throw new Error('Set DATABASE_URL in .env; see .env.example.');
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('DATABASE_URL must be a PostgreSQL connection URL.');
+  }
+  if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.pathname.slice(1)) {
+    throw new Error('The PostgreSQL URL must name a database.');
+  }
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+    throw new Error('Database tooling supports local PostgreSQL only.');
+  }
+  return url;
+}
+
+/** Connect to the selected local database and always close the session. */
+export async function withClient(
+  /** @type {URL} */ url,
+  /** @type {(client: pg.Client) => Promise<void>} */ run,
+) {
+  const client = new pg.Client({ connectionString: url.href, connectionTimeoutMillis: 5000 });
+  try {
+    await client.connect();
+    await run(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** Serialize schema operations across processes connected to the same database. */
+export async function withLock(/** @type {pg.Client} */ client, /** @type {() => Promise<void>} */ run) {
+  await client.query('SELECT pg_advisory_lock($1)', [MIGRATION_LOCK]);
+  try {
+    await run();
+  } finally {
+    await client.query('SELECT pg_advisory_unlock($1)', [MIGRATION_LOCK]);
+  }
+}
+
+/** Normalize checkout line endings and support the baseline's outer transaction. */
+export function migrationBody(/** @type {string} */ source) {
+  const normalized = source.replace(/\r\n/g, '\n');
+  const body = normalized.replace(/^(\s*(?:--[^\n]*\n\s*)*)BEGIN\s*;/i, '$1').replace(/COMMIT\s*;\s*$/i, '');
+  if (
+    /^\s*(?:BEGIN|COMMIT|ROLLBACK|START\s+TRANSACTION)\b.*;/im.test(body) ||
+    /;\s*(?:BEGIN|COMMIT|ROLLBACK|START\s+TRANSACTION)\s*;/i.test(body)
+  ) {
+    throw new Error(
+      'Migrations must not contain transaction-control statements; the runner owns the transaction.',
+    );
+  }
+  return body;
+}
+
+/** Apply each numbered SQL file exactly once, with its ledger row in one transaction. Caller holds the lock. */
+export async function migrate(/** @type {pg.Client} */ client, directory = `${root}db/migrations`) {
+  const files = (await readdir(directory)).filter((name) => name.endsWith('.sql')).sort();
+  if (!files.length || files.some((name) => !/^\d{4}_[a-z0-9_]+\.sql$/.test(name))) {
+    throw new Error('Migrations must be named NNNN_short_description.sql.');
+  }
+  if (new Set(files.map((name) => name.slice(0, 4))).size !== files.length) {
+    throw new Error('Migration numbers must be unique.');
+  }
+  await client.query(`CREATE SCHEMA IF NOT EXISTS dharti_meta;
+    CREATE TABLE IF NOT EXISTS dharti_meta.migration (
+      name text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now()
+    )`);
+  const applied = await client.query('SELECT name, checksum FROM dharti_meta.migration ORDER BY name');
+  const known = new Map(applied.rows.map((row) => [String(row.name), String(row.checksum)]));
+  if ([...known.keys()].some((name) => !files.includes(name)))
+    throw new Error('An applied migration is missing.');
+  const migrations = await Promise.all(
+    files.map(async (name) => {
+      const source = (await readFile(`${directory}/${name}`, 'utf8')).replace(/\r\n/g, '\n');
+      return { name, source, checksum: createHash('sha256').update(source).digest('hex') };
+    }),
+  );
+  for (const { name, checksum } of migrations) {
+    if (known.has(name) && known.get(name) !== checksum)
+      throw new Error(`Applied migration changed: ${name}`);
+    if (!known.has(name) && [...known.keys()].some((previous) => previous > name)) {
+      throw new Error(`New migration sorts before an applied migration: ${name}`);
+    }
+  }
+  for (const { name, source, checksum } of migrations) {
+    if (known.has(name)) continue;
+    const body = migrationBody(source);
+    await client.query('BEGIN');
+    try {
+      await client.query(body);
+      await client.query('INSERT INTO dharti_meta.migration (name, checksum) VALUES ($1, $2)', [
+        name,
+        checksum,
+      ]);
+      await client.query('COMMIT');
+      process.stdout.write(`Applied ${name}\n`);
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
+  }
+}
+
+/** Load ordered reference SQL into a newly reset database. */
+export async function seed(/** @type {pg.Client} */ client) {
+  for (const name of (await readdir(`${root}db/seeds`)).filter((file) => file.endsWith('.sql')).sort()) {
+    const body = migrationBody(await readFile(`${root}db/seeds/${name}`, 'utf8'));
+    await client.query('BEGIN');
+    try {
+      await client.query(body);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    }
+  }
+}
+
+/** Refuse destructive resets without the exact local development database name. */
+export function assertReset(/** @type {URL} */ url, /** @type {string | undefined} */ confirmation) {
+  const name = decodeURIComponent(url.pathname.slice(1));
+  if (process.env.NODE_ENV === 'production' || ['postgres', 'template0', 'template1'].includes(name)) {
+    throw new Error('Reset is forbidden for production and PostgreSQL maintenance databases.');
+  }
+  if (confirmation !== name)
+    throw new Error(`Reset deletes application data. Repeat with --confirm ${name}.`);
+}
+
+/** Provision the named local database when reset is used on a fresh clone. */
+export async function ensureDatabase(/** @type {URL} */ url) {
+  const admin = databaseUrl(process.env.DB_ADMIN_URL || url.href);
+  if (admin.hostname !== url.hostname || admin.port !== url.port) {
+    throw new Error('DB_ADMIN_URL and DATABASE_URL must target the same local server.');
+  }
+  admin.pathname = '/postgres';
+  const name = decodeURIComponent(url.pathname.slice(1));
+  await withClient(admin, async (client) => {
+    const found = await client.query('SELECT 1 FROM pg_database WHERE datname = $1', [name]);
+    if (!found.rowCount) await client.query(`CREATE DATABASE "${name.replaceAll('"', '""')}"`);
+  });
+}
+
+/** Reset public and migration bookkeeping; caller holds the lock and has confirmed the target. */
+export async function reset(/** @type {pg.Client} */ client) {
+  await client.query(
+    'DROP SCHEMA public CASCADE; DROP SCHEMA IF EXISTS dharti_meta CASCADE; CREATE SCHEMA public',
+  );
+  await migrate(client);
+  await seed(client);
+}
+
+/** Execute the existing SQL checks and propagate failed assertions to npm. */
+export async function checkConstraints(/** @type {pg.Client} */ client) {
+  const source = await readFile(`${root}db/checks/check_constraints.sql`, 'utf8');
+  // psql display commands have no SQL meaning; preserve every database statement.
+  const sql = source.replace(/^\\[^\n]*$/gm, '');
+  try {
+    const results = await client.query(sql);
+    const sets = Array.isArray(results) ? results : [results];
+    const checks = sets
+      .flatMap((result) => result.rows)
+      .filter((row) => row.result === 'PASS' || row.result === 'FAIL');
+    if (!checks.length || checks.some((row) => row.result !== 'PASS'))
+      throw new Error('Constraint checks failed.');
+    process.stdout.write(`Constraint checks: ${checks.length}/${checks.length} passing\n`);
+    return checks.length;
+  } finally {
+    // A failing assertion aborts the script before its final ROLLBACK.
+    await client.query('ROLLBACK');
+  }
+}
+
+/** Create and clean up an isolated database; never drop an existing application database. */
+export async function withTestDatabase(/** @type {(client: pg.Client, url: URL) => Promise<void>} */ run) {
+  const admin = databaseUrl(process.env.DB_ADMIN_URL || process.env.DATABASE_URL);
+  admin.pathname = '/postgres';
+  const name = `dharti_test_${randomUUID().replaceAll('-', '')}`;
+  const url = new URL(admin);
+  url.pathname = `/${name}`;
+  await withClient(admin, async (client) => {
+    await client.query(`CREATE DATABASE "${name}"`);
+    try {
+      await withClient(url, (testClient) => run(testClient, url));
+    } finally {
+      await client.query(`DROP DATABASE "${name}"`);
+    }
+  });
+}

@@ -7,8 +7,27 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present",
-    "check": "npm run typecheck && npm test"
+    "db:migrate": "node --env-file-if-exists=.env db/scripts/cli.mjs migrate",
+    "db:reset": "node --env-file-if-exists=.env db/scripts/cli.mjs reset",
+    "db:types": "node --env-file-if-exists=.env db/scripts/cli.mjs types",
+    "db:check": "node --env-file-if-exists=.env db/scripts/cli.mjs check",
+    "test:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.db.config.mjs",
+    "test": "npm run test:db && npm run test --workspaces --if-present",
+    "typecheck": "tsc -p tsconfig.db.json && npm run typecheck --workspaces --if-present",
+    "format:check": "prettier --check db/scripts db/tests package.json tsconfig.db.json vitest.db.config.mjs .kysely-codegenrc.json packages/db-types/package.json",
+    "check": "npm run format:check && npm run typecheck && npm test"
+  },
+  "engines": {
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.0.0",
+    "kysely": "^0.29.10",
+    "kysely-codegen": "^0.20.0",
+    "pg": "^8.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
   }
 }
