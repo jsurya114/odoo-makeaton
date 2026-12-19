@@ -46,7 +46,19 @@
     "loginMethods": {
       "staff": "कर्मचारी या मालिक",
       "operator": "ऑपरेटर"
-    }
+    },
+    "hero": {
+      "eyebrow": "हर खेत के लिए मशीन",
+      "line1": "हर मशीन, समय पर।",
+      "line2": "हर किसान की सेवा।",
+      "points": {
+        "board": "लाइव बुकिंग बोर्ड",
+        "queue": "निष्पक्ष प्रतीक्षा सूची",
+        "language": "हिंदी और अंग्रेज़ी में"
+      },
+      "preview": "आज बोर्ड पर"
+    },
+    "footer": "धरती एग्री रेंटल्स · इंदौर, मध्य प्रदेश"
   },
   "navigation": {
     "home": "अवलोकन",
@@ -109,7 +121,8 @@
     "noTools": "कोई औज़ार बाहर नहीं।",
     "dueBack": "वापसी की तारीख",
     "notFound": "किसान नहीं मिला",
-    "notFoundText": "यह किसान मौजूद नहीं है या हटा दिया गया है।"
+    "notFoundText": "यह किसान मौजूद नहीं है या हटा दिया गया है।",
+    "openProfile": "प्रोफ़ाइल खोलें"
   },
   "fields": {
     "title": "खेत ({{count}})",
@@ -278,7 +291,9 @@
     "discard": "हटाएँ",
     "signOutUnsent_one": "{{count}} काम भेजा नहीं गया है और साइन आउट करने पर खो जाएगा।",
     "signOutUnsent_other": "{{count}} काम भेजे नहीं गए हैं और साइन आउट करने पर खो जाएँगे।",
-    "signOutAnyway": "फिर भी साइन आउट करें"
+    "signOutAnyway": "फिर भी साइन आउट करें",
+    "callFarmer": "किसान को कॉल करें",
+    "farmer": "किसान"
   },
   "board": {
     "title": "बुकिंग बोर्ड",
@@ -339,6 +354,44 @@
       "quantityError": "शून्य से अधिक लिखें",
       "hoursError": "0.5 से 12 घंटे लिखें"
     },
-    "hour": "{{hour}} बजे"
+    "hour": "{{hour}} बजे",
+    "legendTravel": "रास्ता"
+  },
+  "home": {
+    "greeting": {
+      "morning": "सुप्रभात",
+      "afternoon": "नमस्कार",
+      "evening": "शुभ संध्या"
+    },
+    "subtitle": "आज का काम: यार्ड, खेत और खाता, एक नज़र में।",
+    "today": "आज एक नज़र में",
+    "stats": {
+      "machinesOut": "आज बाहर गई मशीनें",
+      "ofMachines_one": "कुल {{count}} मशीन में से",
+      "ofMachines_other": "कुल {{count}} मशीनों में से",
+      "jobsToday": "आज के काम",
+      "waiting": "प्रतीक्षा सूची",
+      "owing": "बकाया वाले किसान"
+    },
+    "machineUse": "आज मशीनों का उपयोग",
+    "openBoard": "बोर्ड खोलें",
+    "attention": "ध्यान दें",
+    "allClear": "सब ठीक है। अभी कुछ भी बाकी नहीं।",
+    "newRequests_one": "{{count}} नया अनुरोध, वापस कॉल करें",
+    "newRequests_other": "{{count}} नए अनुरोध, वापस कॉल करें",
+    "newRequestsHint": "सबसे पहले कॉल करने वाला पहले",
+    "queuedMessages_one": "{{count}}{{more}} संदेश भेजना बाकी",
+    "queuedMessages_other": "{{count}}{{more}} संदेश भेजने बाकी",
+    "queuedMessagesHint": "आउटबॉक्स से आगे भेजें",
+    "dues": "सबसे बड़े बकाये",
+    "allFarmers": "सभी किसान",
+    "noDues": "किसी किसान पर बकाया नहीं।"
+  },
+  "machineTypes": {
+    "tractor": "ट्रैक्टर",
+    "rotavator": "रोटावेटर",
+    "seed_drill": "सीड ड्रिल",
+    "combine_harvester": "कंबाइन हार्वेस्टर",
+    "straw_reaper": "स्ट्रॉ रीपर"
   }
 }

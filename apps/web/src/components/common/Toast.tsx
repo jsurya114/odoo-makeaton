@@ -1,6 +1,7 @@
 // Small message toasts. An error toast is announced at once to screen readers; both kinds close by themselves.
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CircleCheck, TriangleAlert, X } from 'lucide-react';
 
 export type ToastTone = 'success' | 'error';
 type ToastItem = { id: number; tone: ToastTone; message: string };
@@ -36,20 +37,28 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             role={toast.tone === 'error' ? 'alert' : 'status'}
-            className={`flex w-full items-start gap-3 rounded-card border p-4 text-sm shadow-lg ${
-              toast.tone === 'error'
-                ? 'border-danger bg-status-danger-bg text-danger'
-                : 'border-brand-700 bg-status-success-bg text-brand-700'
+            className={`flex w-full animate-rise items-start gap-3 rounded-2xl border bg-surface p-4 text-sm shadow-lift ${
+              toast.tone === 'error' ? 'border-red-200 text-danger' : 'border-brand-200 text-brand-800'
             }`}
           >
-            <p className="flex-1">{toast.message}</p>
+            <span
+              aria-hidden="true"
+              className={`grid size-8 shrink-0 place-items-center rounded-full ${toast.tone === 'error' ? 'bg-status-danger-bg' : 'bg-brand-50'}`}
+            >
+              {toast.tone === 'error' ? (
+                <TriangleAlert className="size-4" />
+              ) : (
+                <CircleCheck className="size-4" />
+              )}
+            </span>
+            <p className="flex-1 self-center font-medium">{toast.message}</p>
             <button
               type="button"
-              className="min-h-8 rounded px-2 font-semibold"
+              className="grid size-8 place-items-center rounded-lg text-muted hover:bg-canvas"
               aria-label={t('common.close')}
               onClick={() => dismiss(toast.id)}
             >
-              ×
+              <X className="size-4" aria-hidden />
             </button>
           </div>
         ))}

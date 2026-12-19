@@ -1,6 +1,7 @@
 // Finishes a job: end meter reading, area covered, and any time the machine was stuck, with the reason.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CircleCheck } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { jobCardFinishSchema, type JobCardFinishInput, type OperatorJob } from '@dharti/shared';
@@ -112,8 +113,9 @@ export function FinishJobForm({ job, hourMeterStart, cardId }: FinishJobFormProp
       <button
         type="submit"
         disabled={finish.isPending}
-        className="min-h-14 rounded-lg bg-brand-600 px-5 text-lg font-semibold text-white disabled:opacity-60"
+        className="inline-flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-brand-700 px-5 text-xl font-bold text-white shadow-button transition hover:bg-brand-800 active:translate-y-px disabled:opacity-60"
       >
+        {!finish.isPending && <CircleCheck className="size-6" aria-hidden />}
         {finish.isPending ? t('common.saving') : t('jobs.finish')}
       </button>
     </form>
