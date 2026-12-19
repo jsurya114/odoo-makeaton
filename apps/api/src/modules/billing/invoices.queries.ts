@@ -138,6 +138,8 @@ export function createInvoiceQueries(db: Kysely<Database>) {
             'b.billing_unit as unit',
             'b.billable_quantity as quantity',
             'b.quoted_rate as rate',
+            'b.minimum_charge_adjustment as minimumAdjustment',
+            sql<boolean>`b.minimum_charge_adjustment > 0`.as('hasMinimumAdjustment'),
             'rs.name_hi as description',
           ])
           .where('b.job_card_id', 'in', input.jobCardIds)
@@ -196,14 +198,27 @@ export function createInvoiceQueries(db: Kysely<Database>) {
         await transaction
           .insertInto('invoice_line')
           .values(
-            billable.map((line) => ({
-              invoice_id: inserted.id,
-              job_card_id: line.jobCardId,
-              description: line.description,
-              quantity: line.quantity,
-              unit: line.unit,
-              rate: line.rate,
-            })),
+            billable.flatMap((line) => [
+              {
+                invoice_id: inserted.id,
+                job_card_id: line.jobCardId,
+                description: line.description,
+                quantity: line.quantity,
+                unit: line.unit,
+                rate: line.rate,
+              },
+              ...(line.hasMinimumAdjustment
+                ? [
+                    {
+                      invoice_id: inserted.id,
+                      description: `${line.description} - न्यूनतम शुल्क समायोजन`,
+                      quantity: '1',
+                      unit: 'item' as const,
+                      rate: line.minimumAdjustment,
+                    },
+                  ]
+                : []),
+            ]),
           )
           .execute();
 

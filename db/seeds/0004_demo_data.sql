@@ -550,14 +550,15 @@ WHERE h.machine_code = m.code;
 -- count against the machine's service budget.
 INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end,
                       downtime_minutes, downtime_reason, area_covered_acres, finished_field_photo_path,
-                      farmer_confirmed_at, farmer_dispute_note)
+                      farmer_confirmed_at, farmer_dispute_note, farmer_disputed_at)
 SELECT j.booking_id, m.id, pg_temp.demo_user(j.operator_phone), j.started_at, j.ended_at,
        j.hour_meter_end - j.meter_hours, j.hour_meter_end,
        j.downtime_minutes, CASE WHEN j.downtime_minutes > 0 THEN 'Stuck in wet black soil' END,
        coalesce(j.acres, least(fl.area_acres, j.meter_hours)),
        format('uploads/job-cards/%s.jpg', j.booking_id),
        CASE WHEN j.outcome = 'confirmed' THEN j.ended_at + interval '10 minutes' END,
-       CASE WHEN j.outcome = 'disputed' THEN 'Farmer says one corner of the field was left' END
+       CASE WHEN j.outcome = 'disputed' THEN 'Farmer says one corner of the field was left' END,
+       CASE WHEN j.outcome = 'disputed' THEN j.ended_at END
 FROM demo_job j
 JOIN machine m ON m.code = j.machine_code
 JOIN field fl ON fl.id = j.field_id
