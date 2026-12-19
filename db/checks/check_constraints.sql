@@ -341,16 +341,31 @@ SELECT pg_temp.expect_error('Nobody can be given the old mechanic role', $q$
 
 SELECT pg_temp.expect_ok('A booking keeps the service''s minimum charge, whatever the caller sends', $q$
     DO $do$
-    DECLARE v_minimum numeric;
+    DECLARE v_minimum numeric; v_after_update numeric; v_booking_id bigint;
+            v_service_id integer; v_other_service_id integer;
     BEGIN
         INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, preferred_date, queued_at,
                              quoted_rate, estimated_quantity, created_by, minimum_charge)
         SELECT farmer_id, field_id, rental_service_id, season_id, '2026-07-03', '2026-07-02 08:00+05:30',
                quoted_rate, 0.5, created_by, 1
         FROM booking ORDER BY id LIMIT 1
-        RETURNING minimum_charge INTO v_minimum;
+        RETURNING id, minimum_charge INTO v_booking_id, v_minimum;
         IF v_minimum <> (SELECT minimum_charge FROM rental_service WHERE code = 'tractor_rotavator') THEN
             RAISE EXCEPTION 'minimum % is not the service''s', v_minimum;
+        END IF;
+        SELECT id INTO v_service_id FROM rental_service WHERE code = 'tractor_rotavator';
+        SELECT id INTO v_other_service_id FROM rental_service WHERE id <> v_service_id ORDER BY id LIMIT 1;
+        UPDATE rental_service SET minimum_charge = v_minimum + 25 WHERE id = v_service_id;
+        UPDATE booking SET minimum_charge = 1 WHERE id = v_booking_id;
+        SELECT minimum_charge INTO v_after_update FROM booking WHERE id = v_booking_id;
+        IF v_after_update <> v_minimum THEN
+            RAISE EXCEPTION 'caller changed the booking snapshot to %', v_after_update;
+        END IF;
+        UPDATE rental_service SET minimum_charge = 50 WHERE id = v_other_service_id;
+        UPDATE booking SET rental_service_id = v_other_service_id, minimum_charge = 1 WHERE id = v_booking_id;
+        SELECT minimum_charge INTO v_after_update FROM booking WHERE id = v_booking_id;
+        IF v_after_update <> 50 THEN
+            RAISE EXCEPTION 'service change took snapshot %, expected 50', v_after_update;
         END IF;
     END $do$ $q$);
 
@@ -383,6 +398,15 @@ SELECT pg_temp.expect_ok('The operator finishes at 1200.5 with the field photo',
 
 SELECT pg_temp.expect_error('A dispute needs the farmer''s reason', $q$
     UPDATE job_card SET farmer_disputed_at = '2026-07-03 06:45+05:30'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_error('A dispute reason cannot hide from the open-dispute index', $q$
+    UPDATE job_card SET farmer_dispute_note = 'Missing timestamp'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_error('A dispute cannot be dated before the job ended', $q$
+    UPDATE job_card SET farmer_disputed_at = '2026-07-03 06:39+05:30',
+                        farmer_dispute_note = 'The meter started early'
     WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
 
 SELECT pg_temp.expect_ok('The farmer disputes: the meter ran during the drive', $q$

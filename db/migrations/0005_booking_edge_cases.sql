@@ -37,12 +37,18 @@ COMMENT ON COLUMN booking.minimum_charge IS
 CREATE FUNCTION copy_minimum_charge_to_booking() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-    SELECT minimum_charge INTO NEW.minimum_charge FROM rental_service WHERE id = NEW.rental_service_id;
+    IF TG_OP = 'UPDATE' AND NEW.rental_service_id = OLD.rental_service_id THEN
+        -- The booking owns a snapshot. A direct update must not change it after the booking is made.
+        NEW.minimum_charge := OLD.minimum_charge;
+    ELSE
+        -- A deliberate service change takes that service's current minimum.
+        SELECT minimum_charge INTO NEW.minimum_charge FROM rental_service WHERE id = NEW.rental_service_id;
+    END IF;
     RETURN NEW;
 END $$;
 
 CREATE TRIGGER booking_takes_minimum_charge
-    BEFORE INSERT ON booking
+    BEFORE INSERT OR UPDATE ON booking
     FOR EACH ROW EXECUTE FUNCTION copy_minimum_charge_to_booking();
 
 -- The same columns as before, plus the minimum and the amount to bill.
@@ -89,12 +95,22 @@ COMMENT ON COLUMN job_card.farmer_disputed_at IS
 UPDATE job_card SET farmer_disputed_at = ended_at
 WHERE farmer_dispute_note IS NOT NULL AND ended_at IS NOT NULL;
 
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM job_card WHERE farmer_dispute_note IS NOT NULL AND ended_at IS NULL) THEN
+        RAISE EXCEPTION 'Cannot migrate a dispute note without a finished job';
+    END IF;
+END $$;
+
 ALTER TABLE job_card
     ADD CONSTRAINT dispute_is_explained CHECK (
-        farmer_disputed_at IS NULL
-        OR (farmer_dispute_note IS NOT NULL AND length(trim(farmer_dispute_note)) > 0)
+        (farmer_disputed_at IS NULL AND farmer_dispute_note IS NULL)
+        OR (farmer_disputed_at IS NOT NULL AND farmer_dispute_note IS NOT NULL
+            AND length(trim(farmer_dispute_note)) > 0)
     ),
-    ADD CONSTRAINT dispute_needs_finished_job CHECK (farmer_disputed_at IS NULL OR ended_at IS NOT NULL),
+    ADD CONSTRAINT dispute_after_job_finished CHECK (
+        farmer_disputed_at IS NULL OR (ended_at IS NOT NULL AND farmer_disputed_at >= ended_at)
+    ),
     -- A confirmed card is settled; a dispute can only come before the confirmation.
     ADD CONSTRAINT confirm_after_dispute CHECK (
         farmer_disputed_at IS NULL OR farmer_confirmed_at IS NULL OR farmer_confirmed_at > farmer_disputed_at
