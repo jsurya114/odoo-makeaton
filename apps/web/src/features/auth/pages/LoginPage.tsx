@@ -1,19 +1,11 @@
 // Authentication entry screen posts credentials to the API and never stores tokens in the browser.
+// Every role signs in with the same form: the API reads the role from the database and returns it.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import {
-  ArrowRight,
-  CalendarDays,
-  Languages,
-  ListOrdered,
-  Lock,
-  Phone,
-  Tractor,
-  UserRound,
-} from 'lucide-react';
+import { ArrowRight, CalendarDays, Languages, ListOrdered, Lock, Phone } from 'lucide-react';
 import { loginSchema, type LoginInput } from '@dharti/shared';
 import heroDesktop from '../../../assets/hero-harvest.webp';
 import heroPhone from '../../../assets/hero-field-phone.webp';
@@ -23,8 +15,6 @@ import { LanguageToggle } from '../../../components/common/LanguageToggle';
 import { ApiError } from '../../../lib/api-client';
 import { ui } from '../../../lib/ui';
 import { useLogin } from '../auth.api';
-
-type LoginMethod = 'staff' | 'operator';
 
 const POINTS = [
   { key: 'board', icon: CalendarDays },
@@ -36,7 +26,6 @@ export function LoginPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const login = useLogin();
-  const [loginMethod, setLoginMethod] = useState<LoginMethod>('staff');
   const [isSubmitting, setSubmitting] = useState(false);
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -66,12 +55,6 @@ export function LoginPage() {
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function chooseMethod(next: LoginMethod) {
-    const phone = form.getValues('phone');
-    setLoginMethod(next);
-    form.reset({ phone, secret: '' });
   }
 
   return (
@@ -139,34 +122,6 @@ export function LoginPage() {
             <p className="text-sm text-muted">{t('auth.subtitle')}</p>
           </div>
           <form className="grid gap-5" noValidate onSubmit={form.handleSubmit(handleSubmit)}>
-            <fieldset className="grid gap-2">
-              <legend className="mb-2 text-sm font-semibold text-ink">{t('auth.role')}</legend>
-              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-canvas p-1.5">
-                {(['staff', 'operator'] as const).map((method) => {
-                  const Icon = method === 'staff' ? UserRound : Tractor;
-                  const checked = loginMethod === method;
-                  return (
-                    <label
-                      key={method}
-                      className={`flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold transition has-[:focus-visible]:outline has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-focus ${
-                        checked ? 'bg-surface text-brand-700 shadow-card' : 'text-muted hover:text-ink'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="login-method"
-                        value={method}
-                        checked={checked}
-                        onChange={() => chooseMethod(method)}
-                        className="sr-only"
-                      />
-                      <Icon className="size-4" aria-hidden />
-                      {t(`auth.loginMethods.${method}`)}
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
             <FormField
               {...phoneInput}
               inputRef={phoneRef}
@@ -189,16 +144,15 @@ export function LoginPage() {
               {...credentialInput}
               inputRef={credentialRef}
               type="password"
-              inputMode={loginMethod === 'operator' ? 'numeric' : undefined}
               autoComplete="current-password"
               required
-              label={t(loginMethod === 'operator' ? 'auth.pin' : 'auth.password')}
+              label={t('auth.secret')}
               startIcon={<Lock className="size-5" aria-hidden />}
               error={
                 credentialError
                   ? credentialError.type === 'server'
                     ? credentialError.message
-                    : t(loginMethod === 'operator' ? 'auth.pinError' : 'auth.passwordError')
+                    : t('auth.secretError')
                   : undefined
               }
             />

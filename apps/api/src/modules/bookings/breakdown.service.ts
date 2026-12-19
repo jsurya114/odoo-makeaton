@@ -1,13 +1,14 @@
 // A machine breaks down. Its calendar is blocked for the repair, and every booked job in that time is moved to a free
 // machine of the same type for the same hours, with the farmer told by SMS. A job with no replacement goes back in the
-// queue (keeping the time the farmer first asked) and is listed so staff can call the farmer.
+// queue (keeping the time the farmer first asked) and is listed so staff can call the farmer. The owner and staff get
+// a breakdown alert in the outbox, in the same transaction, so a failed report never leaves an alert behind.
 
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import type { BreakdownInput } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
 import { HttpError } from '../../lib/http-error.ts';
-import { queueMessage, whenText } from './notify.ts';
+import { queueBreakdownAlert, queueMessage, whenText } from './notify.ts';
 
 interface Row {
   [column: string]: unknown;
@@ -20,6 +21,8 @@ export interface BreakdownResult {
   to: string;
   moved: { bookingId: number; toMachine: string }[];
   backInQueue: { bookingId: number; farmerName: string; farmerPhone: string }[];
+  /** Owner and staff alerted in the outbox. */
+  alerted: number;
 }
 
 const HOUR_MS = 3_600_000;
@@ -85,6 +88,7 @@ export async function reportBreakdown(
       to: to.toISOString(),
       moved: [],
       backInQueue: [],
+      alerted: 0,
     };
 
     for (const block of affected) {
@@ -155,6 +159,14 @@ export async function reportBreakdown(
       VALUES (${machineId}, 'breakdown', ${from}::timestamptz, ${to}::timestamptz, ${input.description})`.execute(
       trx,
     );
+    result.alerted = await queueBreakdownAlert(trx, {
+      eventId,
+      machineId,
+      machineCode: String(machine.code),
+      from,
+      description: input.description,
+      engineHours: Number(machine.engine_hours),
+    });
     await sql`
       INSERT INTO audit_log (actor_id, action, entity, entity_id, details)
       VALUES (${actor.id}, 'machine_breakdown', 'machine', ${machineId}, ${JSON.stringify({ maintenanceEventId: eventId, from, to, moved: result.moved, backInQueue: result.backInQueue.map((b) => b.bookingId) })}::jsonb)`.execute(

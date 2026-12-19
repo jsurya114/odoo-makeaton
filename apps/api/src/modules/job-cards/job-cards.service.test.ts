@@ -75,8 +75,12 @@ function fakeStorage(): PhotoStorage & { saved: string[]; removed: string[] } {
   };
 }
 
-const build = (store: JobCardsStore, storage = fakeStorage(), notify = async () => {}) =>
-  createJobCardsService(store, storage, notify, () => NOW);
+const build = (
+  store: JobCardsStore,
+  storage = fakeStorage(),
+  notify = async () => {},
+  offerStrawReaper?: (bookingId: number) => Promise<unknown>,
+) => createJobCardsService(store, storage, notify, () => NOW, offerStrawReaper);
 const finishInput = {
   hourMeterEnd: '1204.5',
   downtimeMinutes: 60,
@@ -185,6 +189,12 @@ describe('access', () => {
 });
 
 describe('finish', () => {
+  it('offers a straw reaper after a job finishes', async () => {
+    const offer = vi.fn(async () => ({ created: true }));
+    await build(fakeStore(), undefined, undefined, offer).finish(suresh, 1, finishInput);
+    expect(offer).toHaveBeenCalledWith(1);
+  });
+
   it('saves the readings, stuck time and area with the time given', async () => {
     const store = fakeStore();
     await build(store).finish(suresh, 1, { ...finishInput, endedAt: '2026-12-19T09:55:00.000Z' });
@@ -324,9 +334,18 @@ describe('confirm and dispute', () => {
   });
 
   it('records what the farmer disagrees with', async () => {
-    const store = fakeStore();
+    const store = fakeStore(card({ endedAt: '2026-12-19T09:00:00.000Z' }));
     await build(store).dispute(suresh, 1, { note: 'Corner not done' });
     expect(store.disputeCard).toHaveBeenCalledWith(1, 'Corner not done');
+  });
+
+  it('asks to finish the job before a dispute', async () => {
+    const store = fakeStore();
+    await expect(build(store).dispute(suresh, 1, { note: 'Corner not done' })).rejects.toMatchObject({
+      status: 409,
+      code: 'JOB_NOT_FINISHED',
+    });
+    expect(store.disputeCard).not.toHaveBeenCalled();
   });
 
   it('keeps another operator out', async () => {

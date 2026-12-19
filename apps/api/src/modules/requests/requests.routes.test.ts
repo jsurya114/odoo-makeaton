@@ -18,6 +18,7 @@ function build(merged = false) {
     logMissedCall: vi.fn(async () => logged),
     log: vi.fn(async () => logged),
     callBack: vi.fn(async () => ({ id: 1 }) as never),
+    offerStrawReaper: vi.fn(async () => ({ request: { id: 1 } as never, created: merged === false })),
   };
   const app = createApp({
     secret,
@@ -104,5 +105,24 @@ describe('POST /requests/:id/call-back', () => {
       .set('Cookie', as(2))
       .send({ fullName: 'Ramesh Patel' });
     expect(res.status).toBe(400);
+  });
+});
+
+describe('POST /requests/straw-reaper-offer', () => {
+  it('answers 201 for a new follow-up and 200 when the harvest already had one', async () => {
+    const send = (app: ReturnType<typeof build>['app']) =>
+      request(app).post('/api/requests/straw-reaper-offer').set('Cookie', as(2)).send({ bookingId: 9 });
+    expect((await send(build(false).app)).status).toBe(201);
+    expect((await send(build(true).app)).status).toBe(200);
+  });
+
+  it('refuses a booking id that is not a number before the service runs', async () => {
+    const { app, service } = build();
+    const res = await request(app)
+      .post('/api/requests/straw-reaper-offer')
+      .set('Cookie', as(2))
+      .send({ bookingId: 'abc' });
+    expect(res.status).toBe(400);
+    expect(service.offerStrawReaper).not.toHaveBeenCalled();
   });
 });

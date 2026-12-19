@@ -12,11 +12,17 @@ import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
 import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
+import { createMaintenanceStore } from './modules/maintenance/maintenance.queries.ts';
+import { createMaintenanceService } from './modules/maintenance/maintenance.service.ts';
+import { createPartsStore } from './modules/parts/parts.queries.ts';
+import { createPartsService } from './modules/parts/parts.service.ts';
 import { createPlaceSearch } from './modules/farmers/place-search.ts';
 import { createVillagesStore } from './modules/farmers/villages.queries.ts';
 import { createVillagesService } from './modules/farmers/villages.service.ts';
 import { createFieldCashStore } from './modules/field-cash/field-cash.queries.ts';
 import { createFieldCashService } from './modules/field-cash/field-cash.service.ts';
+import { createDashboardStore } from './modules/dashboard/dashboard.queries.ts';
+import { createDashboardService } from './modules/dashboard/dashboard.service.ts';
 import { createFuelStore } from './modules/fuel/fuel.queries.ts';
 import { createFuelService } from './modules/fuel/fuel.service.ts';
 import { createJobCardsStore } from './modules/job-cards/job-cards.queries.ts';
@@ -43,6 +49,8 @@ startEventListener(config.DATABASE_URL, hub);
 const notify: Notifier = (event) => publish(db, event);
 const toolCheckouts = createToolCheckoutService(createToolCheckoutQueries(db), createRateFinder(db), notify);
 const farmers = createFarmersService(createFarmersStore(db), notify);
+const outbox = createOutboxService(createOutboxStore(db), notify);
+const requests = createRequestsService(createRequestsStore(db), farmers, outbox, notify);
 // An empty PLACE_SEARCH_URL switches the map search off; the village pickers then use our own villages only.
 const villages = createVillagesService(
   createVillagesStore(db),
@@ -55,6 +63,8 @@ const jobCards = createJobCardsService(
   createJobCardsStore(db),
   createPhotoStorage(config.UPLOAD_DIR),
   notify,
+  () => new Date(),
+  requests.offerStrawReaper,
 );
 
 const app = createApp({
@@ -73,11 +83,14 @@ const app = createApp({
   toolCheckouts,
   farmers,
   villages,
-  outbox: createOutboxService(createOutboxStore(db), notify),
-  requests: createRequestsService(createRequestsStore(db), farmers, notify),
+  outbox,
+  requests,
+  maintenance: createMaintenanceService(createMaintenanceStore(db)),
+  parts: createPartsService(createPartsStore(db), notify),
   jobCards,
   fieldCash: createFieldCashService(createFieldCashStore(db), jobCards, notify),
   fuel: createFuelService(createFuelStore(db), jobCards, notify),
+  dashboard: createDashboardService(createDashboardStore(db)),
 });
 
 app.listen(config.PORT, () => {

@@ -26,13 +26,10 @@
   "auth": {
     "title": "Welcome back",
     "subtitle": "Sign in to manage your rental work.",
-    "role": "Account type",
     "phone": "Mobile number",
     "phoneError": "Enter a 10-digit mobile number starting with 6 to 9.",
-    "password": "Password",
-    "passwordError": "Enter a password.",
-    "pin": "PIN",
-    "pinError": "Enter a PIN.",
+    "secret": "Password or PIN",
+    "secretError": "Enter your password or PIN.",
     "signIn": "Sign in",
     "signingIn": "Signing in…",
     "signInError": "Unable to sign in. Check your details and try again.",
@@ -42,10 +39,6 @@
       "owner": "Owner",
       "operator": "Operator",
       "partner": "Partner"
-    },
-    "loginMethods": {
-      "staff": "Staff or owner",
-      "operator": "Operator"
     },
     "hero": {
       "eyebrow": "Machines for every field",
@@ -62,6 +55,7 @@
   },
   "navigation": {
     "home": "Overview",
+    "dashboard": "Dashboard",
     "requests": "Requests",
     "farmers": "Farmers",
     "bookings": "Bookings",
@@ -390,5 +384,38 @@
     "seed_drill": "Seed drill",
     "combine_harvester": "Combine harvester",
     "straw_reaper": "Straw reaper"
+  },
+  "dashboard": {
+    "title": "Owner dashboard",
+    "period": "Period",
+    "season": "Season",
+    "periods": {
+      "today": "Today",
+      "week": "Last 7 days",
+      "season": "Season"
+    },
+    "income": "Income",
+    "runningCost": "Running cost",
+    "profit": "Profit",
+    "bookedHours": "Machine use",
+    "hoursInJobs_one": "{{hours}} h in {{count}} job",
+    "hoursInJobs_other": "{{hours}} h in {{count}} jobs",
+    "idleMachines": "Idle machines",
+    "idleOf": "{{idle}} of {{total}}",
+    "amountOwed": "Dues",
+    "duesNote": "Dues are today's khata, whatever the period: {{farmers}} farmers in {{villages}} villages owe money.",
+    "machines": "Profit and use per machine",
+    "machine": "Machine",
+    "diesel": "Diesel",
+    "repairs": "Repairs",
+    "otherCost": "Other costs",
+    "use": "Use",
+    "idle": "Idle",
+    "inRepair": "In repair",
+    "idleOnly": "Only idle machines",
+    "noIdle": "No machine was idle in this period.",
+    "duesByVillage": "Dues by village",
+    "farmersOwing": "Farmers owing",
+    "noDues": "No farmer owes money."
   }
 }

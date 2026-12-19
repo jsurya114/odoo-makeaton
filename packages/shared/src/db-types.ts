@@ -93,6 +93,11 @@ export interface AuditLog {
 }
 
 export interface Booking {
+  /**
+   * Who booked for the farmer (sarpanch, son, neighbour). Null when the farmer booked.
+   */
+  booked_by_name: string | null;
+  booked_by_phone: string | null;
   booking_request_id: Int8 | null;
   cancel_reason: string | null;
   created_at: Generated<Timestamp>;
@@ -102,6 +107,10 @@ export interface Booking {
   farmer_id: Int8;
   field_id: Int8 | null;
   id: Generated<Int8>;
+  /**
+   * The service's minimum charge when booked. Set by trigger, so a later change to the service does not move old bills.
+   */
+  minimum_charge: Generated<Numeric>;
   preferred_date: Timestamp;
   queue_override_by: Int8 | null;
   queue_override_reason: string | null;
@@ -257,6 +266,10 @@ export interface JobCard {
   area_covered_acres: Numeric | null;
   booking_id: Int8;
   /**
+   * Id the operator's phone gave the card offline. Unique, so a second sync of the same card is refused. Null for cards made online.
+   */
+  client_uuid: string | null;
+  /**
    * Hours this card has added to machine.engine_hours. Set by trigger only; never edited by hand.
    */
   counted_engine_hours: Generated<Numeric>;
@@ -265,6 +278,10 @@ export interface JobCard {
   ended_at: Timestamp | null;
   farmer_confirmed_at: Timestamp | null;
   farmer_dispute_note: string | null;
+  /**
+   * When the farmer refused to confirm. Kept after the dispute is settled and the farmer confirms.
+   */
+  farmer_disputed_at: Timestamp | null;
   finished_field_photo_path: string | null;
   hour_meter_end: Numeric | null;
   hour_meter_start: Numeric;
@@ -276,6 +293,7 @@ export interface JobCard {
 }
 
 export interface JobCardBillable {
+  billable_amount: Numeric | null;
   billable_quantity: Numeric | null;
   billing_unit: BillingUnit | null;
   booking_id: Int8 | null;
@@ -283,6 +301,8 @@ export interface JobCardBillable {
   farmer_id: Int8 | null;
   job_card_id: Int8 | null;
   meter_hours: Numeric | null;
+  minimum_charge: Numeric | null;
+  minimum_charge_adjustment: Numeric | null;
   quoted_rate: Numeric | null;
 }
 
@@ -491,6 +511,10 @@ export interface RentalService {
   engine_hours_per_acre: Numeric | null;
   id: Generated<number>;
   is_take_home: Generated<boolean>;
+  /**
+   * Smallest bill for one job of this service, whatever the hours or acres. 0 means no minimum.
+   */
+  minimum_charge: Generated<Numeric>;
   name: string;
   name_hi: string;
   needs_operator: boolean;
