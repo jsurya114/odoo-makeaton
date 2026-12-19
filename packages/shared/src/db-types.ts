@@ -3,21 +3,22 @@
  * Please do not edit it manually.
  */
 
-import type { ColumnType } from "kysely";
+import type { ColumnType } from 'kysely';
 
-export type AreaUnit = "acre" | "bigha";
+export type AreaUnit = 'acre' | 'bigha';
 
-export type BillingUnit = "acre" | "day" | "hour";
+export type BillingUnit = 'acre' | 'day' | 'hour';
 
-export type BookingStatus = "cancelled" | "completed" | "in_progress" | "queued" | "scheduled";
+export type BookingStatus = 'cancelled' | 'completed' | 'in_progress' | 'queued' | 'scheduled';
 
-export type Crop = "other" | "soybean" | "wheat";
+export type Crop = 'other' | 'soybean' | 'wheat';
 
-export type ExpenseCategory = "insurance" | "loan_emi" | "other" | "repair" | "salary";
+export type ExpenseCategory = 'insurance' | 'loan_emi' | 'other' | 'repair' | 'salary';
 
-export type Generated<T> = T extends ColumnType<infer S, infer I, infer U>
-  ? ColumnType<S, I | undefined, U>
-  : ColumnType<T, T | undefined, T>;
+export type Generated<T> =
+  T extends ColumnType<infer S, infer I, infer U>
+    ? ColumnType<S, I | undefined, U>
+    : ColumnType<T, T | undefined, T>;
 
 export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
 
@@ -33,41 +34,42 @@ export type JsonPrimitive = boolean | number | string | null;
 
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
-export type LanguageCode = "en" | "hi";
+export type LanguageCode = 'en' | 'hi';
 
-export type LineUnit = "acre" | "day" | "hour" | "item";
+export type LineUnit = 'acre' | 'day' | 'hour' | 'item';
 
-export type MachineBlockKind = "breakdown" | "job" | "service";
+export type MachineBlockKind = 'breakdown' | 'job' | 'service';
 
-export type MachineStatus = "available" | "retired" | "under_repair";
+export type MachineStatus = 'available' | 'retired' | 'under_repair';
 
-export type MaintenanceKind = "breakdown" | "repair" | "scheduled_service";
+export type MaintenanceKind = 'breakdown' | 'repair' | 'scheduled_service';
 
 export type Numeric = ColumnType<string, number | string, number | string>;
 
-export type OperatorBlockKind = "job" | "leave";
+export type OperatorBlockKind = 'job' | 'leave';
 
-export type OutboxChannel = "sms" | "whatsapp";
+export type OutboxChannel = 'sms' | 'whatsapp';
 
-export type OutboxStatus = "failed" | "queued" | "sent";
+export type OutboxStatus = 'failed' | 'queued' | 'sent';
 
-export type PartMovementKind = "adjustment" | "purchase" | "used";
+export type PartMovementKind = 'adjustment' | 'purchase' | 'used';
 
-export type PaymentMethod = "bank_transfer" | "cash" | "upi";
+export type PaymentMethod = 'bank_transfer' | 'cash' | 'upi';
 
-export type RequestChannel = "call" | "group" | "missed_call" | "system_followup" | "walk_in" | "whatsapp_voice";
+export type RequestChannel =
+  'call' | 'group' | 'missed_call' | 'system_followup' | 'walk_in' | 'whatsapp_voice';
 
-export type RequestStatus = "booked" | "called_back" | "declined" | "new";
+export type RequestStatus = 'booked' | 'called_back' | 'declined' | 'new';
 
-export type SubsidyStatus = "approved" | "draft" | "received" | "rejected" | "submitted";
+export type SubsidyStatus = 'approved' | 'draft' | 'received' | 'rejected' | 'submitted';
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
-export type ToolCondition = "damaged" | "good" | "lost" | "worn";
+export type ToolCondition = 'damaged' | 'good' | 'lost' | 'worn';
 
-export type ToolKind = "battery_sprayer" | "water_pump";
+export type ToolKind = 'battery_sprayer' | 'water_pump';
 
-export type UserRole = "operator" | "owner" | "partner" | "staff";
+export type UserRole = 'operator' | 'owner' | 'partner' | 'staff';
 
 export interface AppUser {
   created_at: Generated<Timestamp>;
@@ -241,6 +243,10 @@ export interface InvoiceLine {
 export interface JobCard {
   area_covered_acres: Numeric | null;
   booking_id: Int8;
+  /**
+   * Hours this card has added to machine.engine_hours. Set by trigger only; never edited by hand.
+   */
+  counted_engine_hours: Generated<Numeric>;
   downtime_minutes: Generated<number>;
   downtime_reason: string | null;
   ended_at: Timestamp | null;
@@ -473,11 +479,6 @@ export interface Season {
   starts_on: Timestamp;
 }
 
-export interface SeedApplied {
-  applied_at: Generated<Timestamp>;
-  file: string;
-}
-
 export interface ServiceRequirement {
   machine_type_id: number;
   quantity: Generated<number>;
@@ -618,7 +619,6 @@ export interface DB {
   report_share: ReportShare;
   schema_migration: SchemaMigration;
   season: Season;
-  seed_applied: SeedApplied;
   service_requirement: ServiceRequirement;
   spare_part: SparePart;
   spare_part_movement: SparePartMovement;

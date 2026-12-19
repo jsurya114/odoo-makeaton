@@ -7,7 +7,7 @@
 - Decisions: Used `psql` so the team runs the same SQL the database sees, with no extra migration library. Types are committed so typecheck works without a database. Codegen output is exported as `@dharti/shared/db-types`, not from the main entry, so the web app never bundles Kysely types. `db:check` is not part of `npm run check`: the pre-push hook runs `npm run check`, and requiring a database there would block pushes for anyone without one.
 - Database and migrations: No schema change. Two ledger tables are created by the runner.
 - Checks and results: On a fresh database, `db:reset` applied 0001 and its seed; `db:migrate` run again reported nothing to apply; `db:check` printed 17 PASS and 0 FAIL; `db:types` generated 611 lines; `npm run check` passes.
-- Follow-ups: Regenerate types after migration 0003 (PR #28) and after Manoj's migrations. The API's loose `Database` type in `apps/api/src/lib/db.ts` should import `DB` from `@dharti/shared/db-types` once PR #31 and this PR are both merged.
+- Follow-ups: Each API module moves its queries to the generated `DB` type in its own PR; then `Database` in `apps/api/src/lib/db.ts` becomes `DB`.
 
 ## Update: security review fix
 
@@ -25,4 +25,10 @@
 ## Update: merged with develop
 
 - Merged `develop` (CI, API skeleton, migrations 0002 and 0003, data dictionary). `package.json` conflicted on scripts; kept both the `db:*` and `docs:dictionary` scripts and regenerated the lockfile.
-- Regenerated `db-types.ts` from migrations 0001 to 0003. The API's `Database` type is now the generated `DB`, which caught a real error: user ids are bigints in the types, so the user lookup passes the id as a string.
+- Regenerated `db-types.ts` from migrations 0001 to 0003. (Later superseded: the API keeps a loose `Database` type, see the last update below.)
+
+## Update: merged with develop (types through migration 0004)
+
+- Regenerated `db-types.ts` from a database migrated by the runner through 0004, so it includes `job_card.counted_engine_hours` and the two ledger tables (46 tables and views in all).
+- The API's `Database` type is **back to loose**, as on `develop`. With the generated `DB`, ten queries in the billing and tools modules, written since the first version of this PR, do not type-check (a number passed for a bigint id, a SQL expression for a date). Moving them belongs in those modules' own PRs, so this PR ships the generated types and the `db:types` script and leaves `Database` alone. Each module can adopt `Kysely<DB>` when its queries are fixed; the switch in `db.ts` is one line once all pass.
+- Resolved the `package.json` conflict by keeping develop's lint, format and check scripts with this PR's `db:*` scripts and dev dependencies, and rebuilt the lockfile on develop's.
