@@ -35,6 +35,10 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | GET    | `/queue`                         | owner, staff           | PS-8         |
 | POST   | `/bookings/:id/queue-jump`       | owner, staff           | PS-8         |
 | GET    | `/schedule`                      | owner, staff           | PS-6         |
+| POST   | `/bookings/:id/cancel`           | owner, staff           | PS-10        |
+| POST   | `/bookings/:id/reschedule`       | owner, staff           | PS-10        |
+| POST   | `/operators/:id/leave`           | owner, staff           | PS-7         |
+| POST   | `/machines/:id/breakdown`        | owner, staff           | PS-21        |
 | GET    | `/tool-checkouts`                | owner, staff           | PS-16, PS-18 |
 | POST   | `/tool-checkouts`                | owner, staff           | PS-16        |
 | GET    | `/tool-checkouts/:id/settlement` | owner, staff           | PS-17        |
@@ -128,6 +132,24 @@ Body: `{ priority: 1..9, reason }`. Moves a queued booking up. The reason is req
 ### GET /schedule
 
 Query: `date` (`YYYY-MM-DD`, India time). Returns everything the booking board draws for that day: `{ date, machines: [{ id, code, type, status }], machineBlocks: [{ id, machineId, kind, bookingId, farmerName, villageName, startsAt, endsAt, travelMinutes, note }], operatorBlocks: [{ id, operatorId, operatorName, kind, bookingId, startsAt, endsAt, note }] }`. Cancelled blocks are left out.
+
+### POST /bookings/:id/cancel
+
+Body: `{ reason }` (at least 5 characters). Cancels a booking that has not started: the database frees its machine and operator blocks, the reason is saved on the booking and the staff member and reason are written to `audit_log`. Returns `{ bookingId, status: "cancelled" }`. `409 JOB_STARTED` once the job is in progress or has a job card, `409 ALREADY_CANCELLED`. No fee is charged for cancelling (rain or otherwise) until the owner decides a rule.
+
+### POST /bookings/:id/reschedule
+
+Body: `{ slot: { startsAt, hours }, reason? }`. Moves a scheduled booking, or places a queued one, in one transaction. The old blocks are marked cancelled (kept as history) and new ones are booked with the same rules as `POST /bookings`. If the new slot is refused (`409 SLOT_NOT_FREE` and the other booking errors) nothing changes. The farmer gets the booking-confirmed text in the outbox. Returns `{ id, status, blocks, operatorId }`. `409 JOB_STARTED` once the job has begun.
+
+### POST /operators/:id/leave
+
+Body: `{ from, to, note?, reassign? }`. Puts leave on the operator's calendar, so the database refuses any booking over it. If the operator already has jobs in that time the answer is `409 OPERATOR_HAS_JOBS` naming the bookings. With `reassign: true` each job goes to another free operator, and `409 NO_REPLACEMENT_OPERATOR` (nothing saved) if one cannot be found. Returns `201 { leaveId, operatorId, reassigned: [{ bookingId, toOperatorId }] }`.
+
+### POST /machines/:id/breakdown
+
+Body: `{ description, startsAt?, hours? }` (starts now, 24 hours by default, at most 240). Records a breakdown in the workshop log and blocks the machine's calendar. Every booked job in that time moves to a free machine of the same type for the same hours (and the farmer gets the breakdown text in the outbox); a job with no replacement goes back in the queue at its original place and is listed in `backInQueue` with the farmer's name and phone so staff can call. Returns `201 { maintenanceEventId, machine, from, to, moved, backInQueue }`. `409 JOB_IN_PROGRESS` if the machine is in the middle of a job.
+
+Messages are queued in `notification_outbox`; sending them is issue #12. Cancel and reschedule send `schedule.changed` and `queue.changed`, leave and breakdown send the same, on `GET /events`.
 
 Creating a booking sends `schedule.changed` (scheduled) or `queue.changed` (queued), and a queue jump sends `queue.changed`, on `GET /events`.
 

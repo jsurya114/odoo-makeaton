@@ -71,3 +71,51 @@ export type QueueQuery = z.infer<typeof queueQuerySchema>;
 export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
 export type BookingCreateInput = z.infer<typeof bookingCreateSchema>;
 export type QueueJumpInput = z.infer<typeof queueJumpSchema>;
+
+const reasonSchema = (what: string) =>
+  z
+    .string({ error: `Give a reason for ${what}` })
+    .trim()
+    .min(5, { error: 'Give a reason of at least a few words' })
+    .max(300, { error: 'Keep the reason under 300 characters' });
+
+export const cancelSchema = z.object({ reason: reasonSchema('cancelling') });
+
+export const rescheduleSchema = z.object({
+  slot: slotSchema,
+  reason: reasonSchema('moving this job').optional(),
+});
+
+export const leaveSchema = z
+  .object({
+    from: z.iso.datetime({ offset: true, error: 'Enter when the leave starts' }),
+    to: z.iso.datetime({ offset: true, error: 'Enter when the leave ends' }),
+    note: z.string().trim().max(200, { error: 'Keep the note under 200 characters' }).optional(),
+    // Move the operator's booked jobs to other free operators instead of refusing.
+    reassign: z.boolean().default(false),
+  })
+  .refine((v) => new Date(v.to) > new Date(v.from), {
+    error: 'The leave must end after it starts',
+    path: ['to'],
+  });
+
+export const MAX_BREAKDOWN_HOURS = 240;
+
+export const breakdownSchema = z.object({
+  description: z
+    .string({ error: 'Say what went wrong' })
+    .trim()
+    .min(3, { error: 'Say what went wrong' })
+    .max(500, { error: 'Keep it under 500 characters' }),
+  startsAt: startsAtSchema.optional(),
+  hours: z
+    .number({ error: 'Enter how long the machine will be out' })
+    .min(1, { error: 'At least 1 hour' })
+    .max(MAX_BREAKDOWN_HOURS, { error: 'At most 10 days; report again if it takes longer' })
+    .default(24),
+});
+
+export type CancelInput = z.infer<typeof cancelSchema>;
+export type RescheduleInput = z.infer<typeof rescheduleSchema>;
+export type LeaveInput = z.infer<typeof leaveSchema>;
+export type BreakdownInput = z.infer<typeof breakdownSchema>;

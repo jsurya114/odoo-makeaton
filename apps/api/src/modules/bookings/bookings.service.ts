@@ -117,70 +117,18 @@ export async function createBooking(
     };
 
     if (input.slot) {
-      const startsAt = new Date(input.slot.startsAt);
-      const endsAt = new Date(startsAt.getTime() + input.slot.hours * HOUR_MS);
-      const availability = await findAvailability(trx, {
-        serviceId: input.serviceId,
-        villageId: Number(field.village_id),
-        startsAt,
-        hours: input.slot.hours,
-      });
-      if (!availability.bookable) {
-        throw new HttpError(
-          409,
-          availability.problems.join('. '),
-          { slot: availability.problems.join('. ') },
-          'SLOT_NOT_FREE',
-        );
-      }
-
-      let windowStart = startsAt;
-      for (const requirement of availability.requirements) {
-        for (const option of requirement.options.slice(0, requirement.quantity)) {
-          const blockStart = new Date(startsAt.getTime() - option.travelMinutes * 60_000);
-          if (blockStart < windowStart) windowStart = blockStart;
-          // The double-booking and service-hours rules in the database make the final decision here.
-          await sql`
-            INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at, travel_minutes)
-            VALUES (${option.machineId}, 'job', ${bookingId}, ${blockStart}::timestamptz, ${endsAt}::timestamptz, ${option.travelMinutes})`.execute(
-            trx,
-          );
-          result.blocks.push({
-            machineId: option.machineId,
-            code: option.code,
-            startsAt: blockStart.toISOString(),
-            endsAt: endsAt.toISOString(),
-            travelMinutes: option.travelMinutes,
-          });
-        }
-      }
-
-      if (service.needs_operator) {
-        const operator = (
-          await sql<Row>`
-            SELECT u.id FROM app_user u
-            WHERE u.role = 'operator' AND u.is_active
-              AND NOT EXISTS (
-                SELECT 1 FROM operator_schedule os
-                WHERE os.operator_id = u.id AND NOT os.is_cancelled
-                  AND tstzrange(os.starts_at, os.ends_at, '[)') && tstzrange(${windowStart}::timestamptz, ${endsAt}::timestamptz, '[)'))
-            ORDER BY ${weekLoad(startsAt)}, u.id LIMIT 1`.execute(trx)
-        ).rows[0];
-        if (!operator)
-          throw new HttpError(
-            409,
-            'No operator is free at that time',
-            { slot: 'No operator is free at that time' },
-            'SLOT_NOT_FREE',
-          );
-        await sql`
-          INSERT INTO operator_schedule (operator_id, kind, booking_id, starts_at, ends_at)
-          VALUES (${Number(operator.id)}, 'job', ${bookingId}, ${windowStart}::timestamptz, ${endsAt}::timestamptz)`.execute(
-          trx,
-        );
-        result.operatorId = Number(operator.id);
-      }
-
+      const placement = await placeBookingInSlot(
+        trx,
+        {
+          id: bookingId,
+          serviceId: input.serviceId,
+          villageId: Number(field.village_id),
+          needsOperator: Boolean(service.needs_operator),
+        },
+        { startsAt: new Date(input.slot.startsAt), hours: input.slot.hours },
+      );
+      result.blocks = placement.blocks;
+      result.operatorId = placement.operatorId;
       await sql`UPDATE booking SET status = 'scheduled' WHERE id = ${bookingId}`.execute(trx);
       result.status = 'scheduled';
     } else {
@@ -191,4 +139,84 @@ export async function createBooking(
     }
     return result;
   });
+}
+
+export interface Placement {
+  blocks: BookingResult['blocks'];
+  operatorId: number | null;
+}
+
+/**
+ * Books one free machine for each type the service needs, and a free operator, for a slot. Runs inside the
+ * caller's transaction, so any refusal rolls the whole booking back. The database rules make the final decision.
+ */
+export async function placeBookingInSlot(
+  trx: Kysely<Database>,
+  booking: { id: number; serviceId: number; villageId: number; needsOperator: boolean },
+  slot: { startsAt: Date; hours: number },
+): Promise<Placement> {
+  const startsAt = slot.startsAt;
+  const endsAt = new Date(startsAt.getTime() + slot.hours * HOUR_MS);
+  const availability = await findAvailability(trx, {
+    serviceId: booking.serviceId,
+    villageId: booking.villageId,
+    startsAt,
+    hours: slot.hours,
+  });
+  if (!availability.bookable) {
+    throw new HttpError(
+      409,
+      availability.problems.join('. '),
+      { slot: availability.problems.join('. ') },
+      'SLOT_NOT_FREE',
+    );
+  }
+
+  const placement: Placement = { blocks: [], operatorId: null };
+  let windowStart = startsAt;
+  for (const requirement of availability.requirements) {
+    for (const option of requirement.options.slice(0, requirement.quantity)) {
+      const blockStart = new Date(startsAt.getTime() - option.travelMinutes * 60_000);
+      if (blockStart < windowStart) windowStart = blockStart;
+      await sql`
+        INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at, travel_minutes)
+        VALUES (${option.machineId}, 'job', ${booking.id}, ${blockStart}::timestamptz, ${endsAt}::timestamptz, ${option.travelMinutes})`.execute(
+        trx,
+      );
+      placement.blocks.push({
+        machineId: option.machineId,
+        code: option.code,
+        startsAt: blockStart.toISOString(),
+        endsAt: endsAt.toISOString(),
+        travelMinutes: option.travelMinutes,
+      });
+    }
+  }
+
+  if (booking.needsOperator) {
+    const operator = (
+      await sql<Row>`
+        SELECT u.id FROM app_user u
+        WHERE u.role = 'operator' AND u.is_active
+          AND NOT EXISTS (
+            SELECT 1 FROM operator_schedule os
+            WHERE os.operator_id = u.id AND NOT os.is_cancelled
+              AND tstzrange(os.starts_at, os.ends_at, '[)') && tstzrange(${windowStart}::timestamptz, ${endsAt}::timestamptz, '[)'))
+        ORDER BY ${weekLoad(startsAt)}, u.id LIMIT 1`.execute(trx)
+    ).rows[0];
+    if (!operator)
+      throw new HttpError(
+        409,
+        'No operator is free at that time',
+        { slot: 'No operator is free at that time' },
+        'SLOT_NOT_FREE',
+      );
+    await sql`
+      INSERT INTO operator_schedule (operator_id, kind, booking_id, starts_at, ends_at)
+      VALUES (${Number(operator.id)}, 'job', ${booking.id}, ${windowStart}::timestamptz, ${endsAt}::timestamptz)`.execute(
+      trx,
+    );
+    placement.operatorId = Number(operator.id);
+  }
+  return placement;
 }
