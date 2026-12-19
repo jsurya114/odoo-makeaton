@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
+  UPLOAD_DIR: z.string().min(1).default('uploads'),
   DATABASE_URL: z.string().min(1).default('postgres://localhost:5432/agri_rental'),
   JWT_SECRET: z
     .string()

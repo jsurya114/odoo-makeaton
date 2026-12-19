@@ -15,19 +15,18 @@ import type {
 import { MAX_FIELD_ACRES, createPageResult, toAcres } from '@dharti/shared';
 import { HttpError } from '../../lib/http-error.ts';
 import { logger } from '../../lib/logger.ts';
-import type { LiveEvent } from '../../lib/sse.ts';
+import type { Notifier } from '../../lib/events.ts';
 import type { FarmersStore } from './farmers.queries.ts';
 
 export const FARMER_CHANGED = 'farmer.changed';
-
-/** Sends a live event so open screens refresh. */
-export type Notifier = (event: LiveEvent) => Promise<void>;
 
 type PageParameters = Pick<FarmerListQuery, 'page' | 'pageSize'>;
 
 export interface FarmersService {
   list(query: FarmerListQuery): Promise<PageResult<FarmerListItem>>;
   profile(id: number): Promise<FarmerProfile>;
+  /** For other modules: the id of the farmer who owns this phone number, if any. */
+  findIdByPhone(phone: string): Promise<number | undefined>;
   create(input: FarmerCreateInput): Promise<FarmerProfile>;
   listFields(farmerId: number, page: PageParameters): Promise<PageResult<FieldItem>>;
   addField(farmerId: number, input: FieldCreateInput): Promise<FieldItem>;
@@ -74,6 +73,8 @@ export function createFarmersService(store: FarmersStore, notify: Notifier): Far
     },
 
     profile,
+
+    findIdByPhone: (phone) => store.findFarmerIdByPhone(phone),
 
     async create(input) {
       const { id } = await store.insertFarmer(input);
