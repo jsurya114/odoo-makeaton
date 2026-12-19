@@ -1,0 +1,59 @@
+// The waiting list, in the order the API serves it: priority first, then who asked first.
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { DataTable, type DataColumn } from '../../../components/common/DataTable';
+import { Pagination } from '../../../components/common/Pagination';
+import { StatusBadge } from '../../../components/common/StatusBadge';
+import { useQueue, type QueueEntry } from '../bookings.api';
+
+type QueueRow = QueueEntry & { id: number };
+
+export function QueueTable() {
+  const { t } = useTranslation();
+  const [page, setPage] = useState(1);
+  const queue = useQueue(page);
+  const columns: DataColumn<QueueRow>[] = [
+    { key: 'position', header: t('board.queue.position'), render: (row) => row.position },
+    { key: 'farmer', header: t('board.queue.farmer'), render: (row) => row.farmerName },
+    { key: 'village', header: t('board.queue.village'), render: (row) => row.villageName },
+    { key: 'service', header: t('board.queue.service'), render: (row) => row.serviceName },
+    { key: 'date', header: t('board.queue.preferredDate'), render: (row) => row.preferredDate },
+    {
+      key: 'priority',
+      header: t('board.queue.priority'),
+      render: (row) =>
+        row.priority > 0 ? (
+          <StatusBadge tone="warning" label={row.overrideReason ?? t('board.queue.jumped')} />
+        ) : (
+          <StatusBadge label={t('board.queue.normal')} />
+        ),
+    },
+  ];
+  const rows: QueueRow[] = (queue.data?.items ?? []).map((entry) => ({ ...entry, id: entry.bookingId }));
+  const current = queue.data?.page ?? page;
+  const pages = queue.data?.pages ?? 1;
+
+  return (
+    <div className="grid gap-3">
+      <DataTable
+        columns={columns}
+        rows={rows}
+        isLoading={queue.isPending}
+        {...(queue.error ? { error: t('table.error') } : {})}
+        onRetry={() => void queue.refetch()}
+        retryLabel={t('common.retry')}
+        loadingLabel={t('table.loading')}
+        emptyLabel={t('board.queue.empty')}
+      />
+      <Pagination
+        page={current}
+        pages={pages}
+        onPageChange={setPage}
+        previousLabel={t('common.previous')}
+        nextLabel={t('common.next')}
+        pageLabel={t('common.page', { current, total: pages })}
+        navigationLabel={t('common.pagination')}
+      />
+    </div>
+  );
+}
