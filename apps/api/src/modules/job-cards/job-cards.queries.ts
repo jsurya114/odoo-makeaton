@@ -261,7 +261,8 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
     async disputeCard(id, note) {
       const row = await db
         .updateTable('job_card')
-        .set({ farmer_dispute_note: note, farmer_disputed_at: sql`now()` })
+        // A phone clock may end the job a few minutes ahead of ours; the dispute must not come before the end.
+        .set({ farmer_dispute_note: note, farmer_disputed_at: sql`greatest(now(), ended_at)` })
         .where('id', '=', id)
         .where('farmer_confirmed_at', 'is', null)
         .returning('id')

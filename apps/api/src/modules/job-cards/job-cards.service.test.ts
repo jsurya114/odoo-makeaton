@@ -324,9 +324,18 @@ describe('confirm and dispute', () => {
   });
 
   it('records what the farmer disagrees with', async () => {
-    const store = fakeStore();
+    const store = fakeStore(card({ endedAt: '2026-12-19T09:00:00.000Z' }));
     await build(store).dispute(suresh, 1, { note: 'Corner not done' });
     expect(store.disputeCard).toHaveBeenCalledWith(1, 'Corner not done');
+  });
+
+  it('asks to finish the job before a dispute', async () => {
+    const store = fakeStore();
+    await expect(build(store).dispute(suresh, 1, { note: 'Corner not done' })).rejects.toMatchObject({
+      status: 409,
+      code: 'JOB_NOT_FINISHED',
+    });
+    expect(store.disputeCard).not.toHaveBeenCalled();
   });
 
   it('keeps another operator out', async () => {
