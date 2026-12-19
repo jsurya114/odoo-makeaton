@@ -10,6 +10,8 @@ export type AreaUnit = (typeof AREA_UNITS)[number];
 export const LANGUAGE_CODES = ['hi', 'en'] as const;
 export type LanguageCode = (typeof LANGUAGE_CODES)[number];
 
+export const TOOL_CONDITIONS = ['good', 'worn', 'damaged', 'lost'] as const;
+export type ToolCondition = (typeof TOOL_CONDITIONS)[number];
 export const OUTBOX_STATUSES = ['queued', 'sent', 'failed'] as const;
 export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
 export const REQUEST_CHANNELS = [
@@ -24,6 +26,3 @@ export type RequestChannel = (typeof REQUEST_CHANNELS)[number];
 
 export const REQUEST_STATUSES = ['new', 'called_back', 'booked', 'declined'] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
-
-export const TOOL_CONDITIONS = ['good', 'worn', 'damaged', 'lost'] as const;
-export type ToolCondition = (typeof TOOL_CONDITIONS)[number];

@@ -18,34 +18,48 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 
 ## Route map
 
-| Method | Path                             | Auth               | Refs         |
-| ------ | -------------------------------- | ------------------ | ------------ |
-| GET    | `/health`                        | none               | none         |
-| POST   | `/auth/login`                    | none               | none         |
-| POST   | `/auth/logout`                   | none               | none         |
-| GET    | `/auth/me`                       | any signed-in user | none         |
-| GET    | `/events`                        | any signed-in user | none         |
-| GET    | `/farmers`                       | owner, staff       | PS-2         |
-| POST   | `/farmers`                       | owner, staff       | PS-2         |
-| GET    | `/farmers/:id`                   | owner, staff       | PS-2         |
-| GET    | `/farmers/:id/fields`            | owner, staff       | PS-2, PS-4   |
-| POST   | `/farmers/:id/fields`            | owner, staff       | PS-4         |
-| GET    | `/outbox`                        | owner, staff       | PS-5         |
-| POST   | `/outbox/:id/sent`               | owner, staff       | PS-5         |
-| POST   | `/outbox/:id/failed`             | owner, staff       | PS-5         |
-| GET    | `/requests`                      | owner, staff       | PS-1         |
-| POST   | `/requests/missed-call`          | owner, staff       | PS-1         |
-| POST   | `/requests`                      | owner, staff       | PS-1         |
-| POST   | `/requests/:id/call-back`        | owner, staff       | PS-1, PS-2   |
-| POST   | `/requests/straw-reaper-offer`   | owner, staff       | PS-22        |
-| GET    | `/machines/service-due`          | owner, staff       | PS-19        |
-| POST   | `/machines/:id/breakdowns`       | owner, staff       | PS-21        |
-| GET    | `/spare-parts`                   | owner, staff       | PS-20        |
-| POST   | `/spare-parts/:id/purchases`     | owner, staff       | PS-20        |
-| GET    | `/tool-checkouts`                | owner, staff       | PS-16, PS-18 |
-| POST   | `/tool-checkouts`                | owner, staff       | PS-16        |
-| GET    | `/tool-checkouts/:id/settlement` | owner, staff       | PS-17        |
-| POST   | `/tool-checkouts/:id/return`     | owner, staff       | PS-16, PS-17 |
+| Method | Path                             | Auth                   | Refs         |
+| ------ | -------------------------------- | ---------------------- | ------------ |
+| GET    | `/health`                        | none                   | none         |
+| POST   | `/auth/login`                    | none                   | none         |
+| POST   | `/auth/logout`                   | none                   | none         |
+| GET    | `/auth/me`                       | any signed-in user     | none         |
+| GET    | `/events`                        | any signed-in user     | none         |
+| GET    | `/farmers`                       | owner, staff           | PS-2         |
+| POST   | `/farmers`                       | owner, staff           | PS-2         |
+| GET    | `/farmers/:id`                   | owner, staff           | PS-2         |
+| GET    | `/farmers/:id/fields`            | owner, staff           | PS-2, PS-4   |
+| POST   | `/farmers/:id/fields`            | owner, staff           | PS-4         |
+| GET    | `/villages`                      | owner, staff           | PS-2         |
+| GET    | `/outbox`                        | owner, staff           | PS-5         |
+| POST   | `/outbox/:id/sent`               | owner, staff           | PS-5         |
+| POST   | `/outbox/:id/failed`             | owner, staff           | PS-5         |
+| GET    | `/requests`                      | owner, staff           | PS-1         |
+| POST   | `/requests/missed-call`          | owner, staff           | PS-1         |
+| POST   | `/requests`                      | owner, staff           | PS-1         |
+| POST   | `/requests/:id/call-back`        | owner, staff           | PS-1, PS-2   |
+| POST   | `/requests/straw-reaper-offer`   | owner, staff           | PS-22        |
+| GET    | `/machines/service-due`          | owner, staff           | PS-19        |
+| POST   | `/machines/:id/breakdowns`       | owner, staff           | PS-21        |
+| GET    | `/spare-parts`                   | owner, staff           | PS-20        |
+| POST   | `/spare-parts/:id/purchases`     | owner, staff           | PS-20        |
+| GET    | `/jobs`                          | owner, staff, operator | PS-11        |
+| POST   | `/job-cards`                     | operator               | PS-11        |
+| GET    | `/job-cards/:id`                 | owner, staff, operator | PS-11        |
+| POST   | `/job-cards/:id/finish`          | operator               | PS-11, PS-14 |
+| POST   | `/job-cards/:id/photo`           | operator               | PS-12        |
+| GET    | `/job-cards/:id/photo`           | owner, staff, operator | PS-12        |
+| POST   | `/job-cards/:id/confirm`         | operator               | PS-12        |
+| POST   | `/job-cards/:id/dispute`         | operator               | PS-12        |
+| POST   | `/field-cash`                    | operator               | none         |
+| GET    | `/field-cash`                    | owner, staff           | none         |
+| POST   | `/field-cash/:id/handover`       | owner, staff           | none         |
+| POST   | `/fuel`                          | owner, staff, operator | PS-15        |
+| GET    | `/fuel`                          | owner, staff           | PS-15        |
+| GET    | `/tool-checkouts`                | owner, staff           | PS-16, PS-18 |
+| POST   | `/tool-checkouts`                | owner, staff           | PS-16        |
+| GET    | `/tool-checkouts/:id/settlement` | owner, staff           | PS-17        |
+| POST   | `/tool-checkouts/:id/return`     | owner, staff           | PS-16, PS-17 |
 
 Add each route here and below it in the same commit that adds the route.
 
@@ -152,6 +166,12 @@ Every report sends `maintenance.changed` and `schedule.changed` with `{ machineI
 **`GET /spare-parts?reorderOnly=&q=&page=&pageSize=`** returns an offset page, parts to reorder first, then by part number: `{ id, partNo, name, machineType, onHand, reorderLevel, needsReorder, unitCost }`. Stock is the sum of movements (the `spare_part_stock` view). `q` matches the part number or name; `reorderOnly=true` lists only parts at or below their reorder level.
 
 **`POST /spare-parts/:id/purchases`** with `{ quantity, unitCost }` records parts that arrived (a `purchase` movement, by the signed-in user) and returns `201` with the part and its new stock. `quantity` is a whole number from 1 to 1000; `unitCost` has up to 2 decimals. An unknown part gives `404`. Sends `parts.changed` with `{ id }`.
+
+### Operator's day and job cards
+
+Operators only see and change their own jobs; access to another operator's job or card returns `404`. Responses are not cached. **`GET /jobs?date=&operatorId=&page=&pageSize=`** lists jobs for one business day (IST). **`POST /job-cards`** starts a scheduled job; **`POST /job-cards/:id/finish`** records end readings, downtime and covered area. **`POST /job-cards/:id/photo`** accepts a JPEG, PNG or WebP photo up to 5 MB, and **`GET /job-cards/:id/photo`** retrieves it. **`POST /job-cards/:id/confirm`** records farmer confirmation; **`POST /job-cards/:id/dispute`** keeps the farmer's reason and records when it was raised. Confirmation preserves the dispute note as history.
+
+**`POST /field-cash`** records cash an operator collected on site. **`GET /field-cash`** lists cash still with operators; **`POST /field-cash/:id/handover`** marks it received by the signed-in office user. Field cash is not a payment and does not change khata. **`POST /fuel`** records a diesel fill; **`GET /fuel?machineId=&page=&pageSize=`** lists fills for office staff. Operators must attach a fuel record to their own job card and its machine.
 
 ### GET /tool-checkouts
 

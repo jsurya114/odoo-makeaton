@@ -23,7 +23,16 @@ export interface QueueRequest {
 
 export interface OutboxService {
   /** Returns the message id, and whether this call created it (false when the dedupe key was already used). */
-  queue(request: QueueRequest): Promise<{ id: number | null; created: boolean }>;
+  /**
+   * Leaves a message for a farmer. Inside a transaction, pass { announce: false } and call announceChanged()
+   * after the commit: an announcement sent before it would reach screens that cannot see the row yet.
+   */
+  queue(
+    request: QueueRequest,
+    options?: { announce?: boolean },
+  ): Promise<{ id: number | null; created: boolean }>;
+  /** Tells open screens the outbox changed. For a caller that queued with { announce: false } and has committed. */
+  announceChanged(id: number | null): Promise<void>;
   list(query: OutboxListQuery): Promise<CursorPageResult<OutboxItem>>;
   markSent(id: number): Promise<void>;
   markFailed(id: number): Promise<void>;
@@ -65,7 +74,9 @@ export function createOutboxService(store: OutboxStore, notify: Notifier): Outbo
   }
 
   return {
-    async queue(request) {
+    announceChanged: announce,
+
+    async queue(request, options = {}) {
       const template = await store.findTemplate(request.templateCode, request.language);
       if (template === undefined)
         throw new Error(`No ${request.language} message template named ${request.templateCode}`);
@@ -76,7 +87,7 @@ export function createOutboxService(store: OutboxStore, notify: Notifier): Outbo
         body: renderTemplate(template, request.params),
         dedupeKey: request.dedupeKey,
       });
-      if (id !== undefined) await announce(id);
+      if (id !== undefined && options.announce !== false) await announce(id);
       return { id: id ?? null, created: id !== undefined };
     },
 

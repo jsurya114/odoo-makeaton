@@ -52,3 +52,53 @@ export function toAcres(
   }
   return fromHundredths(acresHundredths);
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/** Groups digits the Indian way: the last three, then pairs ("1234567" becomes "12,34,567"). */
+function groupIndian(digits: string): string {
+  if (digits.length <= 3) return digits;
+  const rest = digits.slice(0, -3).replace(/\B(?=(\d{2})+$)/g, ',');
+  return `${rest},${digits.slice(-3)}`;
+}
+
+/**
+ * Formats a decimal string from the API as rupees: "120000.00" becomes "₹1,20,000" and "1204.50" becomes
+ * "₹1,204.50". It works on the text, never on a float, so no paise are lost. Paise show only when not zero.
+ */
+export function formatMoney(amount: string): string {
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(amount.trim());
+  if (!match) return amount;
+  const [, sign = '', whole = '0', fraction = ''] = match;
+  const paise = fraction.padEnd(2, '0').slice(0, 2);
+  const grouped = groupIndian(whole.replace(/^0+(?=\d)/, ''));
+  return `${sign}₹${grouped}${paise === '00' ? '' : `.${paise}`}`;
+}
+
+/** Trims an area in acres from the API for display: "3.00" becomes "3" and "2.50" becomes "2.5". */
+export function formatAcres(acres: string): string {
+  return /^\d+\.\d+$/.test(acres) ? acres.replace(/\.?0+$/, '') : acres;
+}
+
+/** Formats a calendar date from the API as "20 Jun 2026", reading the text so no time zone can shift the day. */
+export function formatDate(date: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(date);
+  const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
+  return match && month ? `${Number(match[3])} ${month} ${match[1]}` : date;
+}
+
+/**
+ * Formats a moment (an ISO time with a zone, such as a due-back time) as the calendar day it falls on in India:
+ * "2026-12-19T19:00:00.000Z" is half past midnight on 20 December in IST, so it shows "20 Dec 2026".
+ */
+export function formatInstantDate(instant: string): string {
+  const time = new Date(instant);
+  if (Number.isNaN(time.getTime())) return instant;
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(time);
+  return formatDate(parts);
+}

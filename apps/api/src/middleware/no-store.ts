@@ -1,5 +1,4 @@
-// For responses that hold phone numbers, money or live schedules: no browser or proxy keeps a copy
-// (engineering standards section 8). Mount it on the module's path, after the auth guard.
+// Keeps personal and money data out of browser and proxy caches (docs/engineering-standards.md section 8).
 
 import type { RequestHandler } from 'express';
 

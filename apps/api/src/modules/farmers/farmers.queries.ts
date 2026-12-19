@@ -8,6 +8,8 @@ import type {
   FarmerCreateInput,
   FarmerListItem,
   FarmerListQuery,
+  ListQuery,
+  VillageItem,
   FarmerProfile,
   FarmerToolOut,
   FieldItem,
@@ -15,7 +17,7 @@ import type {
 } from '@dharti/shared';
 import { getOffset } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
-import { escapeLike } from '../../lib/search.ts';
+import { dateText } from '../../lib/sql.ts';
 
 /** How many recent bookings and open tools a profile shows. The full lists have their own screens. */
 export const PROFILE_ROW_LIMIT = 10;
@@ -48,6 +50,14 @@ export interface FarmersStore {
   /** The district's acres per bigha for a village, or undefined when the village does not exist. */
   findAcresPerBigha(villageId: number): Promise<string | undefined>;
   insertField(farmerId: number, field: NewField): Promise<FieldItem>;
+  /** Villages for the pickers, matched by name in either language and ordered by name. */
+  listVillages(query: Pick<ListQuery, 'q' | 'page' | 'pageSize'>): Promise<VillageItem[]>;
+  countVillages(q: string | undefined): Promise<number>;
+}
+
+// LIKE treats % and _ as wildcards; a search for "50%" must look for the text, not match everything.
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
 }
 
 // One place builds the filter, so the page of rows and its count always agree.
@@ -71,12 +81,11 @@ function matchesFilters(
   return eb.and(conditions);
 }
 
-// Money and calendar dates leave the database as text. A date read as a JavaScript Date would shift by a day in
-// IST when converted to UTC, and a numeric read as a float would lose its two decimals (standards section 4).
-const moneyText = (column: string, alias: string) =>
-  sql<string>`${sql.ref(column)}::numeric(12,2)::text`.as(alias);
-const dateText = <Value extends string | null>(column: string, alias: string) =>
-  sql<Value>`${sql.ref(column)}::text`.as(alias);
+/**
+ * A khata total adds up many rows, so it can be larger than one numeric(12,2) money value. round() keeps two
+ * decimals without narrowing the total the way a numeric(12,2) cast would.
+ */
+const sumText = (column: string, alias: string) => sql<string>`round(${sql.ref(column)}, 2)::text`.as(alias);
 
 const toFieldItem = (row: Record<string, unknown>): FieldItem => ({
   id: Number(row.id),
@@ -179,9 +188,9 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
       const row = await db
         .selectFrom('farmer_balance')
         .select([
-          moneyText('total_billed', 'total_billed'),
-          moneyText('total_paid', 'total_paid'),
-          moneyText('balance_due', 'balance_due'),
+          sumText('total_billed', 'total_billed'),
+          sumText('total_paid', 'total_paid'),
+          sumText('balance_due', 'balance_due'),
           dateText<string | null>('oldest_due_on', 'oldest_due_on'),
         ])
         .where('farmer_id', '=', farmerId)
@@ -207,7 +216,7 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
       const rows = await db
         .selectFrom('booking as b')
         .innerJoin('rental_service as s', 's.id', 'b.rental_service_id')
-        .innerJoin('field as fl', 'fl.id', 'b.field_id')
+        .leftJoin('field as fl', 'fl.id', 'b.field_id')
         .select([
           'b.id',
           's.name as service_name',
@@ -225,7 +234,7 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
         serviceName: row.service_name,
         status: String(row.status),
         preferredDate: String(row.preferred_date),
-        fieldLabel: row.field_label,
+        fieldLabel: row.field_label ?? null,
       }));
     },
 
@@ -301,5 +310,43 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
         .executeTakeFirstOrThrow();
       return toFieldItem(row);
     },
+
+    async listVillages(query) {
+      const rows = await villagesMatching(db, query.q)
+        .select(['village.id', 'village.name', 'village.name_hi', 'district.name as district_name'])
+        .orderBy('village.name')
+        .orderBy('village.id')
+        .limit(query.pageSize)
+        .offset(getOffset(query))
+        .execute();
+      return rows.map((row) => ({
+        id: Number(row.id),
+        name: row.name,
+        nameHi: row.name_hi,
+        districtName: row.district_name,
+      }));
+    },
+
+    async countVillages(q) {
+      const row = await villagesMatching(db, q)
+        .select((eb) => eb.fn.countAll().as('total'))
+        .executeTakeFirstOrThrow();
+      return Number(row.total);
+    },
   };
+}
+
+// One place builds the village filter, so the page of rows and its count always agree.
+function villagesMatching(db: Kysely<Database>, q: string | undefined) {
+  const text = q ? escapeLike(q) : undefined;
+  return db
+    .selectFrom('village')
+    .innerJoin('district', 'district.id', 'village.district_id')
+    .$call((qb) =>
+      text === undefined
+        ? qb
+        : qb.where((eb) =>
+            eb.or([eb('village.name', 'ilike', `%${text}%`), eb('village.name_hi', 'ilike', `%${text}%`)]),
+          ),
+    );
 }

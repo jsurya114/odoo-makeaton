@@ -38,6 +38,8 @@ function fakeStore(overrides: Partial<FarmersStore> = {}): FarmersStore {
     openTools: async () => [],
     insertFarmer: async () => ({ id: ramesh.id }),
     listFields: async () => [],
+    listVillages: async () => [],
+    countVillages: async () => 0,
     findAcresPerBigha: async (villageId) => (villageId === 4 ? '0.2500' : undefined),
     insertField: async (_farmerId, field): Promise<FieldItem> => {
       saved.push(field);
@@ -129,6 +131,28 @@ describe('profile', () => {
     });
   });
 
+  it('keeps a take-home tool booking, which has no field, beside a field booking', async () => {
+    const recent = [
+      {
+        id: 2,
+        serviceName: 'Sprayer (take-home)',
+        preferredDate: '2026-12-20',
+        status: 'requested',
+        fieldLabel: null,
+      },
+      {
+        id: 1,
+        serviceName: 'Tractor + Rotavator',
+        preferredDate: '2026-12-19',
+        status: 'scheduled',
+        fieldLabel: 'Near the canal',
+      },
+    ];
+    const store = fakeStore({ recentBookings: async () => recent });
+    const profile = await createFarmersService(store, async () => {}).profile(ramesh.id);
+    expect(profile.bookings.recent.map((booking) => booking.fieldLabel)).toEqual([null, 'Near the canal']);
+  });
+
   it('answers 404 for an unknown farmer', async () => {
     await expect(createFarmersService(fakeStore(), async () => {}).profile(99)).rejects.toBeInstanceOf(
       HttpError,
@@ -167,5 +191,21 @@ describe('create', () => {
     });
     expect(created.id).toBe(ramesh.id);
     expect(notify).toHaveBeenCalledOnce();
+  });
+});
+
+describe('listVillages', () => {
+  it('describes the page with the total, searching by the text given', async () => {
+    const store = fakeStore({
+      listVillages: vi.fn(async () => [{ id: 4, name: 'Rampura', nameHi: null, districtName: 'Indore' }]),
+      countVillages: vi.fn(async () => 45),
+    });
+    const page = await createFarmersService(store, async () => {}).listVillages({
+      q: 'ram',
+      page: 1,
+      pageSize: 20,
+    });
+    expect(page).toMatchObject({ total: 45, pages: 3, items: [{ name: 'Rampura' }] });
+    expect(store.countVillages).toHaveBeenCalledWith('ram');
   });
 });

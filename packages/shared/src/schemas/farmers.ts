@@ -79,6 +79,14 @@ export interface FarmerListItem {
   villageNameHi: string | null;
 }
 
+/** A village for the pickers on the farmer and field forms. */
+export interface VillageItem {
+  id: number;
+  name: string;
+  nameHi: string | null;
+  districtName: string;
+}
+
 export interface FieldItem {
   id: number;
   villageId: number;
@@ -103,7 +111,8 @@ export interface FarmerBookingItem {
   serviceName: string;
   status: string;
   preferredDate: string;
-  fieldLabel: string;
+  /** Null for a take-home tool booking, which has no field (booking.field_id is optional in the schema). */
+  fieldLabel: string | null;
 }
 
 export interface FarmerToolOut {

@@ -1,7 +1,7 @@
 // Tests for bigha → acre conversion, using the demo script's values.
 
 import { describe, expect, it } from 'vitest';
-import { toAcres } from './format.ts';
+import { formatAcres, formatDate, formatInstantDate, formatMoney, toAcres } from './format.ts';
 
 const INDORE_ACRES_PER_BIGHA = '0.2500';
 
@@ -38,5 +38,59 @@ describe('toAcres', () => {
     expect(() => toAcres('abc', 'acre')).toThrow('not a positive decimal');
     expect(() => toAcres('-2', 'acre')).toThrow('not a positive decimal');
     expect(() => toAcres('1.234', 'acre')).toThrow('more than 2 decimal places');
+  });
+});
+
+describe('formatMoney', () => {
+  it.each([
+    ['0.00', '₹0'],
+    ['1000.00', '₹1,000'],
+    ['120000.00', '₹1,20,000'],
+    ['12345678.00', '₹1,23,45,678'],
+    ['1204.50', '₹1,204.50'],
+    ['99.5', '₹99.50'],
+    ['-2000.00', '-₹2,000'],
+    ['007.00', '₹7'],
+  ])('shows %s as %s', (amount, shown) => {
+    expect(formatMoney(amount)).toBe(shown);
+  });
+
+  it('keeps text it cannot read, so a bad value is visible rather than hidden', () => {
+    expect(formatMoney('abc')).toBe('abc');
+  });
+});
+
+describe('formatAcres', () => {
+  it.each([
+    ['3.00', '3'],
+    ['2.50', '2.5'],
+    ['0.25', '0.25'],
+    ['10.00', '10'],
+    ['12', '12'],
+  ])('shows %s as %s', (acres, shown) => {
+    expect(formatAcres(acres)).toBe(shown);
+  });
+});
+
+describe('formatDate', () => {
+  it('shows a calendar date as 20 Jun 2026 without shifting the day', () => {
+    expect(formatDate('2026-06-20')).toBe('20 Jun 2026');
+    expect(formatDate('2026-12-01')).toBe('1 Dec 2026');
+  });
+
+  it('keeps text it cannot read', () => {
+    expect(formatDate('soon')).toBe('soon');
+  });
+});
+
+describe('formatInstantDate', () => {
+  it('shows the day in India, not the UTC day', () => {
+    expect(formatInstantDate('2026-12-19T19:00:00.000Z')).toBe('20 Dec 2026');
+    expect(formatInstantDate('2026-12-19T18:29:59.000Z')).toBe('19 Dec 2026');
+    expect(formatInstantDate('2026-12-31T20:00:00+00:00')).toBe('1 Jan 2027');
+  });
+
+  it('keeps text it cannot read', () => {
+    expect(formatInstantDate('soon')).toBe('soon');
   });
 });

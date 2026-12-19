@@ -170,6 +170,12 @@ erDiagram
         bigint job_card_id FK
         bigint filled_by FK
     }
+    field_cash {
+        bigint id PK
+        bigint job_card_id FK
+        bigint collected_by FK
+        bigint handed_over_to FK
+    }
     tool_checkout {
         bigint id PK
         integer tool_id FK
@@ -295,6 +301,9 @@ erDiagram
     machine ||..o{ fuel_log : "machine_id"
     job_card |o..o{ fuel_log : "job_card_id"
     app_user ||..o{ fuel_log : "filled_by"
+    job_card ||..o{ field_cash : "job_card_id"
+    app_user ||..o{ field_cash : "collected_by"
+    app_user |o..o{ field_cash : "handed_over_to"
     tool ||..o{ tool_checkout : "tool_id"
     farmer ||..o{ tool_checkout : "farmer_id"
     booking |o..o{ tool_checkout : "booking_id"
@@ -372,6 +381,7 @@ Views calculate values from the tables above and do not introduce foreign-key re
 | `machine_diesel_check` | `machine`, `fuel_log` | Weekly fuel totals and meter-based consumption ratio |
 | `machine_profit` | `machine`, `invoice`, `invoice_line`, `job_card`, `fuel_log`, `maintenance_event`, `spare_part_movement`, `expense` | All-time billed income, running costs, profit, and meter hours per machine |
 | `operator_hours` | `job_card` | Daily meter and clock hours per operator |
+| `operator_job` | `operator_schedule`, `booking`, `farmer`, `field`, `village`, `rental_service`, `machine_schedule`, `machine`, `machine_type`, `job_card` | One row per job on an operator's calendar (paired with the engine machine of the slot) with farmer, field, machine and job card state (migration `0005`) |
 
 ## Migration 0003: service hours and travel
 
@@ -395,6 +405,20 @@ Views calculate values from the tables above and do not introduce foreign-key re
 **Booked hours are planned, not actual.** A booking's blocks on a machine count their work time, unrounded, added up, minus the hours already counted from that booking's job card on that machine (taken off once for the booking, never below zero); the meter counts those hours instead (migration `0004`). Travel to the field is in the block but is not engine work.
 
 **Rule for the booking service:** write the operator's job block with the same `starts_at` (departure) and `ends_at` as the machine block.
+
+## Migration 0005: the operator in the field
+
+[`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql) adds what the operator's phone screen needs.
+
+| Object | Kind | Rule it enforces |
+|---|---|---|
+| `operator_job` | View | An operator's jobs with the farmer, field, machine and job card state. The job-cards module reads this view instead of the booking, schedule and farmer tables. A service can book an attachment as well as a tractor, so the view pairs each operator slot with the machine that has an engine (the one with the hour meter); attachments are left out, and blocks are paired by overlapping time. |
+| `field_cash` | Table | Cash an operator took from a farmer on site, recorded against the job card. It stays with the operator until an office user marks it handed over. |
+| `handover_is_complete` | Check on `field_cash` | `handed_over_at` and `handed_over_to` are both set or both empty, so a handover always names who received the cash. |
+| `handover_after_collection` | Check on `field_cash` | Cash cannot be handed over before it was collected. |
+| `field_cash_open_idx` | Partial index | The office list of cash still with operators, oldest first. |
+
+`field_cash` is not a payment: it does not change a farmer's khata. The payments module records a payment when it receives a handed-over amount.
 
 ## Keeping this model current
 
