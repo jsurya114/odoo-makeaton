@@ -22,7 +22,7 @@ export interface AuthRouterOptions {
 
 const COOKIE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
-/** Signs the user in on this browser. Used by sign-in and by a farmer's sign-up. */
+/** Signs the user in on this browser. Used by sign-in and by a partner's or farmer's sign-up. */
 export function startSession(res: Response, userId: number, secret: string, secureCookie: boolean): void {
   res.cookie(AUTH_COOKIE, signSession(userId, secret), {
     httpOnly: true,

@@ -125,6 +125,45 @@ const MESSAGES: Record<string, Mapped> = {
     code: 'NO_ENGINE',
     field: 'serviceIntervalHours',
   },
+  app_user_phone_key: {
+    message: 'This phone number already has an account. Sign in instead',
+    code: 'PHONE_TAKEN',
+    field: 'phone',
+  },
+  partner_village_id_fkey: {
+    message: 'Choose a village from the list',
+    code: 'BAD_VILLAGE',
+    field: 'villageId',
+  },
+  partner_equipment_machine_type_id_fkey: {
+    message: 'Choose a machine type from the list',
+    code: 'BAD_MACHINE_TYPE',
+    field: 'machineTypeId',
+  },
+  equipment_meter_needs_engine: {
+    message: 'Only a machine with an engine has a meter and a service',
+    code: 'NO_ENGINE',
+    field: 'engineHours',
+  },
+  equipment_review_is_final: {
+    message: 'This listing has already been reviewed',
+    code: 'ALREADY_REVIEWED',
+  },
+  service_within_meter: {
+    message: 'The last service cannot be past the meter reading',
+    code: 'SERVICE_READING',
+    field: 'lastServiceEngineHours',
+  },
+  service_not_in_future: {
+    message: 'The last service cannot be in the future',
+    code: 'SERVICE_DATE',
+    field: 'lastServiceOn',
+  },
+  payout_has_reference: {
+    message: 'Enter the UPI or bank reference',
+    code: 'PAYOUT_REFERENCE',
+    field: 'reference',
+  },
   invoice_check: {
     message: 'The invoice due date cannot be before it was issued',
     code: 'BAD_DUE_DATE',
@@ -145,11 +184,6 @@ const MESSAGES: Record<string, Mapped> = {
     message: 'Choose a farmer from the list',
     code: 'UNKNOWN_FARMER',
     field: 'farmerId',
-  },
-  app_user_phone_key: {
-    message: 'This phone number already has an account. Sign in instead',
-    code: 'PHONE_TAKEN',
-    field: 'phone',
   },
   farmer_phone_key: {
     message: 'A farmer with this phone number already exists',

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Migration 0011: a farmer reports a UPI payment (issue #80).
+-- Migration 0012: a farmer reports a UPI payment (issue #80).
 --
 -- After a bill the farmer pays by UPI and sends the amount and reference.
 -- That is only a claim: it stays here, pending, until the owner or staff

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Migration 0010: farmers sign in to their own portal (issue #80).
+-- Migration 0011: farmers sign in to their own portal (issue #80).
 --
 -- A farmer books a machine and confirms the finished work on their own
 -- phone. A login (app_user) and a customer (farmer) stay separate rows,

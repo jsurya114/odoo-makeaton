@@ -3,7 +3,7 @@
 import type { UserRole } from './enums.ts';
 
 /** Office screens call owner and staff routes, the dashboard owner routes, the job screens operator routes and
- * the portal screens the farmer's own routes. Partners have none yet. */
+ * the portal screens partner and farmer routes. */
 export const SCREEN_ROLES = {
   home: ['owner', 'staff'],
   dashboard: ['owner'],
@@ -19,6 +19,11 @@ export const SCREEN_ROLES = {
   // Accepting or rejecting a payment a farmer reported.
   payments: ['owner', 'staff'],
   jobs: ['operator'],
+  // Approving partner equipment and recording payouts are owner and staff routes.
+  partners: ['owner', 'staff'],
+  // A partner lists their own equipment and sees their own wallet.
+  equipment: ['partner'],
+  wallet: ['partner'],
   // The farmer's portal: their own bookings, fields and payments, never another farmer's.
   myBookings: ['farmer'],
   myFields: ['farmer'],
@@ -35,6 +40,7 @@ export function canOpenScreen(role: UserRole, screen: Screen): boolean {
 export function homeScreen(role: UserRole): Screen | null {
   if (canOpenScreen(role, 'home')) return 'home';
   if (canOpenScreen(role, 'jobs')) return 'jobs';
+  if (canOpenScreen(role, 'equipment')) return 'equipment';
   if (canOpenScreen(role, 'myBookings')) return 'myBookings';
   return null;
 }

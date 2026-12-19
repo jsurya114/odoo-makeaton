@@ -1,4 +1,4 @@
-// Responsive, role-aware navigation shared by owner, staff, operator and farmer screens.
+// Responsive, role-aware navigation shared by the screens of every role.
 import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import {
   ChartColumn,
   ClipboardCheck,
   ClipboardList,
+  Handshake,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -16,6 +17,7 @@ import {
   Menu,
   Tractor,
   UsersRound,
+  Wallet,
   Wrench,
   X,
   type LucideIcon,
@@ -42,8 +44,11 @@ const MENU_ITEMS: MenuItem[] = [
   { screen: 'workshop', icon: Wrench },
   { screen: 'review', icon: ClipboardCheck },
   { screen: 'payments', icon: BadgeIndianRupee },
+  { screen: 'partners', icon: Handshake },
   { screen: 'jobs', icon: Briefcase },
   { screen: 'outbox', icon: Mail },
+  { screen: 'equipment', icon: Tractor },
+  { screen: 'wallet', icon: Wallet },
   { screen: 'myBookings', icon: CalendarDays },
   { screen: 'myFields', icon: MapPinned },
   { screen: 'myPayments', icon: BadgeIndianRupee },
@@ -53,7 +58,9 @@ export function AppShell() {
   const { t, i18n } = useTranslation();
   const { data: session, isPending, error, refetch } = useCurrentUser();
   const [isMenuOpen, setMenuOpen] = useState(false);
-  useLiveUpdates(Boolean(session?.user));
+  // The API refuses the live stream to partners (it carries the business's own activity).
+  const role = session?.user.role;
+  useLiveUpdates(role === 'owner' || role === 'staff' || role === 'operator');
   useEffect(() => {
     document.title = t('app.name');
   }, [t, i18n.resolvedLanguage]);
@@ -78,14 +85,6 @@ export function AppShell() {
       </main>
     );
   const user = session.user;
-  if (user.role === 'partner') {
-    return (
-      <main className="mx-auto grid max-w-2xl justify-items-start gap-4 p-6 text-sm text-muted">
-        <p>{t('auth.partnerPendingAccess')}</p>
-        <SignOutButton />
-      </main>
-    );
-  }
   const menuItems = MENU_ITEMS.filter((item) => canOpenScreen(user.role, item.screen));
 
   return (

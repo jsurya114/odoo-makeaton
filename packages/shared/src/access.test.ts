@@ -45,11 +45,23 @@ describe('screen access', () => {
     }
   });
 
-  it('opens nothing to a partner, who has no permissions yet', () => {
-    for (const screen of Object.keys(SCREEN_ROLES) as Screen[]) {
-      expect(canOpenScreen('partner', screen)).toBe(false);
+  it('opens only the equipment and wallet screens to a partner, and those to no one else', () => {
+    const partnerScreens = (Object.keys(SCREEN_ROLES) as Screen[]).filter((screen) =>
+      canOpenScreen('partner', screen),
+    );
+    expect(partnerScreens).toEqual(['equipment', 'wallet']);
+    for (const role of ['owner', 'staff', 'operator', 'farmer'] as const) {
+      expect(canOpenScreen(role, 'equipment')).toBe(false);
+      expect(canOpenScreen(role, 'wallet')).toBe(false);
     }
-    expect(homeScreen('partner')).toBeNull();
+    expect(homeScreen('partner')).toBe('equipment');
+  });
+
+  it('opens partner approvals and payouts to the owner and staff', () => {
+    expect(canOpenScreen('owner', 'partners')).toBe(true);
+    expect(canOpenScreen('staff', 'partners')).toBe(true);
+    expect(canOpenScreen('operator', 'partners')).toBe(false);
+    expect(canOpenScreen('partner', 'partners')).toBe(false);
   });
 
   it('sends each role to a home screen it may open', () => {

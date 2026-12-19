@@ -119,6 +119,16 @@ const AREAS = [
     },
   ],
   [
+    'Partners',
+    'Machine owners who lend their equipment through us (migration 0010).',
+    {
+      partner: 'A user with the partner role, with their village and UPI id for payouts.',
+      partner_equipment:
+        'Equipment a partner listed, waiting for the owner or staff to approve or reject it. Approved units become machines.',
+      partner_payout: 'Money paid to a partner. UPI and bank transfers need a reference.',
+    },
+  ],
+  [
     'Messages and system',
     'Notifications, history and sharing.',
     {
@@ -144,6 +154,9 @@ const VIEWS = {
     'Engine hours left before service for each engine machine, counting hours already booked (migration 0003).',
   machine_service_due: 'Which machines are due or overdue for service by engine hours.',
   operator_hours: 'Meter and clock hours per operator per day.',
+  partner_wallet: 'Per partner: what their machines earned, what was paid out, and the balance.',
+  partner_wallet_line:
+    'Each valid bill line on a partner machine: split evenly between the machines on the job, times the partner share.',
   operator_job:
     "One row per job on an operator's calendar, with farmer, field, machine and job card state, for the phone screen.",
   spare_part_stock: 'Stock on hand for each part and whether it is below its reorder level.',
@@ -239,7 +252,7 @@ const lines = [];
 lines.push('# Data dictionary', '');
 lines.push('| Field | Value |', '|---|---|');
 lines.push('| Version | 1.0 |', '| Owner | Database owner (Jasil M) |');
-lines.push('| Generated from | Migrations `0001` to `0011` |');
+lines.push('| Generated from | Migrations `0001` to `0012` |');
 lines.push('| Source of truth | [`db/migrations/`](../db/migrations) |');
 lines.push(
   '| Related documents | [Data model and ER diagram](data-model.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) |',

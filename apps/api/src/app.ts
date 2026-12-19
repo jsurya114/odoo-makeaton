@@ -47,6 +47,7 @@ import { maintenanceRouter } from './modules/maintenance/maintenance.routes.ts';
 import type { MaintenanceService } from './modules/maintenance/maintenance.service.ts';
 import { paymentClaimsRouter } from './modules/payment-claims/payment-claims.routes.ts';
 import type { PaymentClaimsService } from './modules/payment-claims/payment-claims.service.ts';
+import { partnersRouter, type PartnersRouterOptions } from './modules/partners/partners.routes.ts';
 import { partsRouter } from './modules/parts/parts.routes.ts';
 import type { PartsService } from './modules/parts/parts.service.ts';
 
@@ -80,6 +81,7 @@ export interface AppDeps {
   maintenance?: MaintenanceService;
   parts?: PartsService;
   dashboard?: DashboardService;
+  partners?: Pick<PartnersRouterOptions, 'service' | 'listMachineTypes' | 'signupLimiter'>;
 }
 
 /** Without deps only /api/health is mounted, which is enough for tests of the error handling. */
@@ -134,6 +136,16 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.maintenance) app.use('/api', maintenanceRouter(deps.maintenance, authenticate));
     if (deps.parts) app.use('/api', partsRouter(deps.parts, authenticate));
     if (deps.dashboard) app.use('/api', dashboardRouter(deps.dashboard, authenticate));
+    if (deps.partners)
+      app.use(
+        '/api',
+        partnersRouter({
+          ...deps.partners,
+          authenticate,
+          secret: deps.secret,
+          secureCookie: deps.secureCookie,
+        }),
+      );
     // Feature modules are mounted here as they land.
   }
 

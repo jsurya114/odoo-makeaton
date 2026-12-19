@@ -4,7 +4,7 @@
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Version           | 1.0                                                                                                                                                        |
 | Owner             | Database owner (Jasil M)                                                                                                                                   |
-| Generated from    | Migrations `0001` to `0011`                                                                                                                                |
+| Generated from    | Migrations `0001` to `0012`                                                                                                                                |
 | Source of truth   | [`db/migrations/`](../db/migrations)                                                                                                                       |
 | Related documents | [Data model and ER diagram](data-model.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) |
 
@@ -24,7 +24,7 @@ This document lists every table, column, rule and index in the database. It is *
 
 ## Contents
 
-- [Summary](#summary): 38 tables, 12 views, 22 enumerated types
+- [Summary](#summary): 41 tables, 14 views, 24 enumerated types
 - [People and places](#people-and-places)
 - [Requests, bookings and seasons](#requests-bookings-and-seasons)
 - [Fleet, services and rates](#fleet-services-and-rates)
@@ -34,6 +34,7 @@ This document lists every table, column, rule and index in the database. It is *
 - [Maintenance and parts](#maintenance-and-parts)
 - [Billing and payments](#billing-and-payments)
 - [Money out](#money-out)
+- [Partners](#partners)
 - [Messages and system](#messages-and-system)
 - [Views](#views)
 - [Enumerated types](#enumerated-types)
@@ -52,6 +53,7 @@ This document lists every table, column, rule and index in the database. It is *
 | Maintenance and parts          | [maintenance_event](#maintenance-event), [spare_part](#spare-part), [spare_part_movement](#spare-part-movement)                                                         |
 | Billing and payments           | [invoice](#invoice), [invoice_line](#invoice-line), [payment_claim](#payment-claim), [payment](#payment)                                                                |
 | Money out                      | [expense](#expense), [machine_loan](#machine-loan), [subsidy_claim](#subsidy-claim), [operator_payout](#operator-payout)                                                |
+| Partners                       | [partner](#partner), [partner_equipment](#partner-equipment), [partner_payout](#partner-payout)                                                                         |
 | Messages and system            | [message_template](#message-template), [notification_outbox](#notification-outbox), [audit_log](#audit-log), [report_share](#report-share)                              |
 
 ## People and places
@@ -366,6 +368,7 @@ One physical machine with its engine-hour meter, the reading at its last service
 | `last_service_engine_hours` | `numeric(9,1)`   | NOT NULL | `0`                |                                          |
 | `status`                    | `machine_status` | NOT NULL | `'available'`      | One of: available, under_repair, retired |
 | `service_interval_hours`    | `integer`        | null     |                    |                                          |
+| `partner_equipment_id`      | `integer`        | null     |                    | FK → partner_equipment.id                |
 
 **Rules**
 
@@ -376,6 +379,12 @@ One physical machine with its engine-hour meter, the reading at its last service
 | `machine_last_service_engine_hours_check` | Check | `CHECK ((last_service_engine_hours >= (0)::numeric))` |
 | `machine_purchase_cost_check`             | Check | `CHECK ((purchase_cost >= (0)::numeric))`             |
 | `machine_service_interval_hours_check`    | Check | `CHECK ((service_interval_hours > 0))`                |
+
+**Indexes**
+
+| Name                            | Definition                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| `machine_partner_equipment_idx` | `USING btree (partner_equipment_id) WHERE (partner_equipment_id IS NOT NULL)` |
 
 **Triggers**
 
@@ -1058,6 +1067,112 @@ What an operator was paid for a date range. Ranges for one operator never overla
 | `operator_payout_operator_fkey`       | Foreign key | `FOREIGN KEY (operator_id, operator_role) REFERENCES app_user(id, role)`                           |
 | `payout_no_overlap`                   | Exclusion   | `EXCLUDE USING gist (operator_id WITH =, daterange(period_start, period_end, '[]'::text) WITH &&)` |
 
+## Partners
+
+Machine owners who lend their equipment through us (migration 0010).
+
+### partner
+
+A user with the partner role, with their village and UPI id for payouts.
+
+| Column       | Type        | Null     | Default     | Notes                                                                      |
+| ------------ | ----------- | -------- | ----------- | -------------------------------------------------------------------------- |
+| `user_id`    | `bigint`    | NOT NULL |             | FK (composite) → app_user; PK                                              |
+| `user_role`  | `user_role` | NOT NULL | `'partner'` | FK (composite) → app_user; One of: owner, staff, operator, partner, farmer |
+| `village_id` | `integer`   | null     |             | FK → village.id                                                            |
+| `upi_id`     | `text`      | null     |             |                                                                            |
+
+**Rules**
+
+| Name                      | Kind        | Definition                                                         |
+| ------------------------- | ----------- | ------------------------------------------------------------------ |
+| `partner_upi_id_check`    | Check       | `CHECK ((upi_id ~ '^[A-Za-z0-9._-]{2,64}@[A-Za-z]{2,64}$'::text))` |
+| `partner_user_role_check` | Check       | `CHECK ((user_role = 'partner'::user_role))`                       |
+| `partner_user_fkey`       | Foreign key | `FOREIGN KEY (user_id, user_role) REFERENCES app_user(id, role)`   |
+
+### partner_equipment
+
+Equipment a partner listed, waiting for the owner or staff to approve or reject it. Approved units become machines.
+
+| Column                      | Type                       | Null     | Default            | Notes                                 |
+| --------------------------- | -------------------------- | -------- | ------------------ | ------------------------------------- |
+| `id`                        | `integer`                  | NOT NULL | `generated always` | PK                                    |
+| `partner_id`                | `bigint`                   | NOT NULL |                    | FK → partner.user_id                  |
+| `machine_type_id`           | `smallint`                 | NOT NULL |                    | FK → machine_type.id                  |
+| `make_model`                | `text`                     | NOT NULL |                    |                                       |
+| `quantity`                  | `smallint`                 | NOT NULL |                    |                                       |
+| `purchase_year`             | `smallint`                 | null     |                    |                                       |
+| `registration_no`           | `text`                     | null     |                    |                                       |
+| `condition`                 | `equipment_condition`      | NOT NULL |                    | One of: new, good, fair, needs_repair |
+| `engine_hours`              | `numeric(9,1)`             | null     |                    |                                       |
+| `last_service_on`           | `date`                     | null     |                    |                                       |
+| `last_service_engine_hours` | `numeric(9,1)`             | null     |                    |                                       |
+| `notes`                     | `text`                     | null     |                    |                                       |
+| `status`                    | `equipment_status`         | NOT NULL | `'pending'`        | One of: pending, approved, rejected   |
+| `partner_share_percent`     | `numeric(5,2)`             | null     |                    |                                       |
+| `reviewed_by`               | `bigint`                   | null     |                    | FK → app_user.id                      |
+| `reviewed_at`               | `timestamp with time zone` | null     |                    |                                       |
+| `reject_reason`             | `text`                     | null     |                    |                                       |
+| `created_at`                | `timestamp with time zone` | NOT NULL | `now()`            |                                       |
+
+**Rules**
+
+| Name                                                | Kind  | Definition                                                                                                                          |
+| --------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `approval_sets_share`                               | Check | `CHECK (((status = 'approved'::equipment_status) = (partner_share_percent IS NOT NULL)))`                                           |
+| `partner_equipment_engine_hours_check`              | Check | `CHECK ((engine_hours >= (0)::numeric))`                                                                                            |
+| `partner_equipment_last_service_engine_hours_check` | Check | `CHECK ((last_service_engine_hours >= (0)::numeric))`                                                                               |
+| `partner_equipment_make_model_check`                | Check | `CHECK ((length(TRIM(BOTH FROM make_model)) > 0))`                                                                                  |
+| `partner_equipment_partner_share_percent_check`     | Check | `CHECK (((partner_share_percent > (0)::numeric) AND (partner_share_percent <= (100)::numeric)))`                                    |
+| `partner_equipment_purchase_year_check`             | Check | `CHECK (((purchase_year >= 1950) AND (purchase_year <= 2100)))`                                                                     |
+| `partner_equipment_quantity_check`                  | Check | `CHECK (((quantity >= 1) AND (quantity <= 20)))`                                                                                    |
+| `partner_equipment_registration_no_check`           | Check | `CHECK ((length(TRIM(BOTH FROM registration_no)) > 0))`                                                                             |
+| `rejection_is_explained`                            | Check | `CHECK (((status = 'rejected'::equipment_status) = ((reject_reason IS NOT NULL) AND (length(TRIM(BOTH FROM reject_reason)) > 0))))` |
+| `review_names_reviewer`                             | Check | `CHECK (((status = 'pending'::equipment_status) = ((reviewed_by IS NULL) AND (reviewed_at IS NULL))))`                              |
+| `service_not_in_future`                             | Check | `CHECK ((last_service_on <= ((created_at AT TIME ZONE 'Asia/Kolkata'::text))::date))`                                               |
+| `service_within_meter`                              | Check | `CHECK ((last_service_engine_hours <= engine_hours))`                                                                               |
+
+**Indexes**
+
+| Name                            | Definition                          |
+| ------------------------------- | ----------------------------------- |
+| `partner_equipment_partner_idx` | `USING btree (partner_id, id DESC)` |
+| `partner_equipment_status_idx`  | `USING btree (status, created_at)`  |
+
+**Triggers**
+
+| Name                      | Fires                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `partner_equipment_check` | `BEFORE INSERT OR UPDATE ON partner_equipment FOR EACH ROW EXECUTE FUNCTION check_partner_equipment()` |
+
+### partner_payout
+
+Money paid to a partner. UPI and bank transfers need a reference.
+
+| Column        | Type                       | Null     | Default            | Notes                            |
+| ------------- | -------------------------- | -------- | ------------------ | -------------------------------- |
+| `id`          | `bigint`                   | NOT NULL | `generated always` | PK                               |
+| `partner_id`  | `bigint`                   | NOT NULL |                    | FK → partner.user_id             |
+| `amount`      | `numeric(12,2)`            | NOT NULL |                    |                                  |
+| `paid_on`     | `date`                     | NOT NULL |                    |                                  |
+| `method`      | `payment_method`           | NOT NULL |                    | One of: cash, upi, bank_transfer |
+| `reference`   | `text`                     | null     |                    |                                  |
+| `recorded_by` | `bigint`                   | NOT NULL |                    | FK → app_user.id                 |
+| `recorded_at` | `timestamp with time zone` | NOT NULL | `now()`            |                                  |
+
+**Rules**
+
+| Name                          | Kind  | Definition                                                                                                             |
+| ----------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------- |
+| `partner_payout_amount_check` | Check | `CHECK ((amount > (0)::numeric))`                                                                                      |
+| `payout_has_reference`        | Check | `CHECK (((method = 'cash'::payment_method) OR ((reference IS NOT NULL) AND (length(TRIM(BOTH FROM reference)) > 0))))` |
+
+**Indexes**
+
+| Name                         | Definition                                        |
+| ---------------------------- | ------------------------------------------------- |
+| `partner_payout_partner_idx` | `USING btree (partner_id, paid_on DESC, id DESC)` |
+
 ## Messages and system
 
 Notifications, history and sharing.
@@ -1152,6 +1267,8 @@ Views calculate values from the tables, so balances, stock and profit are never 
 | `machine_service_due`      | Which machines are due or overdue for service by engine hours.                                                                                       | `machine_id`, `code`, `machine_type`, `engine_hours`, `last_service_engine_hours`, `service_interval_hours`, `hours_since_service`, `hours_overdue`, `is_due`                                                                                                                                                                                 |
 | `operator_hours`           | Meter and clock hours per operator per day.                                                                                                          | `operator_id`, `work_date`, `meter_hours`, `clock_hours`                                                                                                                                                                                                                                                                                      |
 | `operator_job`             | One row per job on an operator's calendar, with farmer, field, machine and job card state, for the phone screen.                                     | `operator_id`, `booking_id`, `starts_at`, `ends_at`, `farmer_id`, `farmer_name`, `farmer_phone`, `field_label`, `area_acres`, `village_name`, `village_name_hi`, `service_name`, `service_name_hi`, `billing_unit`, `machine_id`, `machine_code`, `machine_engine_hours`, `job_card_id`, `job_started_at`, `job_ended_at`, `job_confirmed_at` |
+| `partner_wallet`           | Per partner: what their machines earned, what was paid out, and the balance.                                                                         | `partner_id`, `earned`, `paid_out`, `balance`                                                                                                                                                                                                                                                                                                 |
+| `partner_wallet_line`      | Each valid bill line on a partner machine: split evenly between the machines on the job, times the partner share.                                    | `partner_id`, `invoice_line_id`, `invoice_no`, `issued_on`, `machine_id`, `machine_code`, `description`, `line_amount`, `machines`, `partner_share_percent`, `partner_amount`                                                                                                                                                                 |
 | `spare_part_stock`         | Stock on hand for each part and whether it is below its reorder level.                                                                               | `spare_part_id`, `part_no`, `name`, `machine_type_id`, `on_hand`, `reorder_level`, `needs_reorder`                                                                                                                                                                                                                                            |
 | `tool_checkout_settlement` | Late days, late fee, damage charge, deposit refund and any shortfall for each tool loan.                                                             | `tool_checkout_id`, `tool_id`, `farmer_id`, `due_back_at`, `returned_at`, `is_overdue_now`, `late_days`, `late_fee`, `damage_charge`, `deposit_amount`, `refund_due`, `shortfall_to_khata`                                                                                                                                                    |
 
@@ -1165,6 +1282,8 @@ A column of an enumerated type accepts only the listed values. The same values a
 | `billing_unit`         | `hour`, `acre`, `day`                                                          |
 | `booking_status`       | `queued`, `scheduled`, `in_progress`, `completed`, `cancelled`                 |
 | `crop`                 | `soybean`, `wheat`, `other`                                                    |
+| `equipment_condition`  | `new`, `good`, `fair`, `needs_repair`                                          |
+| `equipment_status`     | `pending`, `approved`, `rejected`                                              |
 | `expense_category`     | `loan_emi`, `insurance`, `salary`, `repair`, `other`                           |
 | `language_code`        | `hi`, `en`                                                                     |
 | `line_unit`            | `hour`, `acre`, `day`, `item`                                                  |
@@ -1194,6 +1313,7 @@ Rules that a plain constraint cannot express live in functions and triggers, so 
 | `cash_dist`                                 | `money, money`                                                                                  | `money`                                                                                                                                                                                        |
 | `check_machine_interval_needs_engine`       |                                                                                                 | `trigger`                                                                                                                                                                                      |
 | `check_machine_service_budget`              |                                                                                                 | `trigger`                                                                                                                                                                                      |
+| `check_partner_equipment`                   |                                                                                                 | `trigger`                                                                                                                                                                                      |
 | `check_scheduled_service`                   |                                                                                                 | `trigger`                                                                                                                                                                                      |
 | `copy_minimum_charge_to_booking`            |                                                                                                 | `trigger`                                                                                                                                                                                      |
 | `date_dist`                                 | `date, date`                                                                                    | `integer`                                                                                                                                                                                      |

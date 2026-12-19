@@ -516,7 +516,66 @@ SELECT 'Hours left use the machine''s own interval, and the machine type''s when
        string_agg(code || ' left=' || hours_left, ', ' ORDER BY code)
 FROM machine_service_budget WHERE code IN ('OWN-100', 'OWN-TYPE');
 
--- ---------- Migration 0010: farmer logins ----------
+-- ---------- Partner equipment and wallet (migration 0010) ----------
+INSERT INTO app_user (full_name, phone, role, password_hash) VALUES ('Partner Test', '9000000004', 'partner', 'test-hash');
+INSERT INTO partner (user_id, upi_id) SELECT id, 'partner.test@upi' FROM app_user WHERE phone = '9000000004';
+
+SELECT pg_temp.expect_error('Only a user with the partner role can be a partner',
+    $$INSERT INTO partner (user_id) SELECT id FROM app_user WHERE phone = '9000000001'$$, '23503');
+
+CREATE FUNCTION pg_temp.listing(type_code text, extra text) RETURNS text AS $$
+    SELECT format($q$INSERT INTO partner_equipment
+        (partner_id, machine_type_id, make_model, quantity, condition, engine_hours, last_service_engine_hours,
+         last_service_on, status, partner_share_percent, reviewed_by, reviewed_at, reject_reason)
+        SELECT u.id, mt.id, 'Test make', 1, 'good', %s FROM app_user u, machine_type mt
+        WHERE u.phone = '9000000004' AND mt.code = %L$q$, extra, type_code)
+$$ LANGUAGE sql;
+
+SELECT pg_temp.expect_ok('A partner lists a tractor with its meter and last service',
+    pg_temp.listing('tractor', $$500, 450, current_date - 10, 'pending', NULL, NULL, NULL, NULL$$));
+SELECT pg_temp.expect_error('An implement has no meter or service',
+    pg_temp.listing('rotavator', $$500, NULL, NULL, 'pending', NULL, NULL, NULL, NULL$$), '23514');
+SELECT pg_temp.expect_error('The last service cannot be past the meter',
+    pg_temp.listing('tractor', $$500, 600, NULL, 'pending', NULL, NULL, NULL, NULL$$), '23514');
+SELECT pg_temp.expect_error('The last service cannot be in the future',
+    pg_temp.listing('tractor', $$500, 450, current_date + 2, 'pending', NULL, NULL, NULL, NULL$$), '23514');
+SELECT pg_temp.expect_error('An approval sets the partner''s share',
+    pg_temp.listing('tractor', $$NULL, NULL, NULL, 'approved', NULL, u.id, now(), NULL$$), '23514');
+SELECT pg_temp.expect_error('A rejection gives a reason',
+    pg_temp.listing('tractor', $$NULL, NULL, NULL, 'rejected', NULL, u.id, now(), '  '$$), '23514');
+SELECT pg_temp.expect_error('A review names who reviewed it',
+    pg_temp.listing('tractor', $$NULL, NULL, NULL, 'approved', 70, NULL, NULL, NULL$$), '23514');
+
+-- Staff approve the tractor at a 70% share; the demo fleet's TR-01 stands in for its unit.
+UPDATE partner_equipment SET status = 'approved', partner_share_percent = 70,
+       reviewed_by = (SELECT id FROM app_user WHERE phone = '9000000001'), reviewed_at = now()
+WHERE partner_id = (SELECT id FROM app_user WHERE phone = '9000000004');
+UPDATE machine SET partner_equipment_id = (SELECT max(id) FROM partner_equipment) WHERE code = 'TR-01';
+
+SELECT pg_temp.expect_error('A reviewed listing and its share never change',
+    $$UPDATE partner_equipment SET partner_share_percent = 90 WHERE id = (SELECT max(id) FROM partner_equipment)$$,
+    '23514');
+
+INSERT INTO check_result
+SELECT 'A billed job on TR-01 and a rotavator earns the partner 70% of half the bill',
+       count(*) > 0 AND bool_and(machines = 2 AND partner_amount = round(line_amount / 2 * 0.70, 2)),
+       count(*) || ' lines, ₹' || coalesce(sum(partner_amount), 0) || ' earned'
+FROM partner_wallet_line WHERE machine_code = 'TR-01';
+
+SELECT pg_temp.expect_error('A UPI payout needs a reference',
+    $$INSERT INTO partner_payout (partner_id, amount, paid_on, method, recorded_by)
+      SELECT id, 100, current_date, 'upi', id FROM app_user WHERE phone = '9000000004'$$, '23514');
+INSERT INTO partner_payout (partner_id, amount, paid_on, method, recorded_by)
+SELECT id, 100, current_date, 'cash', id FROM app_user WHERE phone = '9000000004';
+
+INSERT INTO check_result
+SELECT 'The wallet balance is what the lines earned less what was paid out',
+       w.earned = (SELECT sum(partner_amount) FROM partner_wallet_line l WHERE l.partner_id = w.partner_id)
+       AND w.paid_out = 100 AND w.balance = w.earned - 100,
+       'earned ₹' || w.earned || ', paid ₹' || w.paid_out || ', balance ₹' || w.balance
+FROM partner_wallet w JOIN app_user u ON u.id = w.partner_id WHERE u.phone = '9000000004';
+
+-- ---------- Migration 0011: farmer logins ----------
 INSERT INTO app_user (full_name, phone, role, password_hash) VALUES
     ('Farmer Login A', '9000000081', 'farmer', 'test-hash'),
     ('Farmer Login B', '9000000082', 'farmer', 'test-hash'),
@@ -531,7 +590,7 @@ SELECT pg_temp.expect_error('Only a user with the farmer role can be linked to a
     $$INSERT INTO farmer_account (user_id, farmer_id)
       SELECT id, (SELECT max(id) FROM farmer) FROM app_user WHERE phone = '9000000083'$$, '23503');
 
--- ---------- Migration 0011: payments a farmer reports ----------
+-- ---------- Migration 0012: payments a farmer reports ----------
 INSERT INTO payment_claim (farmer_id, amount, reference) SELECT min(id), 100, 'CHECKREF0001' FROM farmer;
 INSERT INTO payment (farmer_id, amount, method, reference, received_by)
 SELECT (SELECT min(id) FROM farmer), 100, 'upi', 'CHECKREF0002', (SELECT min(id) FROM app_user);

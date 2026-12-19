@@ -13,6 +13,10 @@ export type BookingStatus = 'cancelled' | 'completed' | 'in_progress' | 'queued'
 
 export type Crop = 'other' | 'soybean' | 'wheat';
 
+export type EquipmentCondition = 'fair' | 'good' | 'needs_repair' | 'new';
+
+export type EquipmentStatus = 'approved' | 'pending' | 'rejected';
+
 export type ExpenseCategory = 'insurance' | 'loan_emi' | 'other' | 'repair' | 'salary';
 
 export type Generated<T> =
@@ -331,6 +335,7 @@ export interface Machine {
   last_service_engine_hours: Generated<Numeric>;
   machine_type_id: number;
   make_model: string | null;
+  partner_equipment_id: number | null;
   purchase_cost: Numeric | null;
   purchased_on: Timestamp | null;
   service_interval_hours: number | null;
@@ -502,6 +507,66 @@ export interface OperatorSchedule {
    * For a job, the same departure time as the machine block: the operator drives the machine
    */
   starts_at: Timestamp;
+}
+
+export interface Partner {
+  upi_id: string | null;
+  user_id: Int8;
+  user_role: Generated<UserRole>;
+  village_id: number | null;
+}
+
+export interface PartnerEquipment {
+  condition: EquipmentCondition;
+  created_at: Generated<Timestamp>;
+  engine_hours: Numeric | null;
+  id: Generated<number>;
+  last_service_engine_hours: Numeric | null;
+  last_service_on: Timestamp | null;
+  machine_type_id: number;
+  make_model: string;
+  notes: string | null;
+  partner_id: Int8;
+  partner_share_percent: Numeric | null;
+  purchase_year: number | null;
+  quantity: number;
+  registration_no: string | null;
+  reject_reason: string | null;
+  reviewed_at: Timestamp | null;
+  reviewed_by: Int8 | null;
+  status: Generated<EquipmentStatus>;
+}
+
+export interface PartnerPayout {
+  amount: Numeric;
+  id: Generated<Int8>;
+  method: PaymentMethod;
+  paid_on: Timestamp;
+  partner_id: Int8;
+  recorded_at: Generated<Timestamp>;
+  recorded_by: Int8;
+  reference: string | null;
+}
+
+export interface PartnerWallet {
+  balance: Numeric | null;
+  earned: Numeric | null;
+  paid_out: Numeric | null;
+  partner_id: Int8 | null;
+}
+
+export interface PartnerWalletLine {
+  description: string | null;
+  invoice_line_id: Int8 | null;
+  invoice_no: string | null;
+  issued_on: Timestamp | null;
+  line_amount: Numeric | null;
+  machine_code: string | null;
+  machine_id: number | null;
+  machines: Int8 | null;
+  partner_amount: Numeric | null;
+  partner_id: Int8 | null;
+  partner_share_percent: Numeric | null;
 }
 
 export interface Payment {
@@ -715,6 +780,11 @@ export interface DB {
   operator_job: OperatorJob;
   operator_payout: OperatorPayout;
   operator_schedule: OperatorSchedule;
+  partner: Partner;
+  partner_equipment: PartnerEquipment;
+  partner_payout: PartnerPayout;
+  partner_wallet: PartnerWallet;
+  partner_wallet_line: PartnerWalletLine;
   payment: Payment;
   payment_claim: PaymentClaim;
   rate_card: RateCard;

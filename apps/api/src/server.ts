@@ -18,6 +18,8 @@ import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
 import { createMachinesStore } from './modules/machines/machines.queries.ts';
 import { createMachinesService } from './modules/machines/machines.service.ts';
+import { createPartnersStore } from './modules/partners/partners.queries.ts';
+import { createPartnersService } from './modules/partners/partners.service.ts';
 import { createMaintenanceStore } from './modules/maintenance/maintenance.queries.ts';
 import { createMaintenanceService } from './modules/maintenance/maintenance.service.ts';
 import { createPartsStore } from './modules/parts/parts.queries.ts';
@@ -79,6 +81,9 @@ const jobCards = createJobCardsService(
   farmerPortalStore.findFarmerId,
 );
 
+const machinesStore = createMachinesStore(db);
+const machines = createMachinesService(machinesStore, notify);
+
 const app = createApp({
   secret: config.JWT_SECRET,
   webOrigin: config.WEB_ORIGIN,
@@ -113,13 +118,23 @@ const app = createApp({
   villages,
   outbox,
   requests,
-  machines: createMachinesService(createMachinesStore(db), notify),
+  machines,
   maintenance: createMaintenanceService(createMaintenanceStore(db)),
   parts: createPartsService(createPartsStore(db), notify),
   jobCards,
   fieldCash: createFieldCashService(createFieldCashStore(db), jobCards, notify),
   fuel: createFuelService(createFuelStore(db), jobCards, notify),
   dashboard: createDashboardService(createDashboardStore(db)),
+  partners: {
+    service: createPartnersService({
+      store: createPartnersStore(db),
+      notify,
+      hashSecret,
+      findMachineType: (id) => machinesStore.findType(id),
+    }),
+    listMachineTypes: machines.listTypes,
+    signupLimiter: createRateLimiter(5, 60 * 60 * 1000),
+  },
 });
 
 app.listen(config.PORT, () => {

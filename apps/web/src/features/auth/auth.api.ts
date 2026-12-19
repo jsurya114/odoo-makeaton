@@ -1,6 +1,6 @@
 // Auth query and mutation helpers keep session state in TanStack Query and the httpOnly cookie.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FarmerSignupInput, LoginInput, UserRole } from '@dharti/shared';
+import type { FarmerSignupInput, LoginInput, PartnerSignupInput, UserRole } from '@dharti/shared';
 import { getJson, postJson } from '../../lib/api-client';
 
 export type { UserRole } from '@dharti/shared';
@@ -23,6 +23,11 @@ async function createSession(credentials: LoginInput) {
 
 async function createFarmerAccount(input: FarmerSignupInput) {
   const user = await postJson<AuthUser>('/auth/farmer-signup', input);
+  return { user };
+}
+
+async function createPartner(input: PartnerSignupInput) {
+  const user = await postJson<AuthUser>('/auth/register', input);
   return { user };
 }
 
@@ -57,6 +62,12 @@ export function useLogin() {
 export function useFarmerSignUp() {
   const startSession = useStartSession();
   return useMutation({ mutationFn: createFarmerAccount, onSuccess: startSession });
+}
+
+/** A partner signs up and is signed in at once. */
+export function useSignUp() {
+  const startSession = useStartSession();
+  return useMutation({ mutationFn: createPartner, onSuccess: startSession });
 }
 
 export function useLogout() {
