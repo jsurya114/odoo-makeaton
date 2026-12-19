@@ -2,6 +2,9 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from './components/common/AppShell';
 import { LoginPage } from './features/auth/pages/LoginPage';
+import { FarmerNewPage } from './features/farmers/pages/FarmerNewPage';
+import { FarmerProfilePage } from './features/farmers/pages/FarmerProfilePage';
+import { FarmersPage } from './features/farmers/pages/FarmersPage';
 import { OverviewPage } from './features/home/pages/OverviewPage';
 
 export const router = createBrowserRouter([
@@ -11,6 +14,9 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { index: true, element: <OverviewPage /> },
+      { path: 'farmers', element: <FarmersPage /> },
+      { path: 'farmers/new', element: <FarmerNewPage /> },
+      { path: 'farmers/:id', element: <FarmerProfilePage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
