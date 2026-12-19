@@ -106,22 +106,6 @@ Every farmers response sends `Cache-Control: no-store`, because it holds phone n
 
 Every change sends the live event `farmer.changed` with `{ id }`.
 
-### Outbox
-
-We send no SMS or WhatsApp ourselves. A module that wants to tell a farmer something calls `outbox.queue()`, which fills a stored `message_template` in the farmer's language and leaves the text here. Staff pass each message on and mark it. Every outbox response sends `Cache-Control: no-store`.
-**`GET /outbox?status=&limit=&cursor=`** returns a cursor page, newest first: `{ items, nextCursor }`, where an item is `{ id, toPhone, templateCode, language, body, status, createdAt, sentAt }`. `status` is `queued` (default), `sent` or `failed`. Send the previous `nextCursor` to get the next page; a cursor this server did not make gives `400 BAD_CURSOR`.
-**`POST /outbox/:id/sent`** and **`POST /outbox/:id/failed`** return `204` and move a queued message to that status (a sent message also gets `sentAt`). A message that does not exist gives `404`; one that is already sent or failed gives `409 OUTBOX_HANDLED`.
-Every change sends the live event `outbox.changed`, with `{ id }` when one message changed.
-
-### Requests
-
-Calls, missed calls, voice notes and walk-ins wait here until staff call the farmer back. Every response sends `Cache-Control: no-store`.
-**`GET /requests?status=&channel=&page=&pageSize=`** returns an offset page, **oldest first** (the farmer who called first is served first), of `{ id, channel, callerPhone, farmerId, farmerName, serviceName, note, receivedAt, status, handledAt }`. `status` is `new` (default), `called_back`, `booked` or `declined`; `channel` is optional.
-**`POST /requests/missed-call`** with `{ phone, calledAt? }` logs a missed call and returns `{ request, merged }`. `calledAt` is when the call came in (an ISO time with a zone); left out, it means now. A time more than 5 minutes ahead or more than 7 days ago gives `400 BAD_CALL_TIME` on `calledAt`. A repeat call from a number that already has an open request does not start another: it **joins** that request, which keeps the earliest time, and the answer is `200` with `merged: true` (`201` and `merged: false` when a new request started). Ten calls at the same moment still make one request.
-**`POST /requests`** with `{ channel, callerPhone, rentalServiceId?, note? }` logs a call, voice note or walk-in the same way (`channel` is `call`, `whatsapp_voice` or `walk_in`). A note on a repeat contact is added to the request's note.
-**`POST /requests/:id/call-back`** with `{ fullName?, villageId? }` records that staff called the farmer back. It uses the farmer who owns the caller's number; when there is none it needs both `fullName` and `villageId` (`400 FARMER_NEEDED` otherwise) and creates the farmer. It returns the request as `called_back` with `farmerId` set, and the screen then moves on to a booking. A request that is no longer `new` gives `409 REQUEST_HANDLED`; the person who handled it is recorded from the sign-in, never from the body.
-Every change sends the live event `request.changed` with `{ id }`.
-
 ### Operator's day and job cards
 
 An operator only ever sees and changes their own jobs: for another operator's job or card the answer is `404`, never "not yours". Responses send `Cache-Control: no-store`. Meters (`"1204.5"`), areas, litres and amounts are exact decimal text.
@@ -182,6 +166,27 @@ The API locks the checkout, calculates the deposit refund using the database set
 **Errors:** `400` invalid fields · `401` not signed in · `403` wrong role · `404` checkout not found · `409` already returned.
 
 **Follow-ups:** Posting a settlement shortfall to khata belongs to the billing/payments service. Generating overdue messages belongs to the outbox service; this API exposes overdue checkouts until that service is available.
+
+### Outbox
+
+We send no SMS or WhatsApp ourselves. A module that wants to tell a farmer something calls `outbox.queue()`, which fills a stored `message_template` in the farmer's language and leaves the text here. Staff pass each message on and mark it. Every outbox response sends `Cache-Control: no-store`.
+**`GET /outbox?status=&limit=&cursor=`** returns a cursor page, newest first: `{ items, nextCursor }`, where an item is `{ id, toPhone, templateCode, language, body, status, createdAt, sentAt }`. `status` is `queued` (default), `sent` or `failed`. Send the previous `nextCursor` to get the next page; a cursor this server did not make gives `400 BAD_CURSOR`.
+**`POST /outbox/:id/sent`** and **`POST /outbox/:id/failed`** return `204` and move a queued message to that status (a sent message also gets `sentAt`). A message that does not exist gives `404`; one that is already sent or failed gives `409 OUTBOX_HANDLED`.
+Every change sends the live event `outbox.changed`, with `{ id }` when one message changed.
+
+### Requests
+
+Calls, missed calls, voice notes and walk-ins wait here until staff call the farmer back. Every response sends `Cache-Control: no-store`.
+
+**`GET /requests?status=&channel=&page=&pageSize=`** returns an offset page, **oldest first** (the farmer who called first is served first), of `{ id, channel, callerPhone, farmerId, farmerName, serviceName, note, receivedAt, status, handledAt }`. `status` is `new` (default), `called_back`, `booked` or `declined`; `channel` is optional.
+
+**`POST /requests/missed-call`** with `{ phone, calledAt? }` logs a missed call and returns `{ request, merged }`. `calledAt` is when the call came in (an ISO time with a zone); left out, it means now. A time more than 5 minutes ahead or more than 7 days ago gives `400 BAD_CALL_TIME` on `calledAt`. A repeat of the **same kind of contact** from a number that already has an open request does not start another: it **joins** that request, which keeps the earliest time, adds a new note, and fills a blank service but never replaces one. A contact from another source (a voice note after a missed call, or a walk-in) or for a different service is its own request, so no service, source or time is lost, and the answer is `200` with `merged: true` (`201` and `merged: false` when a new request started). Ten calls at the same moment still make one request.
+
+**`POST /requests`** with `{ channel, callerPhone, rentalServiceId?, note? }` logs a call, voice note or walk-in the same way (`channel` is `call`, `whatsapp_voice` or `walk_in`). A note on a repeat contact is added to the request's note.
+
+**`POST /requests/:id/call-back`** with `{ fullName?, villageId? }` records that staff called the farmer back. It uses the farmer who owns the caller's number; when there is none it needs both `fullName` and `villageId` (`400 FARMER_NEEDED` otherwise) and creates the farmer. It returns the request as `called_back` with `farmerId` set, and the screen then moves on to a booking. A request that is no longer `new` gives `409 REQUEST_HANDLED`; the person who handled it is recorded from the sign-in, never from the body.
+
+Every change sends the live event `request.changed` with `{ id }`.
 
 ## Errors from database rules
 
