@@ -2,18 +2,18 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.2 |
+| Version | 0.3 |
 | Owner | Database owner (Jasil M) |
 | Last updated | 19 December 2026 |
 | Related documents | [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql): 34 tables and 10 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 17 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql): 34 tables and 10 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 17 check cases.
 
 ## Entity relationship diagram
 
-This diagram describes the applied design in migration `0001`. Proposed changes in [issue #4](https://github.com/jsurya114/odoo-makeaton/issues/4), including removing mechanic logins, belong in a later migration and are not included here.
+This diagram describes migrations `0001` and `0002`. The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included. The remaining changes in [issue #4](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/4) require later migrations.
 
-All 34 tables and all 63 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migration for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
+All 34 tables and all 62 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migrations for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
 
 ### Reading the diagram
 
@@ -156,7 +156,7 @@ erDiagram
         bigint id PK
         integer machine_id FK
         bigint reported_by FK
-        bigint mechanic_id FK
+        text mechanic_contact
     }
     spare_part {
         integer id PK
@@ -276,7 +276,6 @@ erDiagram
     app_user |o..o{ tool_checkout : "checked_in_by"
     machine ||..o{ maintenance_event : "machine_id"
     app_user ||..o{ maintenance_event : "reported_by"
-    app_user |o..o{ maintenance_event : "mechanic_id"
     machine_type ||..o{ spare_part : "machine_type_id"
     spare_part ||..o{ spare_part_movement : "spare_part_id"
     maintenance_event |o..o{ spare_part_movement : "maintenance_event_id"
@@ -304,6 +303,9 @@ erDiagram
 ```
 
 ### Composite keys and relationship limits
+
+- `user_role` contains `owner`, `staff`, `operator`, and `partner`. Migration `0002` renames existing office accounts to staff. Former mechanic accounts become inactive staff records so their IDs and audit references remain intact; they cannot log in. The `partner` enum value has no new permissions assigned.
+- `maintenance_event.mechanic_contact` is optional text. Existing mechanic names and phone numbers are copied there before `mechanic_id` is removed; it is not an account reference. Breakdown alerts go to staff or the owner (PS-21).
 
 - `service_requirement` has primary key `(rental_service_id, machine_type_id)`. It resolves the many-to-many relationship between services and required machine types; `quantity` records how many are needed.
 - `message_template` has primary key `(code, language)`. An outbox row references both columns together, so a template in one language cannot satisfy a reference to another.
