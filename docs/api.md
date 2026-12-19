@@ -33,6 +33,10 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | GET | `/outbox` | owner, staff | PS-5 |
 | POST | `/outbox/:id/sent` | owner, staff | PS-5 |
 | POST | `/outbox/:id/failed` | owner, staff | PS-5 |
+| GET | `/requests` | owner, staff | PS-1 |
+| POST | `/requests/missed-call` | owner, staff | PS-1 |
+| POST | `/requests` | owner, staff | PS-1 |
+| POST | `/requests/:id/call-back` | owner, staff | PS-1, PS-2 |
 
 Add each route here and below it in the same commit that adds the route.
 
@@ -63,7 +67,7 @@ Returns `200 { id, role }` for the signed-in user, or `401`.
 
 ### GET /events
 
-A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `farmer.changed`, `outbox.changed`. Payloads carry ids only; the screen refetches what changed.
+A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `farmer.changed`, `outbox.changed`, `request.changed`. Payloads carry ids only; the screen refetches what changed.
 
 Events come from PostgreSQL `LISTEN/NOTIFY` on the channel `dharti_events`, so every API process sends them to its own open screens. A service publishes with `publish(db, { name, data })` from `lib/events.ts` after it writes.
 
@@ -92,6 +96,20 @@ We send no SMS or WhatsApp ourselves. A module that wants to tell a farmer somet
 **`POST /outbox/:id/sent`** and **`POST /outbox/:id/failed`** return `204` and move a queued message to that status (a sent message also gets `sentAt`). A message that does not exist gives `404`; one that is already sent or failed gives `409 OUTBOX_HANDLED`.
 
 Every change sends the live event `outbox.changed`, with `{ id }` when one message changed.
+
+### Requests
+
+Calls, missed calls, voice notes and walk-ins wait here until staff call the farmer back. Every response sends `Cache-Control: no-store`.
+
+**`GET /requests?status=&channel=&page=&pageSize=`** returns an offset page, **oldest first** (the farmer who called first is served first), of `{ id, channel, callerPhone, farmerId, farmerName, serviceName, note, receivedAt, status, handledAt }`. `status` is `new` (default), `called_back`, `booked` or `declined`; `channel` is optional.
+
+**`POST /requests/missed-call`** with `{ phone, calledAt? }` logs a missed call and returns `{ request, merged }`. `calledAt` is when the call came in (an ISO time with a zone); left out, it means now. A time more than 5 minutes ahead or more than 7 days ago gives `400 BAD_CALL_TIME` on `calledAt`. A repeat call from a number that already has an open request does not start another: it **joins** that request, which keeps the earliest time, and the answer is `200` with `merged: true` (`201` and `merged: false` when a new request started). Ten calls at the same moment still make one request.
+
+**`POST /requests`** with `{ channel, callerPhone, rentalServiceId?, note? }` logs a call, voice note or walk-in the same way (`channel` is `call`, `whatsapp_voice` or `walk_in`). A note on a repeat contact is added to the request's note.
+
+**`POST /requests/:id/call-back`** with `{ fullName?, villageId? }` records that staff called the farmer back. It uses the farmer who owns the caller's number; when there is none it needs both `fullName` and `villageId` (`400 FARMER_NEEDED` otherwise) and creates the farmer. It returns the request as `called_back` with `farmerId` set, and the screen then moves on to a booking. A request that is no longer `new` gives `409 REQUEST_HANDLED`; the person who handled it is recorded from the sign-in, never from the body.
+
+Every change sends the live event `request.changed` with `{ id }`.
 
 ## Errors from database rules
 

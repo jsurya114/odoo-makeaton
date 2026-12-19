@@ -23,7 +23,7 @@ existence alone does not mark a requirement done.
 
 | ID | Requirement | Acceptance outcome | Owner | Status |
 |---|---|---|---|---|
-| PS-1 | Capture requests from calls, missed calls and WhatsApp voice notes | A staff member can see and handle every recorded request without losing its original time or source | B | todo |
+| PS-1 | Capture requests from calls, missed calls and WhatsApp voice notes | A staff member can see and handle every recorded request without losing its original time or source | B | doing |
 | PS-2 | Maintain farmer, village, field, crop and requested service details | A returning farmer can be found and their saved fields selected without entering them again | B | doing |
 | PS-3 | Handle requests made by a sarpanch for a farmer group | Staff can associate multiple families' bookings with the group and trace each family's request | B | todo |
 | PS-4 | Accept bigha or acres with district-specific conversion | A field is stored once in acres while preserving the entered quantity and unit | B | doing |
