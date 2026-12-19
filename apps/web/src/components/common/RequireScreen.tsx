@@ -1,0 +1,26 @@
+// Route guard for a group of screens. A role that may not open them goes to its own home screen instead of a
+// page whose data the API refuses. The server still refuses the calls; this only keeps the UI honest.
+import { Navigate, Outlet } from 'react-router-dom';
+import { canOpenScreen, homeScreen, type Screen } from '@dharti/shared';
+import { useCurrentUser } from '../../features/auth/auth.api';
+
+/** Where each screen lives, so nav links and redirects agree. */
+export const SCREEN_PATHS: Record<Screen, string> = {
+  home: '/',
+  dashboard: '/dashboard',
+  bookings: '/bookings',
+  farmers: '/farmers',
+  requests: '/requests',
+  outbox: '/outbox',
+  review: '/review',
+  jobs: '/jobs',
+};
+
+export function RequireScreen({ screen }: { screen: Screen }) {
+  // AppShell has already loaded the session and handled signed-out and partner users before any screen renders.
+  const role = useCurrentUser().data?.user.role;
+  if (!role) return null;
+  if (canOpenScreen(role, screen)) return <Outlet />;
+  const home = homeScreen(role);
+  return home ? <Navigate to={SCREEN_PATHS[home]} replace /> : null;
+}

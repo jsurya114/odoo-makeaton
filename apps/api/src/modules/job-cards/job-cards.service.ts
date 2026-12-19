@@ -63,6 +63,7 @@ export function createJobCardsService(
   storage: PhotoStorage,
   notify: Notifier,
   now: () => Date = () => new Date(),
+  offerStrawReaper?: (bookingId: number) => Promise<unknown>,
 ): JobCardsService {
   // The change is already saved when we announce it, so a failed announcement is logged, not returned.
   async function announce(card: { id: number; bookingId: number }): Promise<void> {
@@ -140,7 +141,20 @@ export function createJobCardsService(
         areaCoveredAcres: input.areaCoveredAcres,
       });
       if (!saved) throw handled('JOB_FINISHED', 'This job has already been finished');
-      return reload(actor, id);
+      const finished = await reload(actor, id);
+      if (offerStrawReaper) {
+        try {
+          await offerStrawReaper(card.bookingId);
+        } catch (error) {
+          if (!(error instanceof HttpError) || error.code !== 'NOT_A_HARVEST') {
+            logger.warn('Could not create the straw reaper follow-up', {
+              bookingId: card.bookingId,
+              error: String(error),
+            });
+          }
+        }
+      }
+      return finished;
     },
 
     async savePhoto(actor, id, bytes) {

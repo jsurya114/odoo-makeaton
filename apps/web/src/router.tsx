@@ -1,6 +1,7 @@
-// Defines the small set of shell routes while feature pages are added by their owners.
+// Defines the shell routes. Every screen sits behind RequireScreen, so a role only reaches screens it may use.
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from './components/common/AppShell';
+import { RequireScreen } from './components/common/RequireScreen';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { BookingBoardPage } from './features/bookings/pages/BookingBoardPage';
 import { DashboardPage } from './features/dashboard/pages/DashboardPage';
@@ -21,18 +22,43 @@ export const router = createBrowserRouter([
     path: '/',
     element: <AppShell />,
     children: [
-      { index: true, element: <OverviewPage /> },
-      { path: 'dashboard', element: <DashboardPage /> },
-      { path: 'bookings', element: <BookingBoardPage /> },
-      { path: 'jobs', element: <JobsPage /> },
-      { path: 'jobs/:bookingId', element: <JobPage /> },
-      { path: 'review', element: <ReviewListPage /> },
-      { path: 'review/:bookingId', element: <ReviewJobPage /> },
-      { path: 'requests', element: <RequestsPage /> },
-      { path: 'outbox', element: <OutboxPage /> },
-      { path: 'farmers', element: <FarmersPage /> },
-      { path: 'farmers/new', element: <FarmerNewPage /> },
-      { path: 'farmers/:id', element: <FarmerProfilePage /> },
+      // Each group opens only to the roles its API routes allow (SCREEN_ROLES in @dharti/shared).
+      { element: <RequireScreen screen="home" />, children: [{ index: true, element: <OverviewPage /> }] },
+      {
+        element: <RequireScreen screen="dashboard" />,
+        children: [{ path: 'dashboard', element: <DashboardPage /> }],
+      },
+      {
+        element: <RequireScreen screen="bookings" />,
+        children: [{ path: 'bookings', element: <BookingBoardPage /> }],
+      },
+      {
+        element: <RequireScreen screen="jobs" />,
+        children: [
+          { path: 'jobs', element: <JobsPage /> },
+          { path: 'jobs/:bookingId', element: <JobPage /> },
+        ],
+      },
+      {
+        element: <RequireScreen screen="requests" />,
+        children: [{ path: 'requests', element: <RequestsPage /> }],
+      },
+      {
+        element: <RequireScreen screen="review" />,
+        children: [
+          { path: 'review', element: <ReviewListPage /> },
+          { path: 'review/:bookingId', element: <ReviewJobPage /> },
+        ],
+      },
+      { element: <RequireScreen screen="outbox" />, children: [{ path: 'outbox', element: <OutboxPage /> }] },
+      {
+        element: <RequireScreen screen="farmers" />,
+        children: [
+          { path: 'farmers', element: <FarmersPage /> },
+          { path: 'farmers/new', element: <FarmerNewPage /> },
+          { path: 'farmers/:id', element: <FarmerProfilePage /> },
+        ],
+      },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

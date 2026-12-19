@@ -12,6 +12,10 @@ import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
 import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
+import { createMaintenanceStore } from './modules/maintenance/maintenance.queries.ts';
+import { createMaintenanceService } from './modules/maintenance/maintenance.service.ts';
+import { createPartsStore } from './modules/parts/parts.queries.ts';
+import { createPartsService } from './modules/parts/parts.service.ts';
 import { createFieldCashStore } from './modules/field-cash/field-cash.queries.ts';
 import { createFieldCashService } from './modules/field-cash/field-cash.service.ts';
 import { createDashboardStore } from './modules/dashboard/dashboard.queries.ts';
@@ -42,11 +46,15 @@ startEventListener(config.DATABASE_URL, hub);
 const notify: Notifier = (event) => publish(db, event);
 const toolCheckouts = createToolCheckoutService(createToolCheckoutQueries(db), createRateFinder(db), notify);
 const farmers = createFarmersService(createFarmersStore(db), notify);
+const outbox = createOutboxService(createOutboxStore(db), notify);
+const requests = createRequestsService(createRequestsStore(db), farmers, outbox, notify);
 
 const jobCards = createJobCardsService(
   createJobCardsStore(db),
   createPhotoStorage(config.UPLOAD_DIR),
   notify,
+  () => new Date(),
+  requests.offerStrawReaper,
 );
 
 const app = createApp({
@@ -64,8 +72,10 @@ const app = createApp({
   db,
   toolCheckouts,
   farmers,
-  outbox: createOutboxService(createOutboxStore(db), notify),
-  requests: createRequestsService(createRequestsStore(db), farmers, notify),
+  outbox,
+  requests,
+  maintenance: createMaintenanceService(createMaintenanceStore(db)),
+  parts: createPartsService(createPartsStore(db), notify),
   jobCards,
   fieldCash: createFieldCashService(createFieldCashStore(db), jobCards, notify),
   fuel: createFuelService(createFuelStore(db), jobCards, notify),
