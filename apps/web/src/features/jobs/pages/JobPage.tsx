@@ -9,7 +9,6 @@ import { localizedName } from '../../../lib/localized';
 import { ServiceIcon } from '../../../lib/machine-icons';
 import { ui } from '../../../lib/ui';
 import { EvidenceSection } from '../components/EvidenceSection';
-import { FieldCashForm } from '../components/FieldCashForm';
 import { FinishJobForm } from '../components/FinishJobForm';
 import { FuelForm } from '../components/FuelForm';
 import { JobStageBadge } from '../components/JobStageBadge';
@@ -173,9 +172,6 @@ export function JobPage() {
       )}
       {cardData && job.stage !== 'not_started' && (
         <>
-          <div className="rounded-card border border-line bg-surface shadow-card p-4">
-            <FieldCashForm card={cardData} />
-          </div>
           <div className="rounded-card border border-line bg-surface shadow-card p-4">
             <FuelForm card={cardData} />
           </div>
