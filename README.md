@@ -59,13 +59,13 @@ The task list and checkpoints are in [issue #18](https://github.com/odoo-makeato
 
 The design rule is that **the database refuses what the business must never allow**, so a bug in the application cannot double-book a machine or an operator, or break the evidence rules for a job. Money is calculated by the database from the confirmed job, not typed in.
 
-- One machine is never promised to two farmers at once, and machines due for service are flagged by engine hours.
+- One machine is never promised to two farmers at once, and a machine cannot be booked past its service interval: hours run plus hours already booked must fit, and the check holds even when two staff book at once.
 - One operator is never in two places at once, and leave blocks booking.
 - A booking can only use the farmer's own field, and a queue jump needs a written reason and a staff name.
 - A job is confirmed only with meter readings and a finished-field photo.
 - A tool is with one farmer at a time, and late fees and deposit settlement are calculated from the records.
 
-The schema has 34 tables, 10 views and a script that proves the rules against a real database. See the [data model and entity relationship diagram](docs/data-model.md#entity-relationship-diagram).
+The schema has 34 tables, 11 views and a script that proves 37 rules against a real database. See the [data model and entity relationship diagram](docs/data-model.md#entity-relationship-diagram) and the [data dictionary](docs/data-dictionary.md) for every table and column.
 
 ## Technology
 
@@ -82,7 +82,7 @@ The reasons for each choice are in [Implementation plan §2](docs/implementation
 ## Repository layout
 
 ```text
-apps/api/           Express API (planned)
+apps/api/           Express API (skeleton, error handling and role guard in place)
 apps/web/           React application (planned)
 packages/shared/    Shared schemas, enums, pagination and formatting
 db/migrations/      Numbered SQL migrations, the source of truth for the schema
@@ -125,7 +125,7 @@ for f in db/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d agri_rental -f "$f";
 for f in db/seeds/*.sql; do psql -v ON_ERROR_STOP=1 -d agri_rental -f "$f"; done
 ```
 
-Prove the database rules. Every line should say `PASS`:
+Prove the database rules (37 checks). Every line should say `PASS`:
 
 ```bash
 psql -d agri_rental -f db/checks/check_constraints.sql
@@ -149,7 +149,8 @@ The full rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 |---|---|
 | [Requirements](docs/requirements.md) | The brief as traceable requirements with owners and status |
 | [Implementation plan](docs/implementation-plan.md) | Scope, stack, schedule, demo script |
-| [Data model](docs/data-model.md) | Tables, rules and the entity relationship diagram |
+| [Data model](docs/data-model.md) | The design, rules and entity relationship diagram |
+| [Data dictionary](docs/data-dictionary.md) | Every table, column, constraint, index, view and enum |
 | [Engineering standards](docs/engineering-standards.md) | Coding, API, caching, pagination, UI and testing rules |
 | [Naming conventions](docs/naming-conventions.md) | Names for tables, constraints, files and routes |
 | [Documentation rules](docs/documentation-rules.md) | What to document and when |

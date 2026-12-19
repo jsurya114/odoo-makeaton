@@ -5,13 +5,33 @@
 | Version | 0.3 |
 | Owner | Database owner (Jasil M) |
 | Last updated | 19 December 2026 |
-| Related documents | [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
+| Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql): 34 tables and 10 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 17 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql) and [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql): 34 tables and 11 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 37 check cases.
+
+This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
+
+## How the data flows
+
+A request becomes a booking, the booking is scheduled, the job card records the work, and the bill follows the job card. Every arrow below is a foreign key in the diagram that follows.
+
+```mermaid
+flowchart LR
+    farmer["farmer and field"] --> request["booking_request<br/>call, missed call, voice note"]
+    request --> booking["booking<br/>fair queue, quoted rate"]
+    booking --> mschedule["machine_schedule<br/>no double booking, service budget"]
+    booking --> oschedule["operator_schedule<br/>no double booking, leave"]
+    booking --> jobcard["job_card<br/>meter readings, photo, confirmation"]
+    jobcard --> invoice["invoice_line and invoice"]
+    toolco["tool_checkout<br/>deposit, late fee"] --> invoice
+    invoice --> payment["payment<br/>cash, UPI, bank"]
+    jobcard -. "advances engine hours" .-> machine["machine"]
+    machine -. "service due" .-> maint["maintenance_event"]
+```
 
 ## Entity relationship diagram
 
-This diagram describes migrations `0001` and `0002`. The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included. The remaining changes in [issue #4](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/4) require later migrations.
+This diagram describes migrations `0001` to `0003`. Migration `0003` adds no tables or foreign keys; see [Migration 0003](#migration-0003-service-hours-and-travel). The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included. The remaining changes in [issue #4](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/4) require later migrations.
 
 All 34 tables and all 62 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migrations for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
 
@@ -74,6 +94,7 @@ erDiagram
         smallint id PK
         text code UK
         billing_unit billing_unit
+        numeric engine_hours_per_acre
     }
     service_requirement {
         smallint rental_service_id PK, FK
@@ -122,6 +143,11 @@ erDiagram
         bigint id PK
         integer machine_id FK
         bigint booking_id FK
+        machine_block_kind kind
+        timestamptz starts_at
+        timestamptz ends_at
+        smallint travel_minutes
+        boolean is_cancelled
     }
     operator_schedule {
         bigint id PK
@@ -327,11 +353,11 @@ erDiagram
 | `season_no_overlap` | Season date ranges cannot overlap |
 | `payout_no_overlap` | Payout date ranges cannot overlap for one operator |
 
-Calendar intervals use `[start, end)`, so consecutive slots can share an endpoint. Rate, season, and payout date ranges include both endpoint dates. `is_cancelled` removes a calendar row from its exclusion constraint; cancelling a booking and updating its calendar rows must be coordinated by the application.
+Calendar intervals use `[start, end)`, so consecutive slots can share an endpoint. Rate, season, and payout date ranges include both endpoint dates. `is_cancelled` removes a calendar row from its exclusion constraint. Cancelling a booking sets it on that booking's machine and operator rows automatically (trigger `cancelled_booking_releases_calendar`, migration `0002`), so the slots are free again.
 
 ## Derived views
 
-Views calculate values from the tables above and do not introduce foreign-key relationships.
+Views calculate values from the tables above and do not introduce foreign-key relationships. Their columns are listed in the [data dictionary](data-dictionary.md#views).
 
 | View | Source tables | Purpose |
 |---|---|---|
@@ -341,11 +367,35 @@ Views calculate values from the tables above and do not introduce foreign-key re
 | `dues_by_village` | `village`, through `farmer_balance` | Farmers owing money and positive balances by village |
 | `tool_checkout_settlement` | `tool_checkout` | Late days, fees, damage, deposit refund, and shortfall |
 | `machine_service_due` | `machine`, `machine_type` | Service due and overdue engine hours |
+| `machine_service_budget` | `machine`, `machine_type`, `machine_schedule`, `job_card` | Engine hours left before service, counting hours already booked (migration `0002`) |
 | `spare_part_stock` | `spare_part`, `spare_part_movement` | Stock on hand and reorder flag |
 | `machine_diesel_check` | `machine`, `fuel_log` | Weekly fuel totals and meter-based consumption ratio |
 | `machine_profit` | `machine`, `invoice`, `invoice_line`, `job_card`, `fuel_log`, `maintenance_event`, `spare_part_movement`, `expense` | All-time billed income, running costs, profit, and meter hours per machine |
 | `operator_hours` | `job_card` | Daily meter and clock hours per operator |
 
+## Migration 0003: service hours and travel
+
+[`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql) adds four rules about the machine calendar.
+
+| Object | Kind | Rule it enforces |
+|---|---|---|
+| `machine_within_service_hours` | `BEFORE` trigger on `machine_schedule` | A job may not take an engine past its service: hours run since the last service + hours already booked + this job's work hours ≤ `service_interval_hours`. It locks the machine row first, so simultaneous bookings are checked one after the other. Raises `23514` with constraint name `machine_within_service_hours`. |
+| `travel_fits_in_block` | Check on `machine_schedule` | `starts_at` is departure, so the drive sits inside the block and the exclusion constraint covers it; travel must be shorter than the block |
+| `meter_within_elapsed_time` | Check on `job_card` | An end reading needs an end time, and the meter hours it adds cannot exceed the elapsed time by more than 0.5 h. A mistyped reading such as 12450 for 1245 is refused, so it cannot push a machine's meter far past its service. |
+| `job_card_start_matches_machine` | `BEFORE` trigger on `job_card` | The start reading cannot be more than 1 h ahead of the machine's own meter (`meter_start_matches_machine`, `23514`), so a made-up start cannot be used to move the meter |
+| `job_card_advances_engine_hours` | `AFTER` trigger on `job_card` | An end meter reading moves `machine.engine_hours` forward (never back). An overrun past the interval makes the machine due at once. |
+| `scheduled_service_is_genuine` | `BEFORE` trigger on `maintenance_event` | A resolved `scheduled_service` needs a reading between the last service and the meter, and a service block on the machine calendar (`service_reading_matches_meter`, `service_needs_calendar_block`, both `23514`) |
+| `scheduled_service_resets_budget` | `AFTER` trigger on `maintenance_event` | A genuine resolved `scheduled_service` sets `last_service_engine_hours` to the reading at service |
+| `cancelled_booking_releases_calendar` | `AFTER` trigger on `booking` | Cancelling a booking cancels its machine and operator blocks, so the slots are free again |
+| `machine_service_budget` | View | Per engine: interval, hours since service, planned hours, hours left. The booking board shows it. |
+| `machine_planned_engine_hours()` | Function | Work hours of live job blocks whose booking is open and whose job card has no end reading |
+| `schedule_work_hours()` | Function | A block's length minus its travel, in hours |
+| `rental_service.engine_hours_per_acre` | Column | Sizes per-acre jobs on the calendar; only for acre-billed services |
+
+**Booked hours are planned, not actual.** A block counts its work time, unrounded, until a closed job card overlaps that block's own time; then the meter counts instead. Blocks of cancelled bookings are released.
+
+**Rule for the booking service:** write the operator's job block with the same `starts_at` (departure) and `ends_at` as the machine block.
+
 ## Keeping this model current
 
-Update the diagram, relationship notes, and view list in the same change as each new migration. Preserve the migration's actual cardinalities, including nullable and composite references. Add table-by-table column and index details here as those modules are implemented, following [Documentation rules §6](documentation-rules.md#6-data-model-documentation).
+Update the diagram, relationship notes, and view list in the same change as each new migration. Preserve the migration's actual cardinalities, including nullable and composite references. Then regenerate the [data dictionary](data-dictionary.md) with `npm run docs:dictionary` against a freshly migrated database, which covers every column and index. Follow [Documentation rules §6](documentation-rules.md#6-data-model-documentation).
