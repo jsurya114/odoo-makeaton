@@ -215,7 +215,7 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
     async confirmCard(id) {
       const row = await db
         .updateTable('job_card')
-        .set({ farmer_confirmed_at: sql`now()`, farmer_dispute_note: null })
+        .set({ farmer_confirmed_at: sql`now()` })
         .where('id', '=', id)
         .where('farmer_confirmed_at', 'is', null)
         .returning('id')

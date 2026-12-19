@@ -138,7 +138,7 @@ An operator only ever sees and changes their own jobs: for another operator's jo
 
 **`POST /job-cards/:id/confirm`** records the farmer's confirmation on the operator's phone. It needs end readings and a photo first (`400 EVIDENCE_MISSING`). **`POST /job-cards/:id/dispute`** with `{ note }` records what the farmer disagrees with, and the job stays unconfirmed.
 
-A job card is `{ id, bookingId, machineId, machineCode, operatorId, startedAt, endedAt, hourMeterStart, hourMeterEnd, downtimeMinutes, downtimeReason, areaCoveredAcres, hasPhoto, farmerConfirmedAt, farmerDisputeNote, billableQuantity, billingUnit, quotedRate }`. `billableQuantity` appears once the farmer has confirmed, from the `job_card_billable` view: a 4.5-hour meter difference with 60 minutes stuck gives `"3.50"` hours at `"1000.00"`.
+A job card is `{ id, bookingId, machineId, machineCode, operatorId, startedAt, endedAt, hourMeterStart, hourMeterEnd, downtimeMinutes, downtimeReason, areaCoveredAcres, hasPhoto, farmerConfirmedAt, farmerDisputeNote, billableQuantity, billingUnit, quotedRate }`. A dispute note stays on the card after the farmer later confirms. `billableQuantity` appears once the farmer has confirmed, from the `job_card_billable` view: a 4.5-hour meter difference with 60 minutes stuck gives `"3.50"` hours at `"1000.00"`.
 
 **`POST /field-cash`** with `{ jobCardId, amount }` records cash the operator took from the farmer on site. **`GET /field-cash`** lists cash still with operators, oldest first, and **`POST /field-cash/:id/handover`** marks it handed over to the signed-in office user (`409 CASH_HANDED_OVER` if it already was). This is not a payment and does not change khata.
 

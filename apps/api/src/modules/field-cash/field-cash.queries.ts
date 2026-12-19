@@ -1,5 +1,4 @@
-// All SQL for cash collected in the field. The farmer's name comes from the operator_job view, so this module
-// never reads the booking or farmer tables.
+// All SQL for cash collected in the field. The farmer's name is read through the job card and its booking.
 
 import { sql, type Kysely } from 'kysely';
 import type { FieldCashItem, FieldCashListQuery } from '@dharti/shared';
@@ -35,10 +34,14 @@ export function createFieldCashStore(db: Kysely<Database>): FieldCashStore {
     db
       .selectFrom('field_cash')
       .innerJoin('app_user', 'app_user.id', 'field_cash.collected_by')
-      .innerJoin('operator_job', 'operator_job.job_card_id', 'field_cash.job_card_id')
+      // Through the booking, not the operator_job view: that view follows live schedules, and cash must stay
+      // listed (and handed over) even if a schedule is later removed.
+      .innerJoin('job_card', 'job_card.id', 'field_cash.job_card_id')
+      .innerJoin('booking', 'booking.id', 'job_card.booking_id')
+      .innerJoin('farmer', 'farmer.id', 'booking.farmer_id')
       .select([
         'field_cash.id', 'field_cash.job_card_id', moneyText('field_cash.amount', 'amount'), 'field_cash.collected_at',
-        'app_user.full_name as operator_name', 'operator_job.farmer_name', 'field_cash.handed_over_at',
+        'app_user.full_name as operator_name', 'farmer.full_name as farmer_name', 'field_cash.handed_over_at',
       ]);
 
   return {
