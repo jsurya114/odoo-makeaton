@@ -294,7 +294,13 @@
     "photoNotSent": "फ़ोटो नहीं गई। सिग्नल देखें और फिर कोशिश करें।",
     "photoCount_one": "{{count}} फ़ोटो",
     "photoCount_other": "{{count}} फ़ोटो",
-    "photoLimit": "आप एक काम की ज़्यादा से ज़्यादा फ़ोटो ({{max}}) जोड़ चुके हैं।"
+    "photoLimit": "आप एक काम की ज़्यादा से ज़्यादा फ़ोटो ({{max}}) जोड़ चुके हैं।",
+    "removePhoto": "फ़ोटो {{number}} हटाएँ",
+    "removeTitle": "फ़ोटो {{number}} हटानी है?",
+    "removeDescription": "फ़ोटो मिट जाएगी। उसकी जगह आप दूसरी जोड़ सकते हैं।",
+    "removeConfirm": "हटाएँ",
+    "photoRemoved": "फ़ोटो {{number}} हटा दी गई।",
+    "photoNotRemoved": "फ़ोटो नहीं हटी। सिग्नल देखें और फिर कोशिश करें।"
   },
   "board": {
     "title": "बुकिंग बोर्ड",

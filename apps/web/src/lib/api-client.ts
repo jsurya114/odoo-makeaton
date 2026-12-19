@@ -22,6 +22,12 @@ export function patchJson<TResponse>(path: string, body: unknown): Promise<TResp
   return sendJson('PATCH', path, body);
 }
 
+/** Deletes a record. The server answers 204 with nothing to read. */
+export async function deleteRequest(path: string): Promise<void> {
+  const response = await fetch(`/api${path}`, { method: 'DELETE', credentials: 'include' });
+  if (!response.ok) throw await readApiError(response);
+}
+
 async function sendJson<TResponse>(
   method: 'POST' | 'PATCH',
   path: string,

@@ -22,6 +22,7 @@ function build() {
     finish: vi.fn(async () => ({ id: 1 }) as never),
     savePhoto: vi.fn(async () => ({ id: 1 }) as never),
     listPhotos: vi.fn(async () => page),
+    removePhoto: vi.fn(async () => undefined),
     photoFile: vi.fn(async () => ({ path: '/nowhere', contentType: 'image/png' })),
     confirm: vi.fn(async () => ({ id: 1 }) as never),
     dispute: vi.fn(async () => ({ id: 1 }) as never),
@@ -107,6 +108,23 @@ describe('validation', () => {
 });
 
 describe('photo list and file', () => {
+  it('lets only an operator remove a photo, and answers 204', async () => {
+    const { app, service } = build();
+    expect((await request(app).delete('/api/job-cards/1/photos/5')).status).toBe(401);
+    for (const userId of [1, 2])
+      expect((await request(app).delete('/api/job-cards/1/photos/5').set('Cookie', as(userId))).status).toBe(
+        403,
+      );
+    const res = await request(app).delete('/api/job-cards/1/photos/5').set('Cookie', as(3));
+    expect(res.status).toBe(204);
+    expect(service.removePhoto).toHaveBeenCalledWith(expect.objectContaining({ id: 3 }), 1, 5);
+  });
+
+  it('refuses a photo id that is not a number', async () => {
+    const res = await request(build().app).delete('/api/job-cards/1/photos/abc').set('Cookie', as(3));
+    expect(res.status).toBe(400);
+  });
+
   it("lists a card's photos for the operator, staff and owner", async () => {
     const { app, service } = build();
     for (const userId of [1, 2, 3])
