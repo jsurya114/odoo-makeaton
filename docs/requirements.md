@@ -43,11 +43,11 @@ existence alone does not mark a requirement done.
 
 | ID | Requirement | Acceptance outcome | Owner | Status |
 |---|---|---|---|---|
-| PS-11 | Record work from an operator's phone | The assigned operator can enter start and end meter readings against their job | B | todo |
-| PS-12 | Record actual area and finished-field evidence | The job card includes area and a finished-field photo, with an explicit farmer confirmation | B | todo |
+| PS-11 | Record work from an operator's phone | The assigned operator can enter start and end meter readings against their job | B | doing |
+| PS-12 | Record actual area and finished-field evidence | The job card includes area and a finished-field photo, with an explicit farmer confirmation | B | doing |
 | PS-13 | Bill from the recorded work | The billed hours or acres match the confirmed job and agreed rate | C | todo |
-| PS-14 | Exclude explained stuck time from hourly charges | A 4.5-hour meter difference with one hour stuck produces 3.5 billable hours | B, C | todo |
-| PS-15 | Track diesel fills for machines and jobs | Each fill records the machine, job, quantity and cost, and is available for reporting | B, A | todo |
+| PS-14 | Exclude explained stuck time from hourly charges | A 4.5-hour meter difference with one hour stuck produces 3.5 billable hours | B, C | doing |
+| PS-15 | Track diesel fills for machines and jobs | Each fill records the machine, job, quantity and cost, and is available for reporting | B, A | doing |
 
 ## 4. Whitefly in August
 
