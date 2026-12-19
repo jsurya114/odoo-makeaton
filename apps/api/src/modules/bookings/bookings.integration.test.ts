@@ -572,6 +572,27 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
     ).toBe(1);
   });
 
+  it('never reopens a finished booking when its machine breaks down in the same hours', async () => {
+    const dd = '2026-07-08';
+    const made = await book(ids.farmer0!, { preferredDate: dd, slot: { startsAt: at(6, dd), hours: 3 } });
+    expect(made.status).toBe(201);
+    await sql`UPDATE booking SET status = 'completed' WHERE id = ${made.body.id}`.execute(db);
+    const block = await one(
+      sql`SELECT machine_id FROM machine_schedule WHERE booking_id = ${made.body.id} AND NOT is_cancelled LIMIT 1`,
+    );
+    const events = Number((await one(sql`SELECT count(*)::int AS n FROM maintenance_event`)).n);
+    const res = await post(`/api/machines/${block.machine_id}/breakdown`, {
+      description: 'Late report',
+      startsAt: at(6, dd),
+      hours: 4,
+    });
+    // The machine really worked those hours, so the repair block is refused and the whole report rolls back.
+    expect(res.status).toBe(409);
+    expect((await one(sql`SELECT status FROM booking WHERE id = ${made.body.id}`)).status).toBe('completed');
+    expect(await live(made.body.id)).toBeGreaterThan(0);
+    expect(Number((await one(sql`SELECT count(*)::int AS n FROM maintenance_event`)).n)).toBe(events);
+  });
+
   it('refuses to report a breakdown while the machine is in the middle of a job', async () => {
     const d30 = '2026-06-30';
     const made = await book(ids.farmer9!, { preferredDate: d30, slot: { startsAt: at(6, d30), hours: 3 } });

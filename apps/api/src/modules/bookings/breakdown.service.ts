@@ -71,7 +71,9 @@ export async function reportBreakdown(
       await sql<Row>`
         SELECT ms.id, ms.booking_id, ms.starts_at, ms.ends_at, ms.travel_minutes, b.farmer_id
         FROM machine_schedule ms JOIN booking b ON b.id = ms.booking_id
-        WHERE ms.machine_id = ${machineId} AND ms.kind = 'job' AND NOT ms.is_cancelled AND b.status <> 'cancelled'
+        WHERE ms.machine_id = ${machineId} AND ms.kind = 'job' AND NOT ms.is_cancelled
+          -- Only work that has not started: a finished or running job, or one with a job card, is never moved.
+          AND b.status = 'scheduled' AND NOT EXISTS (SELECT 1 FROM job_card jc WHERE jc.booking_id = b.id)
           AND tstzrange(ms.starts_at, ms.ends_at, '[)') && tstzrange(${from}::timestamptz, ${to}::timestamptz, '[)')
         ORDER BY ms.starts_at`.execute(trx)
     ).rows;

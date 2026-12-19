@@ -19,3 +19,7 @@
 ## Update: merged with the reviewed booking engine
 
 Merged the review fixes of PR #38 (travel to the field village, operator window from departure, paged queue, even operator load). Reschedule now also uses the field village. The integration suite is 26 tests.
+
+## Update: security review of the breakdown move
+
+The affected-jobs query took every booking that was not cancelled, so a completed booking in the repair window could have been put back in the queue. It now takes only `scheduled` bookings with no job card. A finished job leaves its block on the machine calendar, so reporting a breakdown over those hours is refused with 409 and rolls back (test added). A breakdown reported after the fact is still allowed for jobs that never started.
