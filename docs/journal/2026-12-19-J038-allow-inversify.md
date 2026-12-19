@@ -1,4 +1,4 @@
-# J-034: Dependency injection with Inversify is allowed
+# J-038: Dependency injection with Inversify is allowed
 
 - Date: 19 December 2026
 - Contributor/agent: Jasil M, with Claude (AI-assisted)
