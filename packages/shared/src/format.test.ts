@@ -27,9 +27,7 @@ describe('toAcres', () => {
   });
 
   it('refuses a tiny field that rounds to 0.00 acres', () => {
-    expect(() => toAcres('0.01', 'bigha', INDORE_ACRES_PER_BIGHA)).toThrow(
-      'smaller than 0.01 acre',
-    );
+    expect(() => toAcres('0.01', 'bigha', INDORE_ACRES_PER_BIGHA)).toThrow('smaller than 0.01 acre');
   });
 
   it('needs the district factor for bigha', () => {
