@@ -57,7 +57,7 @@ export async function queueBookingConfirmed(trx: Kysely<Database>, bookingId: nu
     await sql<Row>`
       SELECT b.farmer_id, rs.name AS service_name, fi.label AS field_label, fi.area_acres::text AS acres,
              (SELECT min(starts_at + make_interval(mins => travel_minutes::int)) FROM machine_schedule WHERE booking_id = b.id AND NOT is_cancelled AND kind = 'job') AS first_start,
-             u.full_name AS operator_name, u.phone AS operator_phone
+             u.id AS operator_id, u.full_name AS operator_name, u.phone AS operator_phone
       FROM booking b
       JOIN rental_service rs ON rs.id = b.rental_service_id
       LEFT JOIN field fi ON fi.id = b.field_id
@@ -70,7 +70,8 @@ export async function queueBookingConfirmed(trx: Kysely<Database>, bookingId: nu
   await queueMessage(trx, {
     farmerId: Number(row.farmer_id),
     templateCode: 'booking_confirmed',
-    dedupeKey: `booking_confirmed:${bookingId}:${start.toISOString()}`,
+    // The operator is part of the key, so a new operator for the same slot is told again.
+    dedupeKey: `booking_confirmed:${bookingId}:${start.toISOString()}:${String(row.operator_id ?? 'none')}`,
     values: {
       service_name: String(row.service_name),
       date: dateText(start),

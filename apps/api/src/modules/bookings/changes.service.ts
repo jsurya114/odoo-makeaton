@@ -1,5 +1,6 @@
 // Changing a booking after it was made: cancel it, or move it to another slot. Both keep the history: the old blocks
-// are marked cancelled (never deleted), the reason is written to audit_log, and the farmer is told by SMS.
+// are marked cancelled (never deleted) and the reason is written to audit_log. A reschedule queues a new
+// booking_confirmed SMS for the farmer; a cancel queues none, because staff phone the farmer with the reason.
 
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';

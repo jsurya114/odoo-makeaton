@@ -6,6 +6,8 @@ import { sql } from 'kysely';
 import type { LeaveInput } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
 import { HttpError } from '../../lib/http-error.ts';
+import { weekLoad } from './availability.service.ts';
+import { queueBookingConfirmed } from './notify.ts';
 
 interface Row {
   [column: string]: unknown;
@@ -53,7 +55,7 @@ export async function addLeave(
                 SELECT 1 FROM operator_schedule os
                 WHERE os.operator_id = u.id AND NOT os.is_cancelled
                   AND tstzrange(os.starts_at, os.ends_at, '[)') && tstzrange(${block.starts_at as string}::timestamptz, ${block.ends_at as string}::timestamptz, '[)'))
-            ORDER BY u.id LIMIT 1`.execute(trx)
+            ORDER BY ${weekLoad(new Date(block.starts_at as string))}, u.id LIMIT 1`.execute(trx)
         ).rows[0];
         if (!other) {
           throw new HttpError(
@@ -67,6 +69,8 @@ export async function addLeave(
           trx,
         );
         reassigned.push({ bookingId: Number(block.booking_id), toOperatorId: Number(other.id) });
+        // The farmer's text names the operator and their phone, so they must hear about the new one.
+        await queueBookingConfirmed(trx, Number(block.booking_id));
       }
     }
 

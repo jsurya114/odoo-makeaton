@@ -451,6 +451,16 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
       sql`SELECT operator_id FROM operator_schedule WHERE booking_id = ${made.body.id} AND NOT is_cancelled`,
     );
     expect(Number(now.operator_id)).toBe(ok.body.reassigned[0].toOperatorId);
+    // The farmer is told who is coming now, with the new operator's name and phone.
+    const newOperator = await one(
+      sql`SELECT full_name, phone FROM app_user WHERE id = ${ok.body.reassigned[0].toOperatorId}`,
+    );
+    const texts = await one(
+      sql`SELECT count(*)::int AS n FROM notification_outbox
+          WHERE template_code = 'booking_confirmed' AND dedupe_key LIKE ${`booking_confirmed:${made.body.id}:%`}
+            AND body LIKE ${`%${String(newOperator.full_name)}%`} AND body LIKE ${`%${String(newOperator.phone)}%`}`,
+    );
+    expect(Number(texts.n)).toBe(1);
 
     const avail = await request(app)
       .get('/api/availability')

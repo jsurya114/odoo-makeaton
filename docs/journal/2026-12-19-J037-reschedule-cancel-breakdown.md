@@ -23,3 +23,10 @@ Merged the review fixes of PR #38 (travel to the field village, operator window 
 ## Update: security review of the breakdown move
 
 The affected-jobs query took every booking that was not cancelled, so a completed booking in the repair window could have been put back in the queue. It now takes only `scheduled` bookings with no job card. A finished job leaves its block on the machine calendar, so reporting a breakdown over those hours is refused with 409 and rolls back (test added). A breakdown reported after the fact is still allowed for jobs that never started.
+
+## Update: review by Jayasoorya (PR #47)
+
+- **Farmer told of the new operator:** handing a job to another operator on leave now queues a fresh `booking_confirmed` text for each reassigned booking, naming the new operator and phone. The message's dedupe key now includes the operator id, because the old key (booking and start time) would have dropped the second text as a repeat. A test checks the outbox row carries the new operator's name and phone.
+- **Fair hand-over:** the replacement operator is chosen by fewest booked job hours that week, then by id, the same rule as booking (`weekLoad`).
+- **Header corrected:** `changes.service.ts` claimed the farmer is told by SMS on cancel. A reschedule queues a text; a cancel does not, because staff phone the farmer with the reason. The comment now says so.
+- **Left for later:** a booking with two blocks on the broken machine where only the first finds a replacement gets a "moved" text and then goes back to the queue (the text should wait until all blocks are placed); a moved block keeps the travel time worked out for the broken machine's position, not the replacement's.
