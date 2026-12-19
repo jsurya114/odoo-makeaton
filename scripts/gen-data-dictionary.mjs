@@ -71,7 +71,7 @@ const VIEWS = {
   booking_queue: 'Queue position per service: priority first, then the time the farmer first asked.',
   dues_by_village: 'Farmers who owe money, summed by village.',
   farmer_balance: 'Billed total minus payments for each farmer. Voided invoices are ignored.',
-  job_card_billable: 'The quantity to bill for each confirmed job. Stuck time is taken off hourly jobs.',
+  job_card_billable: 'The quantity and amount to bill for each confirmed job. Stuck time is taken off hourly jobs; the amount is never below the booking\'s minimum charge.',
   machine_diesel_check: 'Weekly diesel per machine against meter hours, to spot unusual consumption.',
   machine_profit: 'Income, running costs, profit and meter hours for each machine.',
   machine_service_budget: 'Engine hours left before service for each engine machine, counting hours already booked (migration 0003).',
