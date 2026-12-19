@@ -30,6 +30,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | GET    | `/farmers/:id`                   | owner, staff       | PS-2         |
 | GET    | `/farmers/:id/fields`            | owner, staff       | PS-2, PS-4   |
 | POST   | `/farmers/:id/fields`            | owner, staff       | PS-4         |
+| GET    | `/villages`                      | owner, staff       | PS-2         |
 | GET    | `/tool-checkouts`                | owner, staff       | PS-16, PS-18 |
 | POST   | `/tool-checkouts`                | owner, staff       | PS-16        |
 | GET    | `/tool-checkouts/:id/settlement` | owner, staff       | PS-17        |
@@ -77,6 +78,8 @@ Every farmers response sends `Cache-Control: no-store`, because it holds phone n
 **`POST /farmers`** with `{ fullName, phone, villageId, farmerGroupId?, preferredLanguage? }` returns `201` and the new farmer's profile. An existing phone number gives `409 PHONE_TAKEN` on `phone`; an unknown village gives `400 BAD_VILLAGE` on `villageId`.
 
 **`GET /farmers/:id`** returns the profile: the list fields plus `preferredLanguage`, `groupName`, `createdAt`, `fieldCount`, `khata` (`totalBilled`, `totalPaid`, `balanceDue`, `oldestDueOn`, from the `farmer_balance` view), `bookings` (`total` and the 10 most recent; `fieldLabel` is `null` for a take-home tool booking, which has no field) and `toolsOut` (open checkouts, at most 10). `404` when the farmer does not exist.
+
+**`GET /villages?q=&page=&pageSize=`** returns an offset page of `{ id, name, nameHi, districtName }` for the village pickers, ordered by name. `q` (two or more letters) matches the English or Hindi name, and `%` and `_` are searched as text. Staff and the owner only.
 
 **`GET /farmers/:id/fields?page=&pageSize=`** returns an offset page of `{ id, villageId, label, areaAcres, enteredArea, enteredUnit }`.
 
