@@ -8,6 +8,8 @@ import type {
   FarmerCreateInput,
   FarmerListItem,
   FarmerListQuery,
+  ListQuery,
+  VillageItem,
   FarmerProfile,
   FarmerToolOut,
   FieldItem,
@@ -46,6 +48,9 @@ export interface FarmersStore {
   /** The district's acres per bigha for a village, or undefined when the village does not exist. */
   findAcresPerBigha(villageId: number): Promise<string | undefined>;
   insertField(farmerId: number, field: NewField): Promise<FieldItem>;
+  /** Villages for the pickers, matched by name in either language and ordered by name. */
+  listVillages(query: Pick<ListQuery, 'q' | 'page' | 'pageSize'>): Promise<VillageItem[]>;
+  countVillages(q: string | undefined): Promise<number>;
 }
 
 // LIKE treats % and _ as wildcards; a search for "50%" must look for the text, not match everything.
@@ -303,5 +308,43 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
         .executeTakeFirstOrThrow();
       return toFieldItem(row);
     },
+
+    async listVillages(query) {
+      const rows = await villagesMatching(db, query.q)
+        .select(['village.id', 'village.name', 'village.name_hi', 'district.name as district_name'])
+        .orderBy('village.name')
+        .orderBy('village.id')
+        .limit(query.pageSize)
+        .offset(getOffset(query))
+        .execute();
+      return rows.map((row) => ({
+        id: Number(row.id),
+        name: row.name,
+        nameHi: row.name_hi,
+        districtName: row.district_name,
+      }));
+    },
+
+    async countVillages(q) {
+      const row = await villagesMatching(db, q)
+        .select((eb) => eb.fn.countAll().as('total'))
+        .executeTakeFirstOrThrow();
+      return Number(row.total);
+    },
   };
+}
+
+// One place builds the village filter, so the page of rows and its count always agree.
+function villagesMatching(db: Kysely<Database>, q: string | undefined) {
+  const text = q ? escapeLike(q) : undefined;
+  return db
+    .selectFrom('village')
+    .innerJoin('district', 'district.id', 'village.district_id')
+    .$call((qb) =>
+      text === undefined
+        ? qb
+        : qb.where((eb) =>
+            eb.or([eb('village.name', 'ilike', `%${text}%`), eb('village.name_hi', 'ilike', `%${text}%`)]),
+          ),
+    );
 }

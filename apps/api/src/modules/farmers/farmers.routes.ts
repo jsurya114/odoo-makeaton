@@ -28,7 +28,11 @@ const frontDesk = requireRole('owner', 'staff');
 
 export function farmersRouter(service: FarmersService, authenticate: RequestHandler): Router {
   const router = Router();
-  router.use('/farmers', authenticate, frontDesk, noStore);
+  router.use(['/farmers', '/villages'], authenticate, frontDesk, noStore);
+
+  router.get('/villages', validate(listQuerySchema, 'query'), async (req, res) => {
+    res.json(await service.listVillages(req.validated?.query as ListQuery));
+  });
 
   router.get('/farmers', validate(farmerListQuerySchema, 'query'), async (req, res) => {
     res.json(await service.list(req.validated?.query as FarmerListQuery));

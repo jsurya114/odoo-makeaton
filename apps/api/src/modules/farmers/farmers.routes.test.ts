@@ -20,6 +20,7 @@ function fakeService(): FarmersService {
     create: vi.fn(async () => ({ id: 1 }) as never),
     listFields: vi.fn(async () => page),
     addField: vi.fn(async () => ({ id: 1 }) as never),
+    listVillages: vi.fn(async () => page),
   };
 }
 
@@ -121,5 +122,24 @@ describe('validation', () => {
       .set('Cookie', as(2))
       .send({ villageId: 4, label: 'A', enteredArea: '1' });
     expect(res.body.fields.enteredUnit).toBeDefined();
+  });
+});
+
+describe('villages for the pickers', () => {
+  it.each([
+    [undefined, 401],
+    [1, 200],
+    [2, 200],
+    [3, 403],
+  ])('user %s gets %i', async (userId, status) => {
+    const req = request(build().app).get('/api/villages');
+    expect((await (userId ? req.set('Cookie', as(userId)) : req)).status).toBe(status);
+  });
+
+  it('passes the search and page to the service, and keeps nothing in a cache', async () => {
+    const { app, service } = build();
+    const res = await request(app).get('/api/villages?q=ram&page=2').set('Cookie', as(2));
+    expect(service.listVillages).toHaveBeenCalledWith({ q: 'ram', page: 2, pageSize: 20 });
+    expect(res.headers['cache-control']).toBe('no-store');
   });
 });
