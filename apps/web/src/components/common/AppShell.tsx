@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Briefcase,
   CalendarDays,
+  ChartColumn,
   ClipboardList,
   LayoutDashboard,
   LogOut,
@@ -25,6 +26,7 @@ type MenuItem = { path: string; key: string; roles: UserRole[]; icon: LucideIcon
 
 const MENU_ITEMS: MenuItem[] = [
   { path: '/', key: 'home', roles: ['owner', 'staff', 'operator'], icon: LayoutDashboard },
+  { path: '/dashboard', key: 'dashboard', roles: ['owner'], icon: ChartColumn },
   { path: '/bookings', key: 'bookings', roles: ['owner', 'staff'], icon: CalendarDays },
   { path: '/farmers', key: 'farmers', roles: ['owner', 'staff'], icon: UsersRound },
   { path: '/requests', key: 'requests', roles: ['owner', 'staff'], icon: ClipboardList },
