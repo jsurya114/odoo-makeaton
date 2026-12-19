@@ -1,7 +1,17 @@
 // Tests for bigha → acre conversion, using the demo script's values.
 
 import { describe, expect, it } from 'vitest';
-import { formatAcres, formatDate, formatInstantDate, formatMoney, toAcres } from './format.ts';
+import {
+  formatAcres,
+  formatDate,
+  formatInstantDate,
+  formatInstantDateTime,
+  formatInstantTime,
+  formatMoney,
+  indiaLocalToInstant,
+  instantToIndiaLocal,
+  toAcres,
+} from './format.ts';
 
 const INDORE_ACRES_PER_BIGHA = '0.2500';
 
@@ -92,5 +102,46 @@ describe('formatInstantDate', () => {
 
   it('keeps text it cannot read', () => {
     expect(formatInstantDate('soon')).toBe('soon');
+  });
+});
+
+describe('instantToIndiaLocal and indiaLocalToInstant', () => {
+  it('reads a moment as India time for a date-and-time input', () => {
+    expect(instantToIndiaLocal('2026-12-19T10:42:00.000Z')).toBe('2026-12-19T16:12');
+    expect(instantToIndiaLocal('2026-12-19T19:00:00.000Z')).toBe('2026-12-20T00:30');
+    expect(instantToIndiaLocal('soon')).toBe('');
+  });
+
+  it('reads what was typed as India time', () => {
+    expect(indiaLocalToInstant('2026-12-19T16:12')).toBe('2026-12-19T10:42:00.000Z');
+    expect(indiaLocalToInstant('2026-12-20T00:30')).toBe('2026-12-19T19:00:00.000Z');
+  });
+
+  it('refuses a value that is not a date and time', () => {
+    expect(indiaLocalToInstant('')).toBeUndefined();
+    expect(indiaLocalToInstant('2026-13-40T99:99')).toBeUndefined();
+    expect(indiaLocalToInstant('yesterday')).toBeUndefined();
+  });
+});
+
+describe('formatInstantDateTime', () => {
+  it('shows the day and the clock time in India', () => {
+    expect(formatInstantDateTime('2026-12-19T10:42:00.000Z')).toBe('19 Dec 2026, 4:12 pm');
+    expect(formatInstantDateTime('2026-12-19T19:00:00.000Z')).toBe('20 Dec 2026, 12:30 am');
+  });
+
+  it('keeps text it cannot read', () => {
+    expect(formatInstantDateTime('soon')).toBe('soon');
+  });
+});
+
+describe('formatInstantTime', () => {
+  it('shows the clock time in India', () => {
+    expect(formatInstantTime('2026-12-19T10:42:00.000Z')).toBe('4:12 pm');
+    expect(formatInstantTime('2026-12-19T03:30:00.000Z')).toBe('9:00 am');
+  });
+
+  it('keeps text it cannot read', () => {
+    expect(formatInstantTime('soon')).toBe('soon');
   });
 });

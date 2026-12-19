@@ -89,8 +89,10 @@ export function DayGrid({ schedule }: { schedule: DaySchedule }) {
                 className="absolute top-2 -translate-x-1/2"
                 style={{ left: `${(index / (hourMarks.length - 1)) * 100}%` }}
               >
-                {hour % 12 === 0 ? 12 : hour % 12}
-                {hour >= 12 ? 'pm' : 'am'}
+                {t('board.hour', {
+                  hour: hour % 12 === 0 ? 12 : hour % 12,
+                  period: hour >= 12 ? 'pm' : 'am',
+                })}
               </span>
             ))}
           </div>
@@ -107,7 +109,7 @@ export function DayGrid({ schedule }: { schedule: DaySchedule }) {
             </div>
             <div className="relative h-14" role="cell">
               {row.blocks.map((block) => {
-                const position = blockPosition(block.startsAt, block.endsAt);
+                const position = blockPosition(block.startsAt, block.endsAt, schedule.date);
                 if (!position) return null;
                 const where = block.place ? ` · ${block.place}` : '';
                 const drive =

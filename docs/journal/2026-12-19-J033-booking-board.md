@@ -16,3 +16,8 @@
 - **Conflict toast:** a refused booking shows the server's own sentence in a red toast, for example "No free combine harvester at that time". Success shows a green toast. Toasts close by themselves after 7 seconds, and an error is announced to screen readers.
 - **API:** `GET /api/services` (office staff and owner) lists the rental services for the form's choice list; it has a test and an entry in `docs/api.md`. The branch now also contains the booking engine (#38), because the form posts to it, so merge #38 first.
 - **Checked in a browser:** an empty form shows the field and service errors; a booking made from the form shows the green toast and appears on the board; a harvester booking with none free shows the red toast with the server's message; an operator row appears on a day with work.
+
+## Update: review by Jayasoorya (PR #49)
+
+- **Blocks from an earlier day:** `/schedule` returns every block that touches the day, and the first version placed a block by its clock time only. A breakdown reported at 6pm yesterday that runs to 10am today was drawn from 6pm to 8pm today. `blockPosition` now takes the selected date and measures from that day's own midnight (India time), clipping to the 6am to 8pm window, so the same block shows 6am to 10am today and 6pm to 8pm yesterday. Tests cover a block that began the day before, one that runs past the end of the day, and one fully outside it.
+- **Small points taken:** the hour marks come from translations (`board.hour`, so Hindi reads "6 बजे"), the schedule retry button has `type="button"`, and a line above the waiting list says numbers count within each service, because every service has its own number 1.

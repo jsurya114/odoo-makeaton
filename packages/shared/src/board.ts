@@ -19,12 +19,20 @@ export function formatIstTime(iso: string): string {
   return `${hours % 12 === 0 ? 12 : hours % 12}:${rest} ${suffix}`;
 }
 
-/** Left offset and width as percentages of the working day. Blocks outside the window are clipped. */
-export function blockPosition(startsAt: string, endsAt: string): { left: number; width: number } | null {
-  const start = Math.max(minutesInIst(startsAt) - DAY_START_HOUR * 60, 0);
-  const durationMinutes = (new Date(endsAt).getTime() - new Date(startsAt).getTime()) / 60_000;
-  const end = Math.min(minutesInIst(startsAt) - DAY_START_HOUR * 60 + durationMinutes, DAY_MINUTES);
-  if (end <= start) return null;
+/**
+ * Left offset and width as percentages of the 6am to 8pm working day of `date` (YYYY-MM-DD, India time).
+ * The schedule returns every block that touches the day, so a block may start on an earlier day or end on a later
+ * one: positions are measured from that day's own midnight and clipped to the window. A block outside it gives null.
+ */
+export function blockPosition(
+  startsAt: string,
+  endsAt: string,
+  date: string,
+): { left: number; width: number } | null {
+  const dayStart = Date.parse(`${date}T00:00:00+05:30`) + DAY_START_HOUR * 60 * 60_000;
+  const start = Math.max((Date.parse(startsAt) - dayStart) / 60_000, 0);
+  const end = Math.min((Date.parse(endsAt) - dayStart) / 60_000, DAY_MINUTES);
+  if (!(end > start)) return null;
   return { left: (start / DAY_MINUTES) * 100, width: ((end - start) / DAY_MINUTES) * 100 };
 }
 

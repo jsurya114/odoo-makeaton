@@ -79,14 +79,20 @@ export function DataTable<Row extends { id: string | number }>({
   if (rows.length === 0)
     return <p className="rounded-card bg-surface p-6 text-sm text-muted">{emptyLabel}</p>;
 
+  // On a phone each row becomes a card with the column heading in front of each value, so nothing scrolls sideways.
+  // The roles keep the table readable by screen readers once its display is changed.
   return (
     <div className="overflow-x-auto rounded-card border border-line bg-surface">
-      <table className="w-full min-w-max border-collapse text-left text-sm">
-        <thead className="bg-brand-50 text-xs uppercase tracking-wide text-brand-700">
-          <tr>
+      <table role="table" className="w-full border-collapse text-left text-sm max-md:block md:min-w-max">
+        <thead
+          role="rowgroup"
+          className="bg-brand-50 text-xs uppercase tracking-wide text-brand-700 max-md:sr-only"
+        >
+          <tr role="row">
             {columns.map((column) => (
               <th
                 key={column.key}
+                role="columnheader"
                 scope="col"
                 className={`px-4 py-3 font-semibold ${column.align === 'end' ? 'text-right tabular-nums' : ''}`}
               >
@@ -95,13 +101,15 @@ export function DataTable<Row extends { id: string | number }>({
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody role="rowgroup" className="divide-y divide-line max-md:block">
           {rows.map((row) => (
-            <tr key={row.id} className="hover:bg-canvas">
+            <tr key={row.id} role="row" className="hover:bg-canvas max-md:grid max-md:gap-1 max-md:p-4">
               {columns.map((column) => (
                 <td
                   key={column.key}
-                  className={`px-4 py-3 ${column.align === 'end' ? 'text-right tabular-nums' : ''}`}
+                  role="cell"
+                  data-label={column.header}
+                  className={`px-4 py-3 ${column.align === 'end' ? 'text-right tabular-nums' : ''} max-md:flex max-md:items-start max-md:justify-between max-md:gap-4 max-md:px-0 max-md:py-1 max-md:text-right max-md:before:text-left max-md:before:text-xs max-md:before:font-medium max-md:before:text-muted max-md:before:content-[attr(data-label)]`}
                 >
                   {column.render(row)}
                 </td>

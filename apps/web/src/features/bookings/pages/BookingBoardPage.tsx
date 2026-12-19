@@ -89,7 +89,7 @@ function BookingBoard() {
         ) : schedule.error ? (
           <div role="alert" className="grid justify-items-start gap-3 text-sm">
             <p className="text-danger">{t('common.error')}</p>
-            <button className={BUTTON} onClick={() => void schedule.refetch()}>
+            <button type="button" className={BUTTON} onClick={() => void schedule.refetch()}>
               {t('common.retry')}
             </button>
           </div>
@@ -99,6 +99,7 @@ function BookingBoard() {
       </section>
       <section className="grid gap-3">
         <h2 className="text-lg font-semibold">{t('board.queue.title')}</h2>
+        <p className="text-sm text-muted">{t('board.queue.hint')}</p>
         <QueueTable />
       </section>
     </div>
