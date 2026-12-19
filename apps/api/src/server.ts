@@ -9,6 +9,8 @@ import { createRateLimiter } from './lib/rate-limit.ts';
 import { createEventHub } from './lib/sse.ts';
 import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
+import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
+import { createFarmersService } from './modules/farmers/farmers.service.ts';
 import { createRateFinder } from './modules/billing/billing.queries.ts';
 import { createToolCheckoutQueries } from './modules/tools/tool-checkouts.queries.ts';
 import { createToolCheckoutService } from './modules/tools/tools.service.ts';
@@ -31,6 +33,7 @@ const app = createApp({
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
+  farmers: createFarmersService(createFarmersStore(db), (event) => publish(db, event)),
   toolCheckouts,
 });
 
