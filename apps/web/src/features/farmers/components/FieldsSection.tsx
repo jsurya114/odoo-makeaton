@@ -37,7 +37,7 @@ export function FieldsSection({ profile }: { profile: FarmerProfile }) {
   return (
     <section aria-labelledby="fields-title" className="grid gap-6 lg:grid-cols-[3fr_2fr]">
       <div>
-        <h2 id="fields-title" className="mb-4 text-lg font-semibold">
+        <h2 id="fields-title" className="mb-4 text-lg font-bold">
           {t('fields.title', { count: profile.fieldCount })}
         </h2>
         <DataTable
@@ -68,7 +68,7 @@ export function FieldsSection({ profile }: { profile: FarmerProfile }) {
           />
         )}
       </div>
-      <div className="rounded-card border border-line bg-surface p-6">
+      <div className="rounded-card border border-line bg-surface shadow-card p-6">
         <FieldForm
           farmerId={profile.id}
           defaultVillage={{ id: profile.villageId, name: profile.villageName, nameHi: profile.villageNameHi }}

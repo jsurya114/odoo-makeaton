@@ -56,7 +56,7 @@ export function FieldForm({ farmerId, defaultVillage }: FieldFormProps) {
 
   return (
     <form className="grid gap-4" noValidate onSubmit={form.handleSubmit(submit)}>
-      <h2 className="text-lg font-semibold">{t('fields.add')}</h2>
+      <h2 className="text-lg font-bold">{t('fields.add')}</h2>
       <FormField
         label={t('fields.label')}
         placeholder={t('fields.labelHint')}
@@ -92,7 +92,7 @@ export function FieldForm({ farmerId, defaultVillage }: FieldFormProps) {
       <button
         type="submit"
         disabled={addField.isPending}
-        className="min-h-12 rounded-lg bg-brand-600 px-5 font-medium text-white disabled:opacity-60"
+        className="min-h-12 rounded-xl bg-brand-600 shadow-button transition hover:bg-brand-700 px-5 font-medium text-white disabled:opacity-60"
       >
         {addField.isPending ? t('common.saving') : t('fields.save')}
       </button>
