@@ -292,6 +292,7 @@
     "photosError": "फ़ोटो नहीं खुल सकीं।",
     "addPhoto": "एक और फ़ोटो जोड़ें",
     "photoNotSent": "फ़ोटो नहीं गई। सिग्नल देखें और फिर कोशिश करें।",
+    "savePhoto": "फ़ोटो सहेजें",
     "photoCount_one": "{{count}} फ़ोटो",
     "photoCount_other": "{{count}} फ़ोटो",
     "photoLimit": "आप एक काम की ज़्यादा से ज़्यादा फ़ोटो ({{max}}) जोड़ चुके हैं।",

@@ -292,6 +292,7 @@
     "photosError": "Could not load the photos.",
     "addPhoto": "Add another photo",
     "photoNotSent": "The photo was not sent. Check the signal and try again.",
+    "savePhoto": "Save photo",
     "photoCount_one": "{{count}} photo",
     "photoCount_other": "{{count}} photos",
     "photoLimit": "You have added the most photos ({{max}}) a job can have.",
