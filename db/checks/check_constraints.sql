@@ -124,8 +124,8 @@ SELECT pg_temp.expect_error('Farmer cannot confirm a job without the field photo
     FROM machine m, app_user u WHERE m.code = 'TR-01' AND u.phone = '9000000002' $q$, '23514');
 
 SELECT pg_temp.expect_error('Stuck time cannot exceed the meter reading', $q$
-    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, hour_meter_start, hour_meter_end, downtime_minutes, downtime_reason)
-    SELECT (SELECT min(id) FROM booking), m.id, u.id, '2026-06-20 06:00+05:30', 1200, 1201, 90, 'Stuck in black soil'
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end, downtime_minutes, downtime_reason)
+    SELECT (SELECT min(id) FROM booking), m.id, u.id, '2026-06-20 06:00+05:30', '2026-06-20 07:10+05:30', 1200, 1201, 90, 'Stuck in black soil'
     FROM machine m, app_user u WHERE m.code = 'TR-01' AND u.phone = '9000000002' $q$, '23514');
 
 SELECT pg_temp.expect_ok('Complete job card: 4.5 meter hours, 1 hour stuck in mud', $q$
@@ -226,6 +226,18 @@ SELECT pg_temp.expect_ok('A job card ending past the service moves TR-05''s mete
     SELECT b.id, m.id, u.id, '2026-06-27 06:00+05:30', '2026-06-27 09:00+05:30', 1248, 1251
     FROM booking b, machine m, app_user u
     WHERE b.queued_at = '2026-06-26 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' $q$);
+
+SELECT pg_temp.expect_error('A mistyped end reading (12450 for a 3-hour job) is refused', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
+    SELECT b.id, m.id, u.id, '2026-06-28 06:00+05:30', '2026-06-28 09:00+05:30', 1251, 12450
+    FROM booking b, machine m, app_user u
+    WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
+
+SELECT pg_temp.expect_error('An end reading with no end time is refused', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, hour_meter_start, hour_meter_end)
+    SELECT b.id, m.id, u.id, '2026-06-28 06:00+05:30', 1251, 1252
+    FROM booking b, machine m, app_user u
+    WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
 
 SELECT pg_temp.expect_error('After the overrun TR-05 refuses its next job until serviced', $q$
     INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)

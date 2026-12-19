@@ -139,6 +139,17 @@ CREATE TRIGGER machine_within_service_hours
 
 -- ---------- 3. The meter follows the work and the service ----------
 
+-- An engine cannot run longer than the clock allows. A mistyped end reading
+-- (1248 typed as 12450) would otherwise push the machine's meter far past its
+-- service, and the meter never moves back. A reading needs an end time, and
+-- the hours it adds may exceed the elapsed time by at most half an hour
+-- (clock and meter are read by hand).
+ALTER TABLE job_card
+    ADD CONSTRAINT meter_within_elapsed_time CHECK (
+        hour_meter_end IS NULL
+        OR (ended_at IS NOT NULL
+            AND hour_meter_end - hour_meter_start <= extract(epoch FROM ended_at - started_at) / 3600 + 0.5));
+
 -- A job card's end reading moves the engine's meter forward. An overrun
 -- past the interval makes the machine due at once, and the budget above
 -- then refuses its next job. The meter never moves back.
