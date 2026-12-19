@@ -9,7 +9,8 @@ base="${1:-}"
 # -z stops git from quoting unusual file names, which would hide them from the pattern.
 list_files() {
   git ls-files -z
-  [ -z "$base" ] || git log -z --format= --name-only --no-renames --diff-filter=A "$base..HEAD"
+  # -m also lists files that only a merge commit brought in.
+  [ -z "$base" ] || git log -m -z --format= --name-only --no-renames --diff-filter=A "$base..HEAD"
 }
 
 forbidden="$(list_files | tr '\0' '\n' | sort -u |
