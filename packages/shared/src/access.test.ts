@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { canOpenScreen, homeScreen, SCREEN_ROLES, type Screen } from './access.ts';
 import { USER_ROLES } from './enums.ts';
 
-const OFFICE_SCREENS: Screen[] = ['home', 'bookings', 'farmers', 'requests', 'outbox'];
+const OFFICE_SCREENS: Screen[] = ['home', 'bookings', 'farmers', 'requests', 'outbox', 'workshop'];
 
 describe('screen access', () => {
   it('opens the office screens to the owner and staff only, as their API routes allow', () => {
