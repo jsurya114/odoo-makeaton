@@ -3,14 +3,21 @@
 import { createApp } from './app.ts';
 import { loadConfig } from './lib/config.ts';
 import { createDb } from './lib/db.ts';
-import { publish, startEventListener } from './lib/events.ts';
+import { publish, startEventListener, type Notifier } from './lib/events.ts';
 import { logger } from './lib/logger.ts';
 import { createRateLimiter } from './lib/rate-limit.ts';
-import { createEventHub, type LiveEvent } from './lib/sse.ts';
+import { createPhotoStorage } from './lib/uploads.ts';
+import { createEventHub } from './lib/sse.ts';
 import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
 import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
+import { createFieldCashStore } from './modules/field-cash/field-cash.queries.ts';
+import { createFieldCashService } from './modules/field-cash/field-cash.service.ts';
+import { createFuelStore } from './modules/fuel/fuel.queries.ts';
+import { createFuelService } from './modules/fuel/fuel.service.ts';
+import { createJobCardsStore } from './modules/job-cards/job-cards.queries.ts';
+import { createJobCardsService } from './modules/job-cards/job-cards.service.ts';
 import { createRateFinder } from './modules/billing/billing.queries.ts';
 import { createInvoiceQueries } from './modules/billing/invoices.queries.ts';
 import { createInvoiceService } from './modules/billing/invoices.service.ts';
@@ -20,16 +27,24 @@ import { createPaymentQueries } from './modules/payments/payments.queries.ts';
 import { createPaymentService } from './modules/payments/payments.service.ts';
 import { createToolCheckoutQueries } from './modules/tools/tool-checkouts.queries.ts';
 import { createToolCheckoutService } from './modules/tools/tools.service.ts';
+import { createOutboxStore } from './modules/outbox/outbox.queries.ts';
+import { createOutboxService } from './modules/outbox/outbox.service.ts';
+import { createRequestsStore } from './modules/requests/requests.queries.ts';
+import { createRequestsService } from './modules/requests/requests.service.ts';
 
 const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
-const notify = (event: LiveEvent) => publish(db, event);
 const hub = createEventHub();
 startEventListener(config.DATABASE_URL, hub);
-const toolCheckouts = createToolCheckoutService(
-  createToolCheckoutQueries(db),
-  createRateFinder(db),
-  (event) => publish(db, event),
+// Every module announces its changes through the same function.
+const notify: Notifier = (event) => publish(db, event);
+const toolCheckouts = createToolCheckoutService(createToolCheckoutQueries(db), createRateFinder(db), notify);
+const farmers = createFarmersService(createFarmersStore(db), notify);
+
+const jobCards = createJobCardsService(
+  createJobCardsStore(db),
+  createPhotoStorage(config.UPLOAD_DIR),
+  notify,
 );
 
 const app = createApp({
@@ -44,8 +59,13 @@ const app = createApp({
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
   db,
-  farmers: createFarmersService(createFarmersStore(db), (event) => publish(db, event)),
   toolCheckouts,
+  farmers,
+  outbox: createOutboxService(createOutboxStore(db), notify),
+  requests: createRequestsService(createRequestsStore(db), farmers, notify),
+  jobCards,
+  fieldCash: createFieldCashService(createFieldCashStore(db), jobCards, notify),
+  fuel: createFuelService(createFuelStore(db), jobCards, notify),
 });
 
 app.listen(config.PORT, () => {

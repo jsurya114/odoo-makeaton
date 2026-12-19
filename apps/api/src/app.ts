@@ -20,8 +20,18 @@ import { eventsRouter } from './modules/events/events.routes.ts';
 import { bookingsRouter } from './modules/bookings/bookings.routes.ts';
 import { farmersRouter } from './modules/farmers/farmers.routes.ts';
 import type { FarmersService } from './modules/farmers/farmers.service.ts';
+import { fieldCashRouter } from './modules/field-cash/field-cash.routes.ts';
+import type { FieldCashService } from './modules/field-cash/field-cash.service.ts';
+import { fuelRouter } from './modules/fuel/fuel.routes.ts';
+import type { FuelService } from './modules/fuel/fuel.service.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
+import { jobCardsRouter } from './modules/job-cards/job-cards.routes.ts';
+import type { JobCardsService } from './modules/job-cards/job-cards.service.ts';
 import { toolsRouter, type ToolCheckoutService } from './modules/tools/tools.routes.ts';
+import { outboxRouter } from './modules/outbox/outbox.routes.ts';
+import type { OutboxService } from './modules/outbox/outbox.service.ts';
+import { requestsRouter } from './modules/requests/requests.routes.ts';
+import type { RequestsService } from './modules/requests/requests.service.ts';
 
 export interface AppDeps {
   secret: string;
@@ -39,6 +49,11 @@ export interface AppDeps {
   /** Each feature module is optional here so its tests mount only what they need. */
   farmers?: FarmersService;
   toolCheckouts?: ToolCheckoutService;
+  outbox?: OutboxService;
+  requests?: RequestsService;
+  jobCards?: JobCardsService;
+  fieldCash?: FieldCashService;
+  fuel?: FuelService;
 }
 
 /** Without deps only /api/health is mounted, which is enough for tests of the error handling. */
@@ -70,7 +85,12 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
     if (deps.db) app.use('/api', bookingsRouter(deps.db, authenticate));
     if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));
-    // Feature modules are mounted here as they land, for example app.use('/api', farmersRouter(db)).
+    if (deps.outbox) app.use('/api', outboxRouter(deps.outbox, authenticate));
+    if (deps.requests) app.use('/api', requestsRouter(deps.requests, authenticate));
+    if (deps.jobCards) app.use('/api', jobCardsRouter(deps.jobCards, authenticate));
+    if (deps.fieldCash) app.use('/api', fieldCashRouter(deps.fieldCash, authenticate));
+    if (deps.fuel) app.use('/api', fuelRouter(deps.fuel, authenticate));
+    // Feature modules are mounted here as they land.
   }
 
   app.use(notFoundHandler);
