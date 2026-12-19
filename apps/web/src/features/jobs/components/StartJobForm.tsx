@@ -8,7 +8,7 @@ import { FormField } from '../../../components/common/FormField';
 import { showServerErrors } from '../../../lib/form-errors';
 import { ApiError } from '../../../lib/api-client';
 import { useStartJob } from '../jobs.api';
-import { draftStore } from '../offline/offline.db';
+import { draftStore, type StartDraft } from '../offline/offline.db';
 import { isNetworkError } from '../offline/use-offline';
 
 const meterOnly = jobCardStartSchema.pick({ hourMeterStart: true });
@@ -30,20 +30,20 @@ export function StartJobForm({ job }: { job: OperatorJob }) {
 
   async function submit(values: Valid) {
     setFormError(null);
-    const startedAt = new Date().toISOString();
+    // One payload per tap, used for the request and for the draft alike, so a start sent again after a lost answer
+    // is the same one (the uuid also makes the server answer with the card it already made).
+    const payload: StartDraft = {
+      clientUuid,
+      hourMeterStart: values.hourMeterStart,
+      startedAt: new Date().toISOString(),
+    };
     const saveOnPhone = async () => {
-      await draftStore.save(job.bookingId, {
-        start: { clientUuid, hourMeterStart: values.hourMeterStart, startedAt },
-      });
+      await draftStore.save(job.bookingId, { start: payload });
       setSaved(true);
     };
     if (!navigator.onLine) return saveOnPhone();
     try {
-      await start.mutateAsync({
-        bookingId: job.bookingId,
-        hourMeterStart: values.hourMeterStart,
-        clientUuid,
-      });
+      await start.mutateAsync({ bookingId: job.bookingId, ...payload });
     } catch (error: unknown) {
       if (isNetworkError(error)) return saveOnPhone();
       if (!showServerErrors(form.setError, error, ['hourMeterStart']))

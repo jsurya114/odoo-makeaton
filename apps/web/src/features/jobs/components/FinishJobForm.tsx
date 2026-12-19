@@ -8,7 +8,7 @@ import { FormField } from '../../../components/common/FormField';
 import { ApiError } from '../../../lib/api-client';
 import { showServerErrors } from '../../../lib/form-errors';
 import { useFinishJob } from '../jobs.api';
-import { draftStore } from '../offline/offline.db';
+import { draftStore, type FinishDraft } from '../offline/offline.db';
 import { isNetworkError } from '../offline/use-offline';
 
 type Values = {
@@ -40,25 +40,25 @@ export function FinishJobForm({ job, hourMeterStart, cardId }: FinishJobFormProp
 
   async function submit(values: JobCardFinishInput) {
     setFormError(null);
-    // A blank reason is "no reason", not an empty text the database would have to read.
-    const reason = values.downtimeReason ? { downtimeReason: values.downtimeReason } : {};
+    // One payload per tap, used for the request and for the draft alike. The time is the moment of the tap, so a
+    // finish sent later still records when the work ended, and one whose answer was lost is sent again unchanged.
+    // The reason is kept only when there was stuck time, which is what the API stores.
+    const payload: FinishDraft = {
+      hourMeterEnd: values.hourMeterEnd,
+      endedAt: new Date().toISOString(),
+      areaCoveredAcres: values.areaCoveredAcres,
+      downtimeMinutes: values.downtimeMinutes,
+      ...(values.downtimeMinutes > 0 && values.downtimeReason
+        ? { downtimeReason: values.downtimeReason }
+        : {}),
+    };
     const saveOnPhone = async () => {
-      // The time is the moment of the tap, so a finish sent later still records when the work ended.
-      await draftStore.save(job.bookingId, {
-        ...(cardId === null ? {} : { cardId }),
-        finish: {
-          hourMeterEnd: values.hourMeterEnd,
-          endedAt: new Date().toISOString(),
-          areaCoveredAcres: values.areaCoveredAcres,
-          downtimeMinutes: values.downtimeMinutes,
-          ...reason,
-        },
-      });
+      await draftStore.save(job.bookingId, { ...(cardId === null ? {} : { cardId }), finish: payload });
       setSaved(true);
     };
     if (cardId === null || !navigator.onLine) return saveOnPhone();
     try {
-      await finish.mutateAsync({ ...values, ...reason });
+      await finish.mutateAsync(payload);
     } catch (error: unknown) {
       if (isNetworkError(error)) return saveOnPhone();
       if (!showServerErrors(form.setError, error, FIELDS))

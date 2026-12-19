@@ -111,7 +111,8 @@ function sameFinish(card: JobCardItem, finish: FinishDraft): boolean {
     normalizeDecimal(card.hourMeterEnd) === normalizeDecimal(finish.hourMeterEnd) &&
     normalizeDecimal(card.areaCoveredAcres) === normalizeDecimal(finish.areaCoveredAcres) &&
     card.downtimeMinutes === finish.downtimeMinutes &&
-    (card.downtimeReason ?? '') === (finish.downtimeReason ?? '') &&
+    // The API keeps a reason only when there was stuck time.
+    (card.downtimeReason ?? '') === (finish.downtimeMinutes > 0 ? (finish.downtimeReason ?? '') : '') &&
     card.endedAt !== null &&
     new Date(card.endedAt).getTime() === new Date(finish.endedAt).getTime()
   );

@@ -212,4 +212,35 @@ describe('syncDrafts', () => {
     const api = fakeApi({ finish: async () => Promise.reject(new ApiError(409, 'Already finished')) });
     expect(await syncDrafts(store, api)).toMatchObject({ sent: 1, failed: 0 });
   });
+
+  it('sends a finish whose first answer was lost again, and counts it as sent', async () => {
+    // A server that saves the first finish it gets and then drops the connection before answering.
+    let saved: FinishDraft | undefined;
+    const api = fakeApi({
+      finish: async (_id, sent) => {
+        if (saved) throw new ApiError(409, 'Already finished');
+        saved = sent;
+        throw new TypeError('Failed to fetch');
+      },
+      card: async (id) =>
+        card(id, {
+          hourMeterEnd: saved?.hourMeterEnd ?? null,
+          areaCoveredAcres: saved?.areaCoveredAcres ?? null,
+          downtimeMinutes: saved?.downtimeMinutes ?? 0,
+          downtimeReason: saved?.downtimeReason ?? null,
+          endedAt: saved?.endedAt ?? null,
+        }),
+    });
+    // The screen builds one payload per tap, so the draft holds exactly what the first request carried.
+    const store = fakeStore([draft(1, { cardId: 77, finish })]);
+    await api.finish(77, finish).catch(() => undefined);
+    expect(await syncDrafts(store, api)).toMatchObject({ sent: 1, failed: 0 });
+    expect(store.left()).toEqual([]);
+  });
+
+  it('ignores a reason left on a finish with no stuck time, as the API does', async () => {
+    const store = fakeStore([draft(1, { cardId: 77, finish: { ...finish, downtimeReason: 'old text' } })]);
+    const api = fakeApi({ finish: async () => Promise.reject(new ApiError(409, 'Already finished')) });
+    expect(await syncDrafts(store, api)).toMatchObject({ sent: 1, failed: 0 });
+  });
 });
