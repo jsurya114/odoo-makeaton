@@ -10,6 +10,8 @@ import { FarmerProfilePage } from './features/farmers/pages/FarmerProfilePage';
 import { FarmersPage } from './features/farmers/pages/FarmersPage';
 import { JobPage } from './features/jobs/pages/JobPage';
 import { JobsPage } from './features/jobs/pages/JobsPage';
+import { ReviewJobPage } from './features/jobs/pages/ReviewJobPage';
+import { ReviewListPage } from './features/jobs/pages/ReviewListPage';
 import { OutboxPage } from './features/outbox/pages/OutboxPage';
 import { RequestsPage } from './features/requests/pages/RequestsPage';
 import { OverviewPage } from './features/home/pages/OverviewPage';
@@ -42,6 +44,13 @@ export const router = createBrowserRouter([
       {
         element: <RequireScreen screen="requests" />,
         children: [{ path: 'requests', element: <RequestsPage /> }],
+      },
+      {
+        element: <RequireScreen screen="review" />,
+        children: [
+          { path: 'review', element: <ReviewListPage /> },
+          { path: 'review/:bookingId', element: <ReviewJobPage /> },
+        ],
       },
       { element: <RequireScreen screen="outbox" />, children: [{ path: 'outbox', element: <OutboxPage /> }] },
       {

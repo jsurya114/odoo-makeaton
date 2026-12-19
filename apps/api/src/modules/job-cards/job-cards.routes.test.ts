@@ -21,6 +21,7 @@ function build() {
     get: vi.fn(async () => ({ id: 1 }) as never),
     finish: vi.fn(async () => ({ id: 1 }) as never),
     savePhoto: vi.fn(async () => ({ id: 1 }) as never),
+    listPhotos: vi.fn(async () => page),
     photoFile: vi.fn(async () => ({ path: '/nowhere', contentType: 'image/png' })),
     confirm: vi.fn(async () => ({ id: 1 }) as never),
     dispute: vi.fn(async () => ({ id: 1 }) as never),
@@ -53,14 +54,23 @@ describe('who may call what', () => {
   it.each([
     ['/api/job-cards', { bookingId: 1, hourMeterStart: '1200.0' }],
     ['/api/job-cards/1/finish', { hourMeterEnd: '1204.5', areaCoveredAcres: '3' }],
-    ['/api/job-cards/1/confirm', {}],
-    ['/api/job-cards/1/dispute', { note: 'x' }],
   ])('only an operator may POST %s', async (path, body) => {
     const { app } = build();
     expect((await request(app).post(path).set('Cookie', as(2)).send(body)).status).toBe(403);
     expect((await request(app).post(path).set('Cookie', as(1)).send(body)).status).toBe(403);
     expect((await request(app).post(path).set('Cookie', as(3)).send(body)).status).toBeLessThan(300);
   });
+
+  it.each(['/api/job-cards/1/confirm', '/api/job-cards/1/dispute'])(
+    'the operator, staff and owner may POST %s, an anonymous caller may not',
+    async (path) => {
+      const { app } = build();
+      const body = { note: 'The corner is not done' };
+      expect((await request(app).post(path).send(body)).status).toBe(401);
+      for (const userId of [1, 2, 3])
+        expect((await request(app).post(path).set('Cookie', as(userId)).send(body)).status).toBe(200);
+    },
+  );
 
   it('passes the signed-in operator to the service, never one from the body', async () => {
     const { app, service } = build();
@@ -96,27 +106,52 @@ describe('validation', () => {
   });
 });
 
+describe('photo list and file', () => {
+  it("lists a card's photos for the operator, staff and owner", async () => {
+    const { app, service } = build();
+    for (const userId of [1, 2, 3])
+      expect((await request(app).get('/api/job-cards/1/photos').set('Cookie', as(userId))).status).toBe(200);
+    expect(vi.mocked(service.listPhotos).mock.calls[0]?.[2]).toEqual({ page: 1, pageSize: 20 });
+  });
+
+  it('refuses a photo id that is not a number', async () => {
+    const res = await request(build().app).get('/api/job-cards/1/photos/abc/file').set('Cookie', as(2));
+    expect(res.status).toBe(400);
+  });
+
+  it('asks the service for the photo of that card', async () => {
+    const { app, service } = build();
+    // Any file that exists will do: the route only has to send what the service points to.
+    vi.mocked(service.photoFile).mockResolvedValueOnce({
+      path: new URL(import.meta.url).pathname,
+      contentType: 'image/png',
+    });
+    await request(app).get('/api/job-cards/1/photos/5/file').set('Cookie', as(2));
+    expect(service.photoFile).toHaveBeenCalledWith({ id: 2, role: 'staff' }, 1, 5);
+  });
+});
+
 describe('photo upload', () => {
   it('hands the service the bytes of the "photo" part', async () => {
     const { app, service } = build();
     const res = await request(app)
-      .post('/api/job-cards/1/photo')
+      .post('/api/job-cards/1/photos')
       .set('Cookie', as(3))
       .attach('photo', png, 'field.png');
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(201);
     expect(vi.mocked(service.savePhoto).mock.calls[0]?.[2]).toEqual(png);
   });
 
   it('refuses a request with no file', async () => {
     const { app, service } = build();
-    const res = await request(app).post('/api/job-cards/1/photo').set('Cookie', as(3));
+    const res = await request(app).post('/api/job-cards/1/photos').set('Cookie', as(3));
     expect(res.status).toBe(400);
     expect(service.savePhoto).not.toHaveBeenCalled();
   });
 
   it('refuses a file in another part', async () => {
     const res = await request(build().app)
-      .post('/api/job-cards/1/photo')
+      .post('/api/job-cards/1/photos')
       .set('Cookie', as(3))
       .attach('file', png, 'field.png');
     expect(res.status).toBe(400);
@@ -125,7 +160,7 @@ describe('photo upload', () => {
   it('refuses a file over 5 MB with 413', async () => {
     const { app, service } = build();
     const res = await request(app)
-      .post('/api/job-cards/1/photo')
+      .post('/api/job-cards/1/photos')
       .set('Cookie', as(3))
       .attach('photo', Buffer.alloc(5 * 1024 * 1024 + 1), 'big.png');
     expect(res.status).toBe(413);
@@ -136,7 +171,7 @@ describe('photo upload', () => {
     expect(
       (
         await request(build().app)
-          .post('/api/job-cards/1/photo')
+          .post('/api/job-cards/1/photos')
           .set('Cookie', as(2))
           .attach('photo', png, 'field.png')
       ).status,

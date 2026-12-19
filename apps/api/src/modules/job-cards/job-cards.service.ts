@@ -8,19 +8,20 @@ import type {
   JobCardDisputeInput,
   JobCardFinishInput,
   JobCardItem,
+  JobCardPhotoItem,
   JobCardStartInput,
   JobListQuery,
   OperatorJob,
   PageResult,
   UserRole,
 } from '@dharti/shared';
-import { createPageResult } from '@dharti/shared';
+import { MAX_JOB_PHOTOS, createPageResult } from '@dharti/shared';
 import type { Notifier } from '../../lib/events.ts';
 import { HttpError } from '../../lib/http-error.ts';
 import { logger } from '../../lib/logger.ts';
 import { resolveMoment } from '../../lib/moment.ts';
 import { CONTENT_TYPES, detectImage, type ImageKind, type PhotoStorage } from '../../lib/uploads.ts';
-import type { JobCardsStore, OwnedJobCard } from './job-cards.queries.ts';
+import type { AddPhotoResult, JobCardsStore, OwnedJobCard } from './job-cards.queries.ts';
 
 export const JOB_CARD_CHANGED = 'job-card.changed';
 
@@ -33,6 +34,8 @@ export interface Actor {
   role: UserRole;
 }
 
+type PhotoPage = Pick<JobListQuery, 'page' | 'pageSize'>;
+
 export interface PhotoFile {
   path: string;
   contentType: string;
@@ -43,8 +46,9 @@ export interface JobCardsService {
   start(actor: Actor, input: JobCardStartInput): Promise<JobCardItem>;
   get(actor: Actor, id: number): Promise<JobCardItem>;
   finish(actor: Actor, id: number, input: JobCardFinishInput): Promise<JobCardItem>;
-  savePhoto(actor: Actor, id: number, bytes: Buffer): Promise<JobCardItem>;
-  photoFile(actor: Actor, id: number): Promise<PhotoFile>;
+  savePhoto(actor: Actor, id: number, bytes: Buffer): Promise<JobCardPhotoItem>;
+  listPhotos(actor: Actor, id: number, page: PhotoPage): Promise<PageResult<JobCardPhotoItem>>;
+  photoFile(actor: Actor, id: number, photoId: number): Promise<PhotoFile>;
   confirm(actor: Actor, id: number): Promise<JobCardItem>;
   dispute(actor: Actor, id: number, input: JobCardDisputeInput): Promise<JobCardItem>;
 }
@@ -70,8 +74,6 @@ export function createJobCardsService(
     }
   }
 
-  const present = ({ photoPath: _photoPath, ...item }: OwnedJobCard): JobCardItem => item;
-
   // An operator sees only their own cards; for anyone else's the answer is "not found", never "not yours".
   async function load(actor: Actor, id: number): Promise<OwnedJobCard> {
     const card = await store.findCard(id);
@@ -83,7 +85,7 @@ export function createJobCardsService(
   async function reload(actor: Actor, id: number): Promise<JobCardItem> {
     const card = await load(actor, id);
     await announce(card);
-    return present(card);
+    return card;
   }
 
   return {
@@ -113,7 +115,7 @@ export function createJobCardsService(
     },
 
     async get(actor, id) {
-      return present(await load(actor, id));
+      return load(actor, id);
     },
 
     async finish(actor, id, input) {
@@ -165,25 +167,35 @@ export function createJobCardsService(
         throw new HttpError(400, message, { photo: message }, 'BAD_PHOTO');
       }
       const stored = await storage.save(PHOTO_FOLDER, String(id), bytes, kind);
-      if (!(await store.setPhotoPath(id, stored))) {
-        await storage.remove(stored);
-        throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      let result: AddPhotoResult;
+      try {
+        result = await store.addPhoto({ jobCardId: id, photoPath: stored, uploadedBy: actor.id });
+      } catch (error) {
+        await storage.remove(stored).catch(() => undefined);
+        throw error;
       }
-      // The replaced photo is no longer referenced by anything. Failing to delete it must not fail the upload.
-      if (card.photoPath)
-        await storage
-          .remove(card.photoPath)
-          .catch((error: unknown) =>
-            logger.warn('Could not remove an old photo', { id, error: String(error) }),
-          );
-      return reload(actor, id);
+      if (result.outcome !== 'added') {
+        await storage.remove(stored);
+        throw result.outcome === 'confirmed'
+          ? handled('JOB_CONFIRMED', 'The farmer has already confirmed this job')
+          : handled('TOO_MANY_PHOTOS', `A job can have ${MAX_JOB_PHOTOS} photos at most`);
+      }
+      await announce(card);
+      return result.photo;
     },
 
-    async photoFile(actor, id) {
-      const card = await load(actor, id);
-      const file = card.photoPath ? storage.resolve(card.photoPath) : null;
-      if (!card.photoPath || !file) throw new HttpError(404, 'No photo for this job card');
-      const kind = path.extname(card.photoPath).slice(1) as ImageKind;
+    async listPhotos(actor, id, page) {
+      await load(actor, id);
+      const [items, total] = await Promise.all([store.listPhotos(id, page), store.countPhotos(id)]);
+      return createPageResult(items, total, page);
+    },
+
+    async photoFile(actor, id, photoId) {
+      await load(actor, id);
+      const stored = await store.findPhotoPath(id, photoId);
+      const file = stored ? storage.resolve(stored) : null;
+      if (!stored || !file) throw new HttpError(404, 'Photo not found');
+      const kind = path.extname(stored).slice(1) as ImageKind;
       return { path: file, contentType: CONTENT_TYPES[kind] ?? 'application/octet-stream' };
     },
 
@@ -191,7 +203,7 @@ export function createJobCardsService(
       const card = await load(actor, id);
       if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       // The database refuses confirmation until the job has end readings and a photo (confirm_needs_evidence).
-      if (!(await store.confirmCard(id)))
+      if (!(await store.confirmCard(id, actor)))
         throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       return reload(actor, id);
     },
@@ -200,7 +212,7 @@ export function createJobCardsService(
       const card = await load(actor, id);
       if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       if (!card.endedAt) throw handled('JOB_NOT_FINISHED', 'Finish the job before the farmer disputes it');
-      if (!(await store.disputeCard(id, input.note)))
+      if (!(await store.disputeCard(id, input.note, actor)))
         throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       return reload(actor, id);
     },

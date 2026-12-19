@@ -9,6 +9,7 @@ import type {
   JobCardDisputeInput,
   JobCardFinishInput,
   JobCardItem,
+  JobCardPhotoItem,
   JobCardStartInput,
   OperatorJob,
   PageResult,
@@ -26,6 +27,7 @@ export const jobKeys = {
   all: ['jobs'] as const,
   list: (filters: JobFilters) => [...jobKeys.all, 'list', filters] as const,
   card: (id: number) => [...jobKeys.all, 'card', id] as const,
+  photos: (id: number) => [...jobKeys.all, 'photos', id] as const,
 };
 
 /** One page of the operator's jobs for a day (today when no date is given), earliest first. */
@@ -66,13 +68,27 @@ export function useFinishJob(cardId: number) {
   });
 }
 
+/** The address of one photo's picture; the browser loads it with the session cookie. */
+export const photoUrl = (cardId: number, photoId: number) =>
+  `/api/job-cards/${cardId}/photos/${photoId}/file`;
+
+/** The photos of one job card, oldest first (a card holds at most MAX_JOB_PHOTOS, so one page is all of them). */
+export function useJobPhotos(cardId: number | null) {
+  return useQuery({
+    queryKey: jobKeys.photos(cardId ?? 0),
+    queryFn: () => getJson<PageResult<JobCardPhotoItem>>(`/job-cards/${cardId}/photos`),
+    enabled: cardId !== null,
+  });
+}
+
+/** Sends one photo. The card is refreshed too, because its photo count and its evidence change. */
 export function useUploadPhoto(cardId: number) {
   const refresh = useRefreshJobs();
   return useMutation({
     mutationFn: (file: File) => {
       const form = new FormData();
       form.append('photo', file);
-      return postForm<JobCardItem>(`/job-cards/${cardId}/photo`, form);
+      return postForm<JobCardPhotoItem>(`/job-cards/${cardId}/photos`, form);
     },
     onSuccess: refresh,
   });

@@ -6,6 +6,7 @@ import {
   Briefcase,
   CalendarDays,
   ChartColumn,
+  ClipboardCheck,
   ClipboardList,
   LayoutDashboard,
   LogOut,
@@ -35,6 +36,7 @@ const MENU_ITEMS: MenuItem[] = [
   { screen: 'farmers', icon: UsersRound },
   { screen: 'requests', icon: ClipboardList },
   { screen: 'workshop', icon: Wrench },
+  { screen: 'review', icon: ClipboardCheck },
   { screen: 'jobs', icon: Briefcase },
   { screen: 'outbox', icon: Mail },
 ];

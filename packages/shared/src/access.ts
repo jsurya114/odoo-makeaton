@@ -12,6 +12,8 @@ export const SCREEN_ROLES = {
   requests: ['owner', 'staff'],
   outbox: ['owner', 'staff'],
   workshop: ['owner', 'staff'],
+  // Confirming for the farmer, billing and payments are owner and staff routes.
+  review: ['owner', 'staff'],
   jobs: ['operator'],
 } as const satisfies Record<string, readonly UserRole[]>;
 

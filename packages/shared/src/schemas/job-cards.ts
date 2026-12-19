@@ -9,6 +9,8 @@ const METER_PATTERN = /^\d{1,8}(\.\d)?$/;
 const AREA_PATTERN = /^\d{1,5}(\.\d{1,2})?$/;
 export const MAX_DOWNTIME_MINUTES = 1_440;
 export const MAX_FUEL_LITRES = 500;
+/** Photos of the finished field on one job card. */
+export const MAX_JOB_PHOTOS = 10;
 
 const asText = (value: unknown) => (typeof value === 'number' ? String(value) : value);
 
@@ -73,6 +75,9 @@ export const jobCardDisputeSchema = z.object({
 });
 
 /** Staff and the owner may look at any operator's day; an operator always sees their own. */
+/** A page of one job card's photos (at most MAX_JOB_PHOTOS, so one page is enough). */
+export const photoListQuerySchema = listQuerySchema.omit({ q: true });
+
 export const jobListQuerySchema = listQuerySchema.omit({ q: true }).extend({
   date: z.iso.date({ error: 'Enter a date like 2026-12-19' }).optional(),
   operatorId: idSchema.optional(),
@@ -108,6 +113,7 @@ export type JobCardStartInput = z.infer<typeof jobCardStartSchema>;
 export type JobCardFinishInput = z.infer<typeof jobCardFinishSchema>;
 export type JobCardDisputeInput = z.infer<typeof jobCardDisputeSchema>;
 export type JobListQuery = z.infer<typeof jobListQuerySchema>;
+export type PhotoListQuery = z.infer<typeof photoListQuerySchema>;
 export type FieldCashInput = z.infer<typeof fieldCashSchema>;
 export type FieldCashListQuery = z.infer<typeof fieldCashListQuerySchema>;
 export type FuelFillInput = z.infer<typeof fuelFillSchema>;
@@ -153,12 +159,24 @@ export interface JobCardItem {
   downtimeReason: string | null;
   areaCoveredAcres: string | null;
   hasPhoto: boolean;
+  photoCount: number;
+  /** Whose job it is, for the bill. */
+  farmerId: number;
+  /** The bill this job is on, once billed (a void bill does not count). */
+  invoiceId: number | null;
   farmerConfirmedAt: string | null;
   farmerDisputeNote: string | null;
   /** What the bill will show once the farmer confirms: hours or acres, after stuck time is taken off. */
   billableQuantity: string | null;
   billingUnit: 'hour' | 'acre' | 'day';
   quotedRate: string;
+}
+
+/** One photo of the finished field. The picture itself is at /job-cards/:id/photos/:photoId/file. */
+export interface JobCardPhotoItem {
+  id: number;
+  jobCardId: number;
+  takenAt: string;
 }
 
 export interface FieldCashItem {
