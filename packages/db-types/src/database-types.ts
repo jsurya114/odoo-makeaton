@@ -241,6 +241,10 @@ export interface InvoiceLine {
 export interface JobCard {
   areaCoveredAcres: Numeric | null;
   bookingId: Int8;
+  /**
+   * Hours this card has added to machine.engine_hours. Set by trigger only; never edited by hand.
+   */
+  countedEngineHours: Generated<Numeric>;
   downtimeMinutes: Generated<number>;
   downtimeReason: string | null;
   endedAt: Timestamp | null;

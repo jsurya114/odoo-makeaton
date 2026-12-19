@@ -28,6 +28,10 @@ async function copyMigrations(/** @type {string} */ directory) {
   for (const file of migrationFiles) await copyFile(`${root}db/migrations/${file}`, `${directory}/${file}`);
 }
 
+async function countUsers(/** @type {pg.Client} */ client) {
+  return (await client.query('SELECT count(*)::int AS count FROM app_user')).rows[0].count;
+}
+
 async function removeFixture(/** @type {string} */ directory) {
   if (!resolve(directory).startsWith(join(tmpdir(), 'dharti-migrations-'))) {
     throw new Error('Refusing to remove a directory outside the generated test fixtures.');
@@ -130,8 +134,10 @@ describe('database tooling', () => {
         ).rows[0].count,
       ).toBeGreaterThanOrEqual(34);
       await seed(client);
+      const usersAfterSeed = await countUsers(client);
       expect(await checkConstraints(client)).toBeGreaterThanOrEqual(17);
-      expect((await client.query('SELECT count(*)::int AS count FROM app_user')).rows[0].count).toBe(0);
+      // The checks roll back: their test users must not stay behind.
+      expect(await countUsers(client)).toBe(usersAfterSeed);
       const roles = await client.query(
         "SELECT enumlabel FROM pg_enum WHERE enumtypid='user_role'::regtype ORDER BY enumsortorder",
       );
@@ -247,9 +253,10 @@ describe('database tooling', () => {
     await withTestDatabase(async (client) => {
       await withLock(client, () => migrate(client));
       await seed(client);
+      const usersAfterSeed = await countUsers(client);
       await client.query('ALTER TABLE machine_schedule DROP CONSTRAINT machine_no_double_booking');
       await expect(checkConstraints(client)).rejects.toThrow('Constraint checks failed');
-      expect((await client.query('SELECT count(*)::int AS count FROM app_user')).rows[0].count).toBe(0);
+      expect(await countUsers(client)).toBe(usersAfterSeed);
     });
   });
 
