@@ -13,3 +13,4 @@
 
 - The runner passed `DATABASE_URL` to `psql` as an argument, so a password would appear in the process list and in error messages. It now splits the URL into `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` in the child's environment and prints only psql's own error text.
 - Checked: `db:reset` and `db:check` still work (17 PASS); a failing connection with a password in the URL prints no password.
+- Second review finding: splitting `DATABASE_URL` dropped its query parameters, so `?sslmode=require` would have connected without TLS. The runner now maps `sslmode`, `sslrootcert`, `sslcert`, `sslkey`, `channel_binding`, `connect_timeout` and `application_name` to their `PG*` variables and stops on any other parameter. Checked: `sslmode=require` against a server without TLS fails with "SSL was required", and an unknown parameter is refused.

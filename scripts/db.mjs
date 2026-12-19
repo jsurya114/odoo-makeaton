@@ -12,8 +12,25 @@ const sqlFiles = (dir) =>
 
 // Connection details go to psql through PG* environment variables, never on the command line,
 // so a password cannot show up in the process list or in an error message.
+// Query parameters that libpq understands. Any other parameter stops the run rather than being
+// dropped, because dropping sslmode=require would quietly connect without TLS.
+const PARAMETER_TO_ENV = {
+  sslmode: 'PGSSLMODE',
+  sslrootcert: 'PGSSLROOTCERT',
+  sslcert: 'PGSSLCERT',
+  sslkey: 'PGSSLKEY',
+  channel_binding: 'PGCHANNELBINDING',
+  connect_timeout: 'PGCONNECT_TIMEOUT',
+  application_name: 'PGAPPNAME',
+};
+
 function connectionEnv() {
   const u = new URL(url);
+  const extra = {};
+  for (const [key, value] of u.searchParams) {
+    if (!(key in PARAMETER_TO_ENV)) throw new Error(`Unsupported DATABASE_URL parameter "${key}"`);
+    extra[PARAMETER_TO_ENV[key]] = value;
+  }
   return {
     ...process.env,
     PGHOST: u.hostname,
@@ -21,6 +38,7 @@ function connectionEnv() {
     PGDATABASE: decodeURIComponent(u.pathname.slice(1)),
     ...(u.username ? { PGUSER: decodeURIComponent(u.username) } : {}),
     ...(u.password ? { PGPASSWORD: decodeURIComponent(u.password) } : {}),
+    ...extra,
     PGOPTIONS: '-c client_min_messages=warning',
   };
 }
@@ -80,6 +98,6 @@ try {
   commands[name]();
 } catch (error) {
   // Print only psql's own message, never the command line.
-  process.stderr.write(`${String(error.stderr || 'Database command failed').trim()}\n`);
+  process.stderr.write(`${String(error.stderr || error.message || 'Database command failed').trim()}\n`);
   process.exit(1);
 }
