@@ -1,20 +1,18 @@
-// Authentication credentials shared by the API validator and the web login form.
+// Sign-in input, shared by the API and the login screen. Staff sign in with a password and
+// operators with a PIN; both are checked against the same hashed secret, so one schema serves both.
+
 import { z } from 'zod';
 import { phoneSchema } from './farmers.ts';
 
-const passwordCredentialsSchema = z
-  .object({
-    phone: phoneSchema,
-    password: z.string({ error: 'Enter a password' }).min(1, { error: 'Enter a password' }),
-  })
-  .strict();
+export const MIN_SECRET_LENGTH = 4;
+export const MAX_SECRET_LENGTH = 72; // bcrypt ignores bytes past 72
 
-const pinCredentialsSchema = z
-  .object({
-    phone: phoneSchema,
-    pin: z.string({ error: 'Enter a PIN' }).min(1, { error: 'Enter a PIN' }),
-  })
-  .strict();
+export const loginSchema = z.object({
+  phone: phoneSchema,
+  secret: z
+    .string({ error: 'Enter your password or PIN' })
+    .min(MIN_SECRET_LENGTH, { error: 'Enter your password or PIN' })
+    .max(MAX_SECRET_LENGTH, { error: 'That password or PIN is too long' }),
+});
 
-export const authLoginSchema = z.union([passwordCredentialsSchema, pinCredentialsSchema]);
-export type AuthLoginInput = z.infer<typeof authLoginSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
