@@ -15,6 +15,9 @@ import { createOutboxStore } from './modules/outbox/outbox.queries.ts';
 import { createOutboxService } from './modules/outbox/outbox.service.ts';
 import { createRequestsStore } from './modules/requests/requests.queries.ts';
 import { createRequestsService } from './modules/requests/requests.service.ts';
+import { createRateFinder } from './modules/billing/billing.queries.ts';
+import { createToolCheckoutQueries } from './modules/tools/tool-checkouts.queries.ts';
+import { createToolCheckoutService } from './modules/tools/tools.service.ts';
 
 const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
@@ -24,6 +27,7 @@ startEventListener(config.DATABASE_URL, hub);
 // Every module announces its changes through the same function.
 const notify: Notifier = (event) => publish(db, event);
 const farmers = createFarmersService(createFarmersStore(db), notify);
+const toolCheckouts = createToolCheckoutService(createToolCheckoutQueries(db), createRateFinder(db), notify);
 
 const app = createApp({
   secret: config.JWT_SECRET,
@@ -36,6 +40,7 @@ const app = createApp({
   farmers,
   outbox: createOutboxService(createOutboxStore(db), notify),
   requests: createRequestsService(createRequestsStore(db), farmers, notify),
+  toolCheckouts,
 });
 
 app.listen(config.PORT, () => {
