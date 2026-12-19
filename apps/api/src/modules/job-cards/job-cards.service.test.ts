@@ -371,7 +371,7 @@ describe('confirm and dispute', () => {
   it('confirms once', async () => {
     const store = fakeStore();
     await build(store).confirm(suresh, 1);
-    expect(store.confirmCard).toHaveBeenCalledWith(1);
+    expect(store.confirmCard).toHaveBeenCalledWith(1, suresh);
   });
 
   it('refuses to confirm or dispute a confirmed job', async () => {
@@ -389,7 +389,7 @@ describe('confirm and dispute', () => {
   it('records what the farmer disagrees with', async () => {
     const store = fakeStore(card({ endedAt: '2026-12-19T09:00:00.000Z' }));
     await build(store).dispute(suresh, 1, { note: 'Corner not done' });
-    expect(store.disputeCard).toHaveBeenCalledWith(1, 'Corner not done');
+    expect(store.disputeCard).toHaveBeenCalledWith(1, 'Corner not done', suresh);
   });
 
   it('asks to finish the job before a dispute', async () => {

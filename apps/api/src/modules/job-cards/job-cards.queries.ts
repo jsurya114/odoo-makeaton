@@ -1,8 +1,15 @@
 // All SQL for the operator's day and job cards. An operator's jobs come from the operator_job view, so this
 // module never reads the booking, schedule or farmer tables. Meters, areas and amounts leave SQL as exact text.
 
-import { sql, type Kysely } from 'kysely';
-import type { JobCardItem, JobCardPhotoItem, JobListQuery, JobStage, OperatorJob } from '@dharti/shared';
+import { sql, type Kysely, type Transaction } from 'kysely';
+import type {
+  JobCardItem,
+  JobCardPhotoItem,
+  JobListQuery,
+  JobStage,
+  OperatorJob,
+  UserRole,
+} from '@dharti/shared';
 import { MAX_JOB_PHOTOS, getOffset } from '@dharti/shared';
 import { withTransaction, type Database } from '../../lib/db.ts';
 import { moneyText, numberText } from '../../lib/sql.ts';
@@ -11,6 +18,8 @@ export interface JobFilter {
   operatorId?: number | undefined;
   date?: string | undefined;
 }
+/** Who is acting: the signed-in user (the same shape the service uses). */
+type Actor = { id: number; role: UserRole };
 type PageParameters = Pick<JobListQuery, 'page' | 'pageSize'>;
 
 /** What starting a job can come to: a new card, or the reason there is none. */
@@ -59,8 +68,29 @@ export interface JobCardsStore {
   countPhotos(jobCardId: number): Promise<number>;
   /** The stored path of one photo of this card, or undefined when the card has no such photo. */
   findPhotoPath(jobCardId: number, photoId: number): Promise<string | undefined>;
-  confirmCard(id: number): Promise<boolean>;
-  disputeCard(id: number, note: string): Promise<boolean>;
+  /** `actor` is who pressed the button: the operator beside the farmer, or the office for them. */
+  confirmCard(id: number, actor: Actor): Promise<boolean>;
+  disputeCard(id: number, note: string, actor: Actor): Promise<boolean>;
+}
+
+/** Writes who confirmed or disputed a job card, and whether it was the operator or the office. */
+async function writeAudit(
+  trx: Transaction<Database>,
+  actor: Actor,
+  action: string,
+  jobCardId: number,
+  details: Record<string, string>,
+): Promise<void> {
+  await trx
+    .insertInto('audit_log')
+    .values({
+      actor_id: actor.id,
+      action,
+      entity: 'job_card',
+      entity_id: jobCardId,
+      details: JSON.stringify({ ...details, role: actor.role }),
+    })
+    .execute();
 }
 
 const IST_TODAY = sql`(now() AT TIME ZONE 'Asia/Kolkata')::date`;
@@ -322,27 +352,36 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
       return row?.photo_path;
     },
 
-    async confirmCard(id) {
-      const row = await db
-        .updateTable('job_card')
-        .set({ farmer_confirmed_at: sql`now()` })
-        .where('id', '=', id)
-        .where('farmer_confirmed_at', 'is', null)
-        .returning('id')
-        .executeTakeFirst();
-      return row !== undefined;
+    // The office can confirm or dispute for the farmer, so who did it is written in the same transaction.
+    confirmCard(id, actor) {
+      return withTransaction(db, async (trx) => {
+        const row = await trx
+          .updateTable('job_card')
+          .set({ farmer_confirmed_at: sql`now()` })
+          .where('id', '=', id)
+          .where('farmer_confirmed_at', 'is', null)
+          .returning('id')
+          .executeTakeFirst();
+        if (!row) return false;
+        await writeAudit(trx, actor, 'job_confirmed', id, {});
+        return true;
+      });
     },
 
-    async disputeCard(id, note) {
-      const row = await db
-        .updateTable('job_card')
-        // A phone clock may end the job a few minutes ahead of ours; the dispute must not come before the end.
-        .set({ farmer_dispute_note: note, farmer_disputed_at: sql`greatest(now(), ended_at)` })
-        .where('id', '=', id)
-        .where('farmer_confirmed_at', 'is', null)
-        .returning('id')
-        .executeTakeFirst();
-      return row !== undefined;
+    disputeCard(id, note, actor) {
+      return withTransaction(db, async (trx) => {
+        const row = await trx
+          .updateTable('job_card')
+          // A phone clock may end the job a few minutes ahead of ours; the dispute must not come before the end.
+          .set({ farmer_dispute_note: note, farmer_disputed_at: sql`greatest(now(), ended_at)` })
+          .where('id', '=', id)
+          .where('farmer_confirmed_at', 'is', null)
+          .returning('id')
+          .executeTakeFirst();
+        if (!row) return false;
+        await writeAudit(trx, actor, 'job_disputed', id, { note });
+        return true;
+      });
     },
   };
 }

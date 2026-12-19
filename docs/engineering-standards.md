@@ -139,7 +139,7 @@ Build once, use everywhere. Judges score modularity, and reuse is also how four 
 | Component                              | Purpose                                                                               |
 | -------------------------------------- | ------------------------------------------------------------------------------------- |
 | `AppShell`                             | Sidebar on desktop, top bar and menu on mobile, role-based menu, language switch      |
-| `RequireScreen`                        | Route guard: sends a role that may not open a screen to its home (`SCREEN_ROLES`)    |
+| `RequireScreen`                        | Route guard: sends a role that may not open a screen to its home (`SCREEN_ROLES`)     |
 | `PageHeader`                           | Title, breadcrumb, the page's one primary action                                      |
 | `DataTable`                            | Column config, sorting, row actions, loading skeleton, empty state, horizontal scroll |
 | `Pagination` / `LoadMore`              | Offset pages and cursor lists ([§7](#7-pagination-search-and-filters))                |

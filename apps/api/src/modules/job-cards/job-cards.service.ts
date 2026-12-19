@@ -203,7 +203,7 @@ export function createJobCardsService(
       const card = await load(actor, id);
       if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       // The database refuses confirmation until the job has end readings and a photo (confirm_needs_evidence).
-      if (!(await store.confirmCard(id)))
+      if (!(await store.confirmCard(id, actor)))
         throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       return reload(actor, id);
     },
@@ -212,7 +212,7 @@ export function createJobCardsService(
       const card = await load(actor, id);
       if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       if (!card.endedAt) throw handled('JOB_NOT_FINISHED', 'Finish the job before the farmer disputes it');
-      if (!(await store.disputeCard(id, input.note)))
+      if (!(await store.disputeCard(id, input.note, actor)))
         throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       return reload(actor, id);
     },
