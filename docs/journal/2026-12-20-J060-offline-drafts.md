@@ -1,4 +1,4 @@
-# J-058: Offline drafts for the operator
+# J-060: Offline drafts for the operator
 
 - Date: 19 December 2026
 - Contributor/agent: Jayasurya, with Claude (AI-assisted)
