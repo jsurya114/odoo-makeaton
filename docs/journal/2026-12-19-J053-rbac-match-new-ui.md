@@ -1,4 +1,4 @@
-# J-051: Match screen access to the API's role rules after the redesign
+# J-053: Match screen access to the API's role rules after the redesign
 
 - Date: 19 December 2026
 - Contributor/agent: Jayasurya Suryadas, with Claude (AI-assisted)
