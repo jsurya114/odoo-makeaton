@@ -5,7 +5,6 @@ import { CalendarDays, ChevronLeft, ChevronRight, Hourglass, Plus } from 'lucide
 import { todayInIst } from '@dharti/shared';
 import { Drawer } from '../../../components/common/Drawer';
 import { PageHeader } from '../../../components/common/PageHeader';
-import { ToastProvider } from '../../../components/common/Toast';
 import { ui } from '../../../lib/ui';
 import { useLiveBoard, useSchedule } from '../bookings.api';
 import { BookingForm } from '../components/BookingForm';
@@ -28,14 +27,6 @@ function dayLabel(date: string, language: string | undefined): string {
 }
 
 export function BookingBoardPage() {
-  return (
-    <ToastProvider>
-      <BookingBoard />
-    </ToastProvider>
-  );
-}
-
-function BookingBoard() {
   const { t, i18n } = useTranslation();
   const [date, setDate] = useState(() => todayInIst());
   const [live, setLive] = useState(false);
