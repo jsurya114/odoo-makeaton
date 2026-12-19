@@ -74,7 +74,7 @@ Returns `200 { "status": "ok", "time": "<ISO 8601>" }`. Used by the demo and mon
 
 ### POST /auth/login
 
-Staff sign in with a password and operators with a PIN; both use the phone number as the user name.
+Staff sign in with a password and operators with a PIN; both use the phone number as the user name. The client sends no role: the login page has one form for every role, and the response's `role` decides where the app goes next.
 
 Request: `{ "phone": "9876543210", "secret": "…" }`. `phone` is 10 digits starting with 6 to 9. `secret` is 4 to 72 characters.
 

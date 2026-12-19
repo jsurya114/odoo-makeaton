@@ -1,4 +1,5 @@
 // Authentication entry screen posts credentials to the API and never stores tokens in the browser.
+// Every role signs in with the same form: the API reads the role from the database and returns it.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -9,13 +10,10 @@ import { FormField } from '../../../components/common/FormField';
 import { ApiError } from '../../../lib/api-client';
 import { useLogin } from '../auth.api';
 
-type LoginMethod = 'staff' | 'operator';
-
 export function LoginPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const login = useLogin();
-  const [loginMethod, setLoginMethod] = useState<LoginMethod>('staff');
   const [isSubmitting, setSubmitting] = useState(false);
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -72,28 +70,6 @@ export function LoginPage() {
           <p className="mt-2 text-sm text-muted">{t('auth.subtitle')}</p>
         </div>
         <form className="grid gap-5" noValidate onSubmit={form.handleSubmit(handleSubmit)}>
-          <div className="grid gap-2">
-            <label className="text-sm font-medium" htmlFor="role">
-              {t('auth.role')}
-            </label>
-            <select
-              id="role"
-              value={loginMethod}
-              onChange={(event) => {
-                const nextMethod = event.target.value as LoginMethod;
-                const phone = form.getValues('phone');
-                setLoginMethod(nextMethod);
-                form.reset({ phone, secret: '' });
-              }}
-              className="min-h-12 rounded-lg border border-line bg-surface px-4 text-base"
-            >
-              {(['staff', 'operator'] as const).map((item) => (
-                <option key={item} value={item}>
-                  {t(`auth.loginMethods.${item}`)}
-                </option>
-              ))}
-            </select>
-          </div>
           <FormField
             {...phoneInput}
             inputRef={phoneRef}
@@ -117,12 +93,12 @@ export function LoginPage() {
             type="password"
             autoComplete="current-password"
             required
-            label={t(loginMethod === 'operator' ? 'auth.pin' : 'auth.password')}
+            label={t('auth.secret')}
             error={
               credentialError
                 ? credentialError.type === 'server'
                   ? credentialError.message
-                  : t(loginMethod === 'operator' ? 'auth.pinError' : 'auth.passwordError')
+                  : t('auth.secretError')
                 : undefined
             }
           />
