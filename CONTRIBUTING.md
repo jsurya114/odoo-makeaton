@@ -293,6 +293,24 @@ git config pull.rebase true
 - `commit.template` pre-fills your editor when you run `git commit` without `-m`.
 - `pull.rebase` makes `git pull` rebase your unpushed local commits instead of adding merge commits.
 
+### Database
+
+PostgreSQL 15 with `psql` on your PATH. Create an empty database and point `DATABASE_URL` at it (the default is `postgres://localhost:5432/agri_rental`):
+
+```bash
+createdb agri_rental
+```
+
+```bash
+npm run db:reset
+```
+
+- `npm run db:migrate` applies new files from `db/migrations/` in order and records them in `schema_migration`.
+- `npm run db:seed` applies new files from `db/seeds/`.
+- `npm run db:reset` drops everything, then migrates and seeds.
+- `npm run db:check` runs `db/checks/check_constraints.sql`, which rolls back.
+- `npm run db:types` regenerates `packages/shared/src/db-types.ts`. Commit it with any migration.
+
 To check a message without committing:
 
 ```bash

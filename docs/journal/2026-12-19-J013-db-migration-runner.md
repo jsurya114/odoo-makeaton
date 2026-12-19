@@ -1,0 +1,10 @@
+# J-013: Migration runner and Kysely types
+
+- Date: 19 December 2026
+- Contributor/agent: Jasil M, with Claude (AI-assisted)
+- Branch / issue / PR: `feat/db-migration-runner` → `develop`; closes #2 except the CI hook
+- Summary: Added `scripts/db.mjs` and the `db:migrate`, `db:seed`, `db:reset`, `db:check` and `db:types` commands. Migrations and seeds run in filename order through `psql`; applied files are recorded in `schema_migration` and `seed_applied`, so a second run does nothing. `db:types` generates `packages/shared/src/db-types.ts` from the live schema (46 relations).
+- Decisions: Used `psql` so the team runs the same SQL the database sees, with no extra migration library. Types are committed so typecheck works without a database. Codegen output is exported as `@dharti/shared/db-types`, not from the main entry, so the web app never bundles Kysely types. `db:check` is not part of `npm run check`: the pre-push hook runs `npm run check`, and requiring a database there would block pushes for anyone without one.
+- Database and migrations: No schema change. Two ledger tables are created by the runner.
+- Checks and results: On a fresh database, `db:reset` applied 0001 and its seed; `db:migrate` run again reported nothing to apply; `db:check` printed 17 PASS and 0 FAIL; `db:types` generated 611 lines; `npm run check` passes.
+- Follow-ups: Regenerate types after migration 0002 (PR #28) and after Manoj's migrations. The API's loose `Database` type in `apps/api/src/lib/db.ts` should import `DB` from `@dharti/shared/db-types` once PR #31 and this PR are both merged.
