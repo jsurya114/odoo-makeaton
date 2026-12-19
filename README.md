@@ -1,33 +1,34 @@
 # Dharti Agri Rentals
 
-Rental management for agricultural equipment, built around a local PostgreSQL database. The application helps staff manage farmer requests, equipment bookings, field work, tool checkouts and billing. See [requirements](docs/requirements.md) and the [implementation plan](docs/implementation-plan.md) for the demo scope.
+The digital backbone of an agricultural equipment rental business, from the first farmer request to the final payment after harvest.
+
+See the [database ER diagram and data model](docs/data-model.md#entity-relationship-diagram) for the current schema.
 
 ## Tech stack
 
-The web shell uses React 19, Vite, TypeScript, React Router, TanStack Query, Tailwind CSS 4 and react-i18next. The full stack and implementation rules are in [engineering standards](docs/engineering-standards.md#1-stack).
+The web shell uses React 19, Vite, TypeScript, React Router, TanStack Query, Tailwind CSS 4, shared Zod schemas, react-hook-form and react-i18next. The full stack and implementation rules are in [engineering standards](docs/engineering-standards.md#1-stack).
 
 ## Getting started
 
-1. Install Node.js 22 and npm.
-2. Install workspace dependencies:
+Use Node.js 22.12 or later and npm. From the repository root, install dependencies:
 
-   ```sh
-   npm install
-   ```
+```sh
+npm install
+```
 
-3. Start the web application:
+Run repository checks:
 
-   ```sh
-   npm run dev
-   ```
+```sh
+npm run check
+```
 
-4. Open `http://localhost:5173`. The login screen expects the API at the same origin under `/api`; the API skeleton is being built in its own task.
+Start the web application:
 
-5. Check the web workspace:
+```sh
+npm run dev
+```
 
-   ```sh
-   npm run check
-   ```
+Open `http://localhost:5173`. The login screen uses the same-origin `/api/auth/login` and `/api/auth/me` endpoints; the API owner implements those contracts.
 
 ## Project structure
 
@@ -36,7 +37,13 @@ apps/web/                 React shell and shared web components
 apps/web/src/features/    Feature pages grouped by module
 db/                       PostgreSQL migrations, seeds and checks
 docs/                     Requirements, implementation plan and standards
-packages/shared/          Shared validation and formatting (added separately)
+packages/shared/          Shared validation, pagination and formatting
 ```
 
-The API route contract is in [docs/api.md](docs/api.md). The database schema and hard rule checks are in `db/migrations/` and `db/checks/`.
+## Project documentation
+
+- [Requirements](docs/requirements.md)
+- [Implementation plan](docs/implementation-plan.md)
+- [Engineering standards](docs/engineering-standards.md)
+- [API reference](docs/api.md)
+- [Data model](docs/data-model.md)

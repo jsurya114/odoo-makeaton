@@ -9,11 +9,12 @@
   "scripts": {
     "dev": "npm run dev --workspace @dharti/web",
     "build": "npm run build --workspace @dharti/web",
-    "check": "npm run format:check && npm run lint && npm run typecheck --workspace @dharti/web && npm run build --workspace @dharti/web",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build --workspace @dharti/web",
     "lint": "eslint apps/web/src",
-    "format:check": "prettier --check apps/web/src apps/web/index.html apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts eslint.config.js README.md docs/api.md docs/journal/2026-12-19-J004-react-shell.md package.json",
-    "format:write": "prettier --write apps/web/src apps/web/index.html apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts eslint.config.js README.md docs/api.md docs/journal/2026-12-19-J004-react-shell.md package.json",
-    "typecheck": "npm run typecheck --workspace @dharti/web"
+    "format:check": "prettier --check apps/web/src apps/web/index.html apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts packages/shared/src/enums.ts packages/shared/src/index.ts packages/shared/src/schemas/auth.ts packages/shared/src/schemas/auth.test.ts eslint.config.js README.md docs/api.md docs/journal/2026-12-19-J011-react-shell.md package.json",
+    "format:write": "prettier --write apps/web/src apps/web/index.html apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts packages/shared/src/enums.ts packages/shared/src/index.ts packages/shared/src/schemas/auth.ts packages/shared/src/schemas/auth.test.ts eslint.config.js README.md docs/api.md docs/journal/2026-12-19-J011-react-shell.md package.json"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
