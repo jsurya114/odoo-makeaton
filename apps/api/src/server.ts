@@ -1,9 +1,10 @@
 // Start-up only: read settings, connect, listen on the port.
 
 import { createApp } from './app.ts';
+import { createAppContainer } from './container.ts';
 import { loadConfig } from './lib/config.ts';
 import { createDb } from './lib/db.ts';
-import { startEventListener } from './lib/events.ts';
+import { publish, startEventListener } from './lib/events.ts';
 import { logger } from './lib/logger.ts';
 import { createRateLimiter } from './lib/rate-limit.ts';
 import { createEventHub } from './lib/sse.ts';
@@ -14,6 +15,7 @@ const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
 const hub = createEventHub();
 startEventListener(config.DATABASE_URL, hub);
+const services = createAppContainer(db, (event) => publish(db, event));
 
 const app = createApp({
   secret: config.JWT_SECRET,
@@ -23,6 +25,7 @@ const app = createApp({
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
+  ...services,
 });
 
 app.listen(config.PORT, () => {

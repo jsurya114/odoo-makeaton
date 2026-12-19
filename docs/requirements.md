@@ -70,9 +70,9 @@ existence alone does not mark a requirement done.
 
 | ID | Requirement | Acceptance outcome | Owner | Status |
 |---|---|---|---|---|
-| PS-23 | Give each farmer a clear, itemized bill and khata | Bills show each job, hour or acre, charges and outstanding balance | C | todo |
-| PS-24 | Record cash and UPI payments and remind unpaid farmers | Payments reduce the correct outstanding balance; unpaid amounts can trigger reminders | C | todo |
-| PS-25 | Keep agricultural machine hire free of GST | The bill clearly records that no GST is charged for machine hire | C | todo |
+| PS-23 | Give each farmer a clear, itemized bill and khata | Bills show each job, hour or acre, charges and outstanding balance | C | doing |
+| PS-24 | Record cash and UPI payments and remind unpaid farmers | Payments reduce the correct outstanding balance; unpaid amounts can trigger reminders | C | doing |
+| PS-25 | Keep agricultural machine hire free of GST | The bill clearly records that no GST is charged for machine hire | C | doing |
 | PS-26 | Pay operators for recorded hours | Staff can calculate each operator's eligible hours and record the payout | C, D | todo |
 | PS-27 | Track tractor loan EMIs | The owner can see amounts due and payments made against machine loans | C | todo |
 | PS-28 | Track a 40% harvester subsidy claim | The owner's claim tracker shows the amount, status and received payment if applicable | C | todo |
