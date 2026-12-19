@@ -128,6 +128,8 @@ export function createRequestsService(
         );
       if (!harvest.isFinished)
         throw new HttpError(409, 'The harvest has not finished yet', undefined, 'HARVEST_NOT_FINISHED');
+      if (harvest.strawReaperServiceId === null)
+        throw new HttpError(409, 'No straw reaper service is set up', undefined, 'NO_STRAW_REAPER');
 
       const { id, created } = await store.logFollowUp({
         parentBookingId: bookingId,
