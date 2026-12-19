@@ -16,10 +16,13 @@ export const SCREEN_PATHS: Record<Screen, string> = {
   workshop: '/workshop',
   review: '/review',
   jobs: '/jobs',
+  partners: '/partners',
+  equipment: '/my-equipment',
+  wallet: '/wallet',
 };
 
 export function RequireScreen({ screen }: { screen: Screen }) {
-  // AppShell has already loaded the session and handled signed-out and partner users before any screen renders.
+  // AppShell has already loaded the session and handled signed-out users before any screen renders.
   const role = useCurrentUser().data?.user.role;
   if (!role) return null;
   if (canOpenScreen(role, screen)) return <Outlet />;

@@ -28,7 +28,7 @@ Diesel check per machine, operator payouts, loan EMIs and expenses, subsidy clai
 
 ### User roles
 
-Staff handle the office and workshop screens; owners and operators keep their existing responsibilities. Mechanics have no login. The `partner` role exists in the database, but its access is undecided and no permissions are granted by the role migration.
+Staff handle the office and workshop screens; owners and operators keep their existing responsibilities. Mechanics have no login. Partners sign up from the sign-in page, list the machines they own for the owner or staff to approve, and see their wallet (issue #73, migration `0010`); they see nothing of anyone else's.
 
 ### Not doing
 
