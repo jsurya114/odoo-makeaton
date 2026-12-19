@@ -7,6 +7,8 @@ type FormFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   error?: string;
   hint?: string;
   endAdornment?: ReactNode;
+  /** An icon drawn inside the box on the left, such as a phone for a phone number. */
+  startIcon?: ReactNode;
   inputRef?: Ref<HTMLInputElement>;
   /** React 19 passes ref as a prop, so a form library's register() can be spread straight onto the field. */
   ref?: Ref<HTMLInputElement>;
@@ -18,6 +20,7 @@ export function FormField({
   hint,
   id,
   endAdornment,
+  startIcon,
   inputRef,
   ref,
   ...inputProps
@@ -27,17 +30,22 @@ export function FormField({
 
   return (
     <div className="grid gap-2">
-      <label className="text-sm font-medium" htmlFor={fieldId}>
+      <label className="text-sm font-semibold text-ink" htmlFor={fieldId}>
         {label}
       </label>
       <div className="relative">
+        {startIcon && (
+          <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted">
+            {startIcon}
+          </span>
+        )}
         <input
           {...inputProps}
           ref={inputRef ?? ref}
           id={fieldId}
           aria-invalid={Boolean(error)}
           aria-describedby={error || hint ? messageId : undefined}
-          className="min-h-12 w-full rounded-lg border border-line bg-surface px-4 text-base text-ink placeholder:text-muted aria-[invalid=true]:border-danger"
+          className={`min-h-12 w-full rounded-xl border border-line bg-surface ${startIcon ? 'pl-12 pr-4' : 'px-4'} text-base text-ink shadow-[inset_0_1px_2px_rgb(29_42_33/0.04)] transition placeholder:text-muted/80 hover:border-brand-200 focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-danger aria-[invalid=true]:focus:ring-red-100`}
         />
         {endAdornment}
       </div>

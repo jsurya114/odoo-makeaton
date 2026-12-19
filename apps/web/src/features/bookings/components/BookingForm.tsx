@@ -6,6 +6,7 @@ import { FormField } from '../../../components/common/FormField';
 import { SelectField } from '../../../components/common/SelectField';
 import { useToast } from '../../../components/common/Toast';
 import { ApiError } from '../../../lib/api-client';
+import { ui } from '../../../lib/ui';
 import { useFarmerFields, useFarmers } from '../../farmers/farmers.api';
 import { useCreateBooking, useServices } from '../bookings.api';
 
@@ -75,13 +76,8 @@ export function BookingForm({ date, onDone }: { date: string; onDone: () => void
   }
 
   return (
-    <form
-      onSubmit={submit}
-      noValidate
-      className="grid gap-4 rounded-card border border-line bg-surface p-4 sm:p-6"
-    >
-      <h2 className="text-lg font-semibold">{t('board.form.title')}</h2>
-      <div className="grid gap-4 md:grid-cols-2">
+    <form onSubmit={submit} noValidate className="grid gap-5">
+      <div className="grid gap-4">
         <FormField
           label={t('board.form.findFarmer')}
           type="search"
@@ -172,23 +168,15 @@ export function BookingForm({ date, onDone }: { date: string; onDone: () => void
           onChange={(event) => setHours(event.target.value)}
         />
       </div>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          disabled={create.isPending}
-          className="min-h-11 rounded-lg bg-brand-600 px-5 text-sm font-semibold text-white disabled:opacity-60"
-        >
+      <div className="sticky bottom-0 -mx-6 -mb-5 flex flex-wrap gap-2 border-t border-line bg-surface px-6 py-4">
+        <button type="submit" disabled={create.isPending} className={`${ui.primary} flex-1`}>
           {create.isPending
             ? t('board.form.saving')
             : start
               ? t('board.form.book')
               : t('board.form.joinQueue')}
         </button>
-        <button
-          type="button"
-          className="min-h-11 rounded-lg border border-line px-5 text-sm"
-          onClick={onDone}
-        >
+        <button type="button" className={ui.secondary} onClick={onDone}>
           {t('common.cancel')}
         </button>
       </div>
