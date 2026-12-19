@@ -6,6 +6,7 @@ import { farmerKeys } from '../features/farmers/farmers.api';
 import { jobKeys } from '../features/jobs/jobs.api';
 import { machineKeys } from '../features/machines/machines.api';
 import { outboxKeys } from '../features/outbox/outbox.api';
+import { partnerKeys } from '../features/partners/partners.api';
 import { requestKeys } from '../features/requests/requests.api';
 import { workshopKeys } from '../features/workshop/workshop.api';
 
@@ -18,7 +19,8 @@ const EVENT_KEYS: Record<string, QueryKey[]> = {
   'request.changed': [requestKeys.all],
   'outbox.changed': [outboxKeys.all],
   // A bill or a payment changes a farmer's khata, which an open profile and the owner's dues show.
-  'invoice.created': [farmerKeys.all, dashboardKeys.all],
+  // A bill on a partner's machine also earns the partner their share.
+  'invoice.created': [farmerKeys.all, dashboardKeys.all, partnerKeys.all],
   'payment.recorded': [farmerKeys.all, dashboardKeys.all],
   // A booking, a diesel fill or a workshop change moves the owner's use and cost numbers. Booked hours also count
   // against the hours an engine has left before its service.
@@ -27,6 +29,9 @@ const EVENT_KEYS: Record<string, QueryKey[]> = {
   'parts.changed': [workshopKeys.parts()],
   // A new machine, a changed interval or a recorded service moves the fleet list and the service due list.
   'machine.changed': [machineKeys.all, workshopKeys.serviceDue()],
+  // A partner listed equipment, or the office reviewed it or paid a partner.
+  'partner_equipment.changed': [partnerKeys.all],
+  'partner_wallet.changed': [partnerKeys.all],
 };
 
 export function useLiveUpdates(enabled: boolean): void {
