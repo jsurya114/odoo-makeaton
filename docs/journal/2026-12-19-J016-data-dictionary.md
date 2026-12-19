@@ -12,3 +12,4 @@
 ## Update: merged with the roles migration
 
 - Merged the renumbered migration branch (`0003`) and regenerated the dictionary from `0001` to `0003`: it now shows the `staff` and `partner` roles and `maintenance_event.mechanic_contact`. Renumbered this entry from J014 to J016 because #32 uses J014. Regenerate again when #28's meter-reading fix lands.
+- Regenerated again after PR #28's review fixes: the dictionary now lists `meter_within_elapsed_time` and the trigger `job_card_start_matches_machine` on `job_card`.
