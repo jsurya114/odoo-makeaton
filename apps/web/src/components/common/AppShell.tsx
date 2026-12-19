@@ -6,7 +6,10 @@ import { ApiError } from '../../lib/api-client';
 import { useCurrentUser, useLogout, type UserRole } from '../../features/auth/auth.api';
 type MenuItem = { path: string; key: string; roles: UserRole[] };
 
-const MENU_ITEMS: MenuItem[] = [{ path: '/', key: 'home', roles: ['owner', 'staff', 'operator'] }];
+const MENU_ITEMS: MenuItem[] = [
+  { path: '/', key: 'home', roles: ['owner', 'staff', 'operator'] },
+  { path: '/bookings', key: 'bookings', roles: ['owner', 'staff'] },
+];
 
 export function AppShell() {
   const { t, i18n } = useTranslation();

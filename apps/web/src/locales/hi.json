@@ -1,5 +1,8 @@
 {
-  "app": { "name": "धरती कृषि किराया", "tagline": "हर मौसम के लिए उपकरण" },
+  "app": {
+    "name": "धरती कृषि किराया",
+    "tagline": "हर मौसम के लिए उपकरण"
+  },
   "common": {
     "loading": "लोड हो रहा है…",
     "empty": "अभी दिखाने के लिए कुछ नहीं है।",
@@ -32,8 +35,16 @@
     "signingIn": "साइन इन हो रहा है…",
     "signInError": "साइन इन नहीं हो सका। विवरण जाँचकर फिर कोशिश करें।",
     "partnerPendingAccess": "आपके खाते को अभी कार्यक्षेत्र की अनुमति नहीं है। व्यवस्थापक से संपर्क करें।",
-    "roles": { "staff": "कर्मचारी", "owner": "मालिक", "operator": "ऑपरेटर", "partner": "साझेदार" },
-    "loginMethods": { "staff": "कर्मचारी या मालिक", "operator": "ऑपरेटर" }
+    "roles": {
+      "staff": "कर्मचारी",
+      "owner": "मालिक",
+      "operator": "ऑपरेटर",
+      "partner": "साझेदार"
+    },
+    "loginMethods": {
+      "staff": "कर्मचारी या मालिक",
+      "operator": "ऑपरेटर"
+    }
   },
   "navigation": {
     "home": "अवलोकन",
@@ -63,5 +74,40 @@
     "pending": "लंबित",
     "canceled": "रद्द"
   },
-  "confirmDialog": { "title": "कृपया पुष्टि करें", "description": "यह कार्रवाई वापस नहीं की जा सकती।" }
+  "confirmDialog": {
+    "title": "कृपया पुष्टि करें",
+    "description": "यह कार्रवाई वापस नहीं की जा सकती।"
+  },
+  "board": {
+    "title": "बुकिंग बोर्ड",
+    "live": "लाइव",
+    "offline": "लाइव नहीं",
+    "previousDay": "पिछला दिन",
+    "nextDay": "अगला दिन",
+    "today": "आज",
+    "date": "तारीख",
+    "machine": "मशीन",
+    "hours": "दिन के घंटे",
+    "gridLabel": "समय के हिसाब से मशीनें",
+    "job": "काम",
+    "travel": "{{minutes}} मिनट सफर",
+    "kind": {
+      "breakdown": "खराबी",
+      "maintenance": "रखरखाव",
+      "service": "सर्विस",
+      "leave": "छुट्टी"
+    },
+    "queue": {
+      "title": "प्रतीक्षा सूची",
+      "position": "क्र.",
+      "farmer": "किसान",
+      "village": "गाँव",
+      "service": "सेवा",
+      "preferredDate": "चाहिए",
+      "priority": "प्राथमिकता",
+      "normal": "क्रम से",
+      "jumped": "आगे किया",
+      "empty": "कोई इंतज़ार में नहीं है।"
+    }
+  }
 }

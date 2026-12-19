@@ -2,6 +2,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from './components/common/AppShell';
 import { LoginPage } from './features/auth/pages/LoginPage';
+import { BookingBoardPage } from './features/bookings/pages/BookingBoardPage';
 import { OverviewPage } from './features/home/pages/OverviewPage';
 
 export const router = createBrowserRouter([
@@ -11,6 +12,7 @@ export const router = createBrowserRouter([
     element: <AppShell />,
     children: [
       { index: true, element: <OverviewPage /> },
+      { path: 'bookings', element: <BookingBoardPage /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

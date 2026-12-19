@@ -1,0 +1,10 @@
+# J-033: Booking board screen
+
+- Date: 19 December 2026
+- Contributor/agent: Jasil M, with Claude (AI-assisted)
+- Branch / issue / PR: `feat/booking-board` → `develop`; issue #9
+- Summary: Added the Bookings screen to the React shell: the day's machines on a time grid (6am to 8pm, Indian time), a date picker with previous, next and today, and the waiting list as a paged table. The screen is live: it listens to `GET /api/events` and refetches when `schedule.changed` or `queue.changed` arrives, and shows a Live or Not live badge.
+- Decisions: Blocks are placed by minutes in Indian Standard Time whatever the viewer's time zone is, so a laptop set to another zone still shows 6am at the left edge. The pure placement code (`blockPosition`, `formatIstTime`, `todayInIst`) lives in `@dharti/shared` with tests, because the web package has no test runner yet and adding one would change the lockfile. A block includes the drive time, so a job starting at 11am in a village two hours away starts its block at 9am; the tooltip and accessible label say `120 min travel`. The board is for owner and staff; operators see only Overview for now. Page, labels and table headings are in English and Hindi. Server events carry ids only, so the screen refetches instead of patching rows.
+- Database and migrations: None.
+- Checks and results: the shared package has four new tests. In the browser against a real PostgreSQL 15 test database with the booking API from #38 and #47: sign in as staff, open Bookings, pick 6 July 2026 and see the blocks on the right machines with farmer and village; create a booking through the API while the page was open and it appeared without a reload; the waiting list showed the sarpanch-priority farmer with the reason. `npm run check` passes.
+- Follow-ups: This screen reads `/schedule` and `/queue`, which arrive with #38 (the page shows an error with a retry button until that is merged). Booking, cancel, reschedule and queue-jump actions on the screen need the forms from the requests screens; operator leave and breakdown buttons come with them. Block colors for service and leave kinds can be added once those appear on the board.

@@ -1,5 +1,8 @@
 {
-  "app": { "name": "Dharti Agri Rentals", "tagline": "Equipment for every season" },
+  "app": {
+    "name": "Dharti Agri Rentals",
+    "tagline": "Equipment for every season"
+  },
   "common": {
     "loading": "Loading…",
     "empty": "Nothing to show yet.",
@@ -32,8 +35,16 @@
     "signingIn": "Signing in…",
     "signInError": "Unable to sign in. Check your details and try again.",
     "partnerPendingAccess": "Your account does not have workspace access yet. Contact your administrator.",
-    "roles": { "staff": "Staff", "owner": "Owner", "operator": "Operator", "partner": "Partner" },
-    "loginMethods": { "staff": "Staff or owner", "operator": "Operator" }
+    "roles": {
+      "staff": "Staff",
+      "owner": "Owner",
+      "operator": "Operator",
+      "partner": "Partner"
+    },
+    "loginMethods": {
+      "staff": "Staff or owner",
+      "operator": "Operator"
+    }
   },
   "navigation": {
     "home": "Overview",
@@ -50,7 +61,11 @@
     "dashboardTitle": "Your work, in one place",
     "dashboardText": "Choose a section from the menu to get started."
   },
-  "table": { "loading": "Loading rows", "empty": "No records found.", "error": "Could not load records." },
+  "table": {
+    "loading": "Loading rows",
+    "empty": "No records found.",
+    "error": "Could not load records."
+  },
   "status": {
     "available": "Available",
     "due": "Due",
@@ -59,5 +74,40 @@
     "pending": "Pending",
     "canceled": "Canceled"
   },
-  "confirmDialog": { "title": "Please confirm", "description": "This action cannot be undone." }
+  "confirmDialog": {
+    "title": "Please confirm",
+    "description": "This action cannot be undone."
+  },
+  "board": {
+    "title": "Booking board",
+    "live": "Live",
+    "offline": "Not live",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "today": "Today",
+    "date": "Date",
+    "machine": "Machine",
+    "hours": "Hours of the day",
+    "gridLabel": "Machines by time of day",
+    "job": "Job",
+    "travel": "{{minutes}} min travel",
+    "kind": {
+      "breakdown": "Breakdown",
+      "maintenance": "Maintenance",
+      "service": "Service",
+      "leave": "Leave"
+    },
+    "queue": {
+      "title": "Waiting list",
+      "position": "No.",
+      "farmer": "Farmer",
+      "village": "Village",
+      "service": "Service",
+      "preferredDate": "Wanted on",
+      "priority": "Priority",
+      "normal": "In order",
+      "jumped": "Moved up",
+      "empty": "Nobody is waiting."
+    }
+  }
 }
