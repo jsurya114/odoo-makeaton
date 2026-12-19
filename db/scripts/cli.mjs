@@ -26,13 +26,15 @@ try {
       });
     });
   } else if (command === 'types') {
-    databaseUrl();
+    const url = databaseUrl();
     if (process.argv.slice(3).some((argument) => argument !== '--verify')) {
       throw new Error('db:types accepts only --verify; connection settings come from .env.');
     }
     const cli = fileURLToPath(import.meta.resolve('kysely-codegen/dist/cli/bin.js'));
+    // The generator reads only the URL checked above: no query options, local host only.
     const result = spawnSync(process.execPath, [cli, ...process.argv.slice(3)], {
       cwd: root,
+      env: { ...process.env, DATABASE_URL: url.href },
       stdio: 'inherit',
     });
     if (result.error) throw result.error;

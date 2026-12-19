@@ -4,11 +4,13 @@ import { spawnSync } from 'node:child_process';
 import { copyFile, mkdtemp, readdir, readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { USER_ROLES } from '@dharti/shared';
 import {
   assertReset,
   checkConstraints,
+  connectionConfig,
   databaseUrl,
   migrate,
   migrationBody,
@@ -47,6 +49,58 @@ describe('database tooling', () => {
     );
   });
 
+  it('refuses every form of transaction control outside the one outer pair', () => {
+    const refused = [
+      'CREATE TABLE probe(id int); END; SELECT bad FROM probe;',
+      'CREATE TABLE probe(id int);\nabort ;',
+      'CREATE TABLE probe(id int); COMMIT AND CHAIN; SELECT 1;',
+      'CREATE TABLE probe(id int); /* note */ COMMIT /* inline */; SELECT 1;',
+      'CREATE TABLE probe(id int);\n-- note\nEND\n;',
+      'CREATE TABLE probe(id int); COMMIT;',
+      'BEGIN; CREATE TABLE probe(id int);',
+      'START TRANSACTION; CREATE TABLE probe(id int); COMMIT;',
+      'BEGIN; SAVEPOINT a; RELEASE SAVEPOINT a; COMMIT;',
+      'BEGIN; PREPARE TRANSACTION $$x$$; COMMIT;',
+    ];
+    for (const sql of refused) expect(() => migrationBody(sql), sql).toThrow('transaction-control');
+    // Semicolons and keywords inside quotes, comments and function bodies are not statements.
+    const kept = [
+      "BEGIN; INSERT INTO note VALUES ('a; COMMIT; b', E'it\\'s; END;'); COMMIT;",
+      'BEGIN; CREATE TABLE "end;" (id int); -- COMMIT;\nCOMMIT;',
+      'BEGIN; /* outer /* nested; END; */ still comment */ SELECT 1; COMMIT;',
+      'BEGIN; DO $body$ BEGIN PERFORM 1; END; $body$; COMMIT;',
+      'BEGIN; CREATE FUNCTION f() RETURNS int AS $$ BEGIN RETURN 1; END $$ LANGUAGE plpgsql; COMMIT;',
+    ];
+    for (const sql of kept) expect(() => migrationBody(sql), sql).not.toThrow();
+  });
+
+  it('gives the driver exactly the local server it checked', () => {
+    for (const option of ['?host=db.example.com', '?port=6543', '?host=/tmp', '?sslmode=disable', '#x']) {
+      expect(() => databaseUrl(`postgres://user:secret@localhost:5432/dev${option}`), option).toThrow(
+        'query options',
+      );
+    }
+    // What pg would connect to, read from the client without opening a connection.
+    const effective = (/** @type {string} */ value) =>
+      /** @type {{ connectionParameters: Record<string, unknown> }} */ (
+        /** @type {unknown} */ (new pg.Client(connectionConfig(databaseUrl(value))))
+      ).connectionParameters;
+    const before = process.env.PGHOST;
+    process.env.PGHOST = 'db.example.com';
+    try {
+      expect(effective('postgres://u:p%40ss@localhost/dev')).toMatchObject({
+        host: 'localhost',
+        port: 5432,
+        database: 'dev',
+        password: 'p@ss',
+      });
+      expect(effective('postgres://[::1]:6000/dev')).toMatchObject({ host: '::1', port: 6000 });
+    } finally {
+      if (before === undefined) delete process.env.PGHOST;
+      else process.env.PGHOST = before;
+    }
+  });
+
   it('requires a named local database and explicit reset confirmation', () => {
     expect(() => databaseUrl('postgres://user:secret@remote.example/dev')).toThrow('local PostgreSQL');
     expect(() => databaseUrl('not-a-url')).toThrow('connection URL');
@@ -58,7 +112,7 @@ describe('database tooling', () => {
     expect(() => assertReset(url, 'agri_rental')).not.toThrow();
   });
 
-  it('serializes concurrent migrations, skips repeats and passes all 17 SQL checks', async () => {
+  it('serializes concurrent migrations, skips repeats and passes every SQL check', async () => {
     await withTestDatabase(async (client, url) => {
       await Promise.all([
         withLock(client, () => migrate(client)),
@@ -109,6 +163,27 @@ describe('database tooling', () => {
     }
   });
 
+  it('leaves no table and no ledger row when a file commits halfway and then fails', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'dharti-migrations-'));
+    try {
+      await copyMigrations(directory);
+      await withTestDatabase(async (client) => {
+        await withLock(client, () => migrate(client, directory));
+        const next = `${directory}/${String(nextNumber).padStart(4, '0')}_commit_probe.sql`;
+        await writeFile(next, 'CREATE TABLE commit_probe (id int);\nEND;\nSELECT missing FROM commit_probe;');
+        await expect(withLock(client, () => migrate(client, directory))).rejects.toThrow(
+          'transaction-control',
+        );
+        expect((await client.query("SELECT to_regclass('commit_probe') AS name")).rows[0].name).toBeNull();
+        expect(
+          (await client.query('SELECT count(*)::int AS count FROM dharti_meta.migration')).rows[0].count,
+        ).toBe(migrationFiles.length);
+      });
+    } finally {
+      await removeFixture(directory);
+    }
+  });
+
   it('rejects applied-file edits, missing migrations and late insertion of older migrations', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'dharti-migrations-'));
     try {
@@ -147,7 +222,9 @@ describe('database tooling', () => {
       await copyFile(`${root}db/migrations/0001_initial_schema.sql`, `${directory}/0001_initial_schema.sql`);
       await withTestDatabase(async (client) => {
         await withLock(client, () => migrate(client, directory));
-        await seed(client);
+        // Only the seed check_role_upgrade.sql loads: later seeds need later migrations.
+        const reference = await readFile(`${root}db/seeds/0001_reference_data.sql`, 'utf8');
+        await client.query(`BEGIN; ${migrationBody(reference)}; COMMIT`);
         const upgrade = await readFile(`${root}db/checks/check_role_upgrade.sql`, 'utf8');
         const [before, after] = upgrade.split('\\ir ../migrations/0002_roles_staff_partner.sql');
         if (!before || !after) throw new Error('Role upgrade fixture is missing its migration boundary.');

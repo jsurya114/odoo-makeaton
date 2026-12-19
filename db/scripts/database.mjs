@@ -20,10 +20,26 @@ export function databaseUrl(value = process.env.DATABASE_URL) {
   if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.pathname.slice(1)) {
     throw new Error('The PostgreSQL URL must name a database.');
   }
+  // The driver lets ?host= and ?port= override the address above, so a URL could pass this
+  // check and still reach another server. Local tooling needs no URL options: refuse them.
+  if (url.search || url.hash) {
+    throw new Error('The PostgreSQL URL must not have query options or a fragment.');
+  }
   if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
     throw new Error('Database tooling supports local PostgreSQL only.');
   }
   return url;
+}
+
+/** The exact settings the driver uses, taken from a URL that databaseUrl accepted. */
+export function connectionConfig(/** @type {URL} */ url) {
+  return {
+    host: url.hostname === '[::1]' ? '::1' : url.hostname,
+    port: Number(url.port || 5432),
+    database: decodeURIComponent(url.pathname.slice(1)),
+    user: decodeURIComponent(url.username) || undefined,
+    password: decodeURIComponent(url.password) || undefined,
+  };
 }
 
 /** Connect to the selected local database and always close the session. */
@@ -31,7 +47,8 @@ export async function withClient(
   /** @type {URL} */ url,
   /** @type {(client: pg.Client) => Promise<void>} */ run,
 ) {
-  const client = new pg.Client({ connectionString: url.href, connectionTimeoutMillis: 5000 });
+  // Explicit settings, not a connection string, so the driver cannot pick a different server.
+  const client = new pg.Client({ ...connectionConfig(url), connectionTimeoutMillis: 5000 });
   try {
     await client.connect();
     await run(client);
@@ -50,14 +67,99 @@ export async function withLock(/** @type {pg.Client} */ client, /** @type {() =>
   }
 }
 
-/** Normalize checkout line endings and support the baseline's outer transaction. */
+/** End index of the quoted text that opens at `start`; '' and "" are escaped quotes. */
+function quoteEnd(/** @type {string} */ sql, /** @type {number} */ start, backslashEscapes = false) {
+  const quote = sql[start];
+  for (let index = start + 1; index < sql.length; index++) {
+    if (backslashEscapes && sql[index] === '\\') index++;
+    else if (sql[index] === quote && sql[index + 1] === quote) index++;
+    else if (sql[index] === quote) return index + 1;
+  }
+  return sql.length;
+}
+
+/** End index of a block comment that opens at `start`; PostgreSQL lets them nest. */
+function commentEnd(/** @type {string} */ sql, /** @type {number} */ start) {
+  let depth = 0;
+  for (let index = start; index < sql.length; index++) {
+    if (sql.startsWith('/*', index)) [depth, index] = [depth + 1, index + 1];
+    else if (sql.startsWith('*/', index)) [depth, index] = [depth - 1, index + 1];
+    if (depth === 0) return index + 1;
+  }
+  return sql.length;
+}
+
+const DOLLAR_TAG = /\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/y;
+const WORD_CHAR = /[A-Za-z0-9_$]/;
+
+/**
+ * Split SQL into top-level statements. Semicolons inside comments, quoted text and
+ * dollar-quoted bodies (PL/pgSQL) do not end a statement. `code` is the statement with its
+ * comments removed, so its first words show what kind of statement it is.
+ */
+export function sqlStatements(/** @type {string} */ sql) {
+  /** @type {{ start: number, end: number, code: string }[]} */
+  const statements = [];
+  let start = 0;
+  let code = '';
+  let index = 0;
+  while (index < sql.length) {
+    const char = sql[index];
+    const wordBefore = WORD_CHAR.test(sql[index - 1] ?? '');
+    let next = index + 1;
+    if (sql.startsWith('--', index)) {
+      const lineEnd = sql.indexOf('\n', index);
+      next = lineEnd < 0 ? sql.length : lineEnd;
+      code += ' ';
+    } else if (sql.startsWith('/*', index)) {
+      next = commentEnd(sql, index);
+      code += ' ';
+    } else if (char === "'" || char === '"') {
+      // E'...' strings also escape with a backslash: E'it\'s'.
+      const escaped =
+        char === "'" && /[eE]/.test(sql[index - 1] ?? '') && !WORD_CHAR.test(sql[index - 2] ?? '');
+      next = quoteEnd(sql, index, escaped);
+      code += sql.slice(index, next);
+    } else if (char === '$' && !wordBefore && ((DOLLAR_TAG.lastIndex = index), DOLLAR_TAG.test(sql))) {
+      const tag = sql.slice(index, DOLLAR_TAG.lastIndex);
+      const close = sql.indexOf(tag, DOLLAR_TAG.lastIndex);
+      next = close < 0 ? sql.length : close + tag.length;
+      code += sql.slice(index, next);
+    } else if (char === ';') {
+      statements.push({ start, end: next, code: code.trim() });
+      start = next;
+      code = '';
+    } else {
+      code += char;
+    }
+    index = next;
+  }
+  if (code.trim()) statements.push({ start, end: sql.length, code: code.trim() });
+  return statements;
+}
+
+// Statements that start, end or split a transaction. END and ABORT are aliases of COMMIT and
+// ROLLBACK; PREPARE TRANSACTION hands the transaction to another session.
+const TRANSACTION_CONTROL =
+  /^(?:BEGIN|START|COMMIT|END|ROLLBACK|ABORT|SAVEPOINT|RELEASE|PREPARE\s+TRANSACTION)\b/i;
+
+/**
+ * The SQL to run inside the runner's own transaction. A file may wrap itself in one outer
+ * BEGIN; ... COMMIT; pair (the existing migrations do, so they also run under psql); that pair
+ * is removed. Any other transaction statement is refused: a COMMIT halfway through would make
+ * the earlier changes permanent even if a later statement fails and the file is not recorded.
+ */
 export function migrationBody(/** @type {string} */ source) {
-  const normalized = source.replace(/\r\n/g, '\n');
-  const body = normalized.replace(/^(\s*(?:--[^\n]*\n\s*)*)BEGIN\s*;/i, '$1').replace(/COMMIT\s*;\s*$/i, '');
-  if (
-    /^\s*(?:BEGIN|COMMIT|ROLLBACK|START\s+TRANSACTION)\b.*;/im.test(body) ||
-    /;\s*(?:BEGIN|COMMIT|ROLLBACK|START\s+TRANSACTION)\s*;/i.test(body)
-  ) {
+  const sql = source.replace(/\r\n/g, '\n');
+  const statements = sqlStatements(sql);
+  const [first, last] = [statements[0], statements.at(-1)];
+  let body = sql;
+  if (first && last && first !== last && /^BEGIN$/i.test(first.code) && /^COMMIT$/i.test(last.code)) {
+    body = sql.slice(first.end, last.start);
+    statements.shift();
+    statements.pop();
+  }
+  if (statements.some((statement) => TRANSACTION_CONTROL.test(statement.code))) {
     throw new Error(
       'Migrations must not contain transaction-control statements; the runner owns the transaction.',
     );
@@ -142,7 +244,8 @@ export function assertReset(/** @type {URL} */ url, /** @type {string | undefine
 /** Provision the named local database when reset is used on a fresh clone. */
 export async function ensureDatabase(/** @type {URL} */ url) {
   const admin = databaseUrl(process.env.DB_ADMIN_URL || url.href);
-  if (admin.hostname !== url.hostname || admin.port !== url.port) {
+  const [adminServer, appServer] = [connectionConfig(admin), connectionConfig(url)];
+  if (adminServer.host !== appServer.host || adminServer.port !== appServer.port) {
     throw new Error('DB_ADMIN_URL and DATABASE_URL must target the same local server.');
   }
   admin.pathname = '/postgres';

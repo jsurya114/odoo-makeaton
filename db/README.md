@@ -2,7 +2,7 @@
 
 | Field             | Value                                                                                           |
 | ----------------- | ----------------------------------------------------------------------------------------------- |
-| Version           | 1.0                                                                                             |
+| Version           | 1.1                                                                                             |
 | Owner             | Manoj PN                                                                                        |
 | Last updated      | 19 December 2026                                                                                |
 | Related documents | [Engineering standards](../docs/engineering-standards.md) · [Data model](../docs/data-model.md) |
@@ -37,6 +37,8 @@ and extensions. These commands do not use a hosted database.
    The confirmation must exactly match the database name in `DATABASE_URL`.
    Reset deletes the selected database's `public` schema and the migration ledger.
    It refuses remote hosts, maintenance databases and `NODE_ENV=production`.
+   Database URLs must not carry `?` options (such as `?host=`), because the driver
+   would let them point at a different server than the one checked.
 
 4. Generate the shared Kysely types:
 
@@ -44,11 +46,15 @@ and extensions. These commands do not use a hosted database.
    npm run db:types
    ```
 
-5. Run the database tooling tests, SQL guarantees, type checks and formatting:
+5. Run the database tooling tests and SQL guarantees against your local server:
 
    ```sh
-   npm run check
+   npm run test:db
    ```
+
+   `npm run check` (formatting, types and workspace tests) needs no database, so
+   frontend and shared work never needs PostgreSQL. CI runs `npm run test:db` in
+   its PostgreSQL job.
 
 ## Database commands
 
@@ -59,7 +65,8 @@ and extensions. These commands do not use a hosted database.
 | `npm run db:types`                          | Generate `packages/db-types/src/database-types.ts` from the live `public` schema                       |
 | `npm run db:types -- --verify`              | Fail if the generated types differ from the checked-in file                                            |
 | `npm run db:check`                          | Create a disposable database, migrate and seed it, run `db/checks/check_constraints.sql`, then drop it |
-| `npm run check`                             | Check formatting and types; run integration tests and workspace tests                                  |
+| `npm run test:db`                           | Run the runner's integration tests on disposable databases; also verifies the committed types          |
+| `npm run check`                             | Check formatting and types; run workspace tests. Needs no database                                     |
 
 Migration names, normalized SHA-256 checksums and application timestamps are
 recorded in `dharti_meta.migration`. Changed or missing applied migrations and
@@ -67,9 +74,12 @@ new files placed before applied migrations are refused. A database advisory lock
 serializes migration processes. Each migration and its ledger row commit together;
 a failure rolls both back and can be retried after fixing the pending file.
 
-The runner supports the existing SQL files' outer `BEGIN`/`COMMIT` pair. New
-migrations should contain only their SQL statements; the runner controls their
-transaction. Seeds run in filename order during reset, rather than being replayed
+The runner owns each file's transaction. A file may wrap itself in one outer
+`BEGIN;` ... `COMMIT;` pair, which the runner removes, so it still runs under
+`psql`. Any other transaction statement (`COMMIT`, `END`, `ROLLBACK`, `ABORT`,
+`SAVEPOINT`, `PREPARE TRANSACTION` and the like) is refused before anything runs.
+The check reads whole statements, so semicolons and keywords inside comments,
+quoted text and `$$` function bodies are ignored. Seeds run in filename order during reset, rather than being replayed
 by `db:migrate`. The larger demo-data generator is tracked separately in issue #3.
 
 The SQL checks run inside a transaction that is rolled back. A failed guarantee
