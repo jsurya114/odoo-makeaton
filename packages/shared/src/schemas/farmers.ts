@@ -103,7 +103,8 @@ export interface FarmerBookingItem {
   serviceName: string;
   status: string;
   preferredDate: string;
-  fieldLabel: string;
+  /** Null for a take-home tool booking, which has no field (booking.field_id is optional in the schema). */
+  fieldLabel: string | null;
 }
 
 export interface FarmerToolOut {

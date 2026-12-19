@@ -129,6 +129,28 @@ describe('profile', () => {
     });
   });
 
+  it('keeps a take-home tool booking, which has no field, beside a field booking', async () => {
+    const recent = [
+      {
+        id: 2,
+        serviceName: 'Sprayer (take-home)',
+        preferredDate: '2026-12-20',
+        status: 'requested',
+        fieldLabel: null,
+      },
+      {
+        id: 1,
+        serviceName: 'Tractor + Rotavator',
+        preferredDate: '2026-12-19',
+        status: 'scheduled',
+        fieldLabel: 'Near the canal',
+      },
+    ];
+    const store = fakeStore({ recentBookings: async () => recent });
+    const profile = await createFarmersService(store, async () => {}).profile(ramesh.id);
+    expect(profile.bookings.recent.map((booking) => booking.fieldLabel)).toEqual([null, 'Near the canal']);
+  });
+
   it('answers 404 for an unknown farmer', async () => {
     await expect(createFarmersService(fakeStore(), async () => {}).profile(99)).rejects.toBeInstanceOf(
       HttpError,

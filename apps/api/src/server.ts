@@ -10,7 +10,6 @@ import { createPhotoStorage } from './lib/uploads.ts';
 import { createEventHub } from './lib/sse.ts';
 import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
-import { createRateFinder } from './modules/billing/billing.queries.ts';
 import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
 import { createFieldCashStore } from './modules/field-cash/field-cash.queries.ts';
@@ -19,25 +18,21 @@ import { createFuelStore } from './modules/fuel/fuel.queries.ts';
 import { createFuelService } from './modules/fuel/fuel.service.ts';
 import { createJobCardsStore } from './modules/job-cards/job-cards.queries.ts';
 import { createJobCardsService } from './modules/job-cards/job-cards.service.ts';
+import { createRateFinder } from './modules/billing/billing.queries.ts';
+import { createToolCheckoutQueries } from './modules/tools/tool-checkouts.queries.ts';
+import { createToolCheckoutService } from './modules/tools/tools.service.ts';
 import { createOutboxStore } from './modules/outbox/outbox.queries.ts';
 import { createOutboxService } from './modules/outbox/outbox.service.ts';
 import { createRequestsStore } from './modules/requests/requests.queries.ts';
 import { createRequestsService } from './modules/requests/requests.service.ts';
-import { createToolCheckoutQueries } from './modules/tools/tool-checkouts.queries.ts';
-import { createToolCheckoutService } from './modules/tools/tools.service.ts';
 
 const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
 const hub = createEventHub();
 startEventListener(config.DATABASE_URL, hub);
-const toolCheckouts = createToolCheckoutService(
-  createToolCheckoutQueries(db),
-  createRateFinder(db),
-  (event) => publish(db, event),
-);
-
 // Every module announces its changes through the same function.
 const notify: Notifier = (event) => publish(db, event);
+const toolCheckouts = createToolCheckoutService(createToolCheckoutQueries(db), createRateFinder(db), notify);
 const farmers = createFarmersService(createFarmersStore(db), notify);
 
 const jobCards = createJobCardsService(
@@ -54,13 +49,13 @@ const app = createApp({
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
+  toolCheckouts,
   farmers,
   outbox: createOutboxService(createOutboxStore(db), notify),
   requests: createRequestsService(createRequestsStore(db), farmers, notify),
   jobCards,
   fieldCash: createFieldCashService(createFieldCashStore(db), jobCards, notify),
   fuel: createFuelService(createFuelStore(db), jobCards, notify),
-  toolCheckouts,
 });
 
 app.listen(config.PORT, () => {

@@ -48,36 +48,6 @@ const MESSAGES: Record<string, Mapped> = {
     code: 'CANCEL_REASON',
     field: 'cancelReason',
   },
-  farmer_phone_key: {
-    message: 'A farmer with this phone number already exists',
-    code: 'PHONE_TAKEN',
-    field: 'phone',
-  },
-  farmer_village_id_fkey: {
-    message: 'Choose a village from the list',
-    code: 'BAD_VILLAGE',
-    field: 'villageId',
-  },
-  farmer_farmer_group_id_fkey: {
-    message: 'Choose a group from the list',
-    code: 'BAD_GROUP',
-    field: 'farmerGroupId',
-  },
-  field_village_id_fkey: {
-    message: 'Choose a village from the list',
-    code: 'BAD_VILLAGE',
-    field: 'villageId',
-  },
-  field_farmer_id_label_key: {
-    message: 'This farmer already has a field with that name',
-    code: 'FIELD_NAME_TAKEN',
-    field: 'label',
-  },
-  field_area_acres_check: {
-    message: 'A field can be at most 500 acres',
-    code: 'BAD_AREA',
-    field: 'enteredArea',
-  },
   job_card_booking_id_key: {
     message: 'This job already has a job card',
     code: 'JOB_STARTED',
@@ -144,6 +114,36 @@ const MESSAGES: Record<string, Mapped> = {
   service_needs_calendar_block: {
     message: 'A scheduled service needs a service block on the machine calendar',
     code: 'SERVICE_NEEDS_BLOCK',
+  },
+  farmer_phone_key: {
+    message: 'A farmer with this phone number already exists',
+    code: 'PHONE_TAKEN',
+    field: 'phone',
+  },
+  farmer_village_id_fkey: {
+    message: 'Choose a village from the list',
+    code: 'BAD_VILLAGE',
+    field: 'villageId',
+  },
+  farmer_farmer_group_id_fkey: {
+    message: 'Choose a group from the list',
+    code: 'BAD_GROUP',
+    field: 'farmerGroupId',
+  },
+  field_village_id_fkey: {
+    message: 'Choose a village from the list',
+    code: 'BAD_VILLAGE',
+    field: 'villageId',
+  },
+  field_farmer_id_label_key: {
+    message: 'This farmer already has a field with that name',
+    code: 'FIELD_NAME_TAKEN',
+    field: 'label',
+  },
+  field_area_acres_check: {
+    message: 'A field can be at most 500 acres',
+    code: 'BAD_AREA',
+    field: 'enteredArea',
   },
 };
 

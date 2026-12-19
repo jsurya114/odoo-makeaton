@@ -1,7 +1,7 @@
 // All SQL for farmers and their fields. Money comes from the farmer_balance view as decimal text,
 // so no amount is ever added up in JavaScript.
 
-import type { ExpressionBuilder, Kysely } from 'kysely';
+import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
 import type {
   AreaUnit,
   FarmerBookingItem,
@@ -15,7 +15,7 @@ import type {
 } from '@dharti/shared';
 import { getOffset } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
-import { dateText, moneyText } from '../../lib/sql.ts';
+import { dateText } from '../../lib/sql.ts';
 
 /** How many recent bookings and open tools a profile shows. The full lists have their own screens. */
 export const PROFILE_ROW_LIMIT = 10;
@@ -75,6 +75,12 @@ function matchesFilters(
   }
   return eb.and(conditions);
 }
+
+/**
+ * A khata total adds up many rows, so it can be larger than one numeric(12,2) money value. round() keeps two
+ * decimals without narrowing the total the way a numeric(12,2) cast would.
+ */
+const sumText = (column: string, alias: string) => sql<string>`round(${sql.ref(column)}, 2)::text`.as(alias);
 
 const toFieldItem = (row: Record<string, unknown>): FieldItem => ({
   id: Number(row.id),
@@ -177,9 +183,9 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
       const row = await db
         .selectFrom('farmer_balance')
         .select([
-          moneyText('total_billed', 'total_billed'),
-          moneyText('total_paid', 'total_paid'),
-          moneyText('balance_due', 'balance_due'),
+          sumText('total_billed', 'total_billed'),
+          sumText('total_paid', 'total_paid'),
+          sumText('balance_due', 'balance_due'),
           dateText<string | null>('oldest_due_on', 'oldest_due_on'),
         ])
         .where('farmer_id', '=', farmerId)
@@ -205,7 +211,7 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
       const rows = await db
         .selectFrom('booking as b')
         .innerJoin('rental_service as s', 's.id', 'b.rental_service_id')
-        .innerJoin('field as fl', 'fl.id', 'b.field_id')
+        .leftJoin('field as fl', 'fl.id', 'b.field_id')
         .select([
           'b.id',
           's.name as service_name',
@@ -223,7 +229,7 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
         serviceName: row.service_name,
         status: String(row.status),
         preferredDate: String(row.preferred_date),
-        fieldLabel: row.field_label,
+        fieldLabel: row.field_label ?? null,
       }));
     },
 
