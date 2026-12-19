@@ -1,4 +1,4 @@
-# J-002: Shared farmer and field rules
+# J-007: Shared farmer and field rules
 
 - Date: 19 December 2026
 - Contributor/agent: Jayasurya, with Claude (AI-assisted)
