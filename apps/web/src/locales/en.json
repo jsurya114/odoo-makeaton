@@ -145,7 +145,14 @@
   "villages": {
     "search": "Search villages",
     "change": "Change",
-    "none": "No village matches."
+    "none": "No village matches.",
+    "fromMap": "More villages from OpenStreetMap",
+    "mapSearching": "Searching the map…",
+    "mapNone": "No more villages on the map.",
+    "mapUnavailable": "Map search is not available right now. Pick from the villages above.",
+    "outsideArea": "Outside our districts",
+    "adding": "Adding the village…",
+    "attribution": "Map data © OpenStreetMap contributors"
   },
   "format": {
     "acres_one": "{{value}} acre",

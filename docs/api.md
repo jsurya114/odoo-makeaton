@@ -31,6 +31,8 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | GET    | `/farmers/:id/fields`            | owner, staff           | PS-2, PS-4   |
 | POST   | `/farmers/:id/fields`            | owner, staff           | PS-4         |
 | GET    | `/villages`                      | owner, staff           | PS-2         |
+| GET    | `/villages/lookup`               | owner, staff           | PS-2         |
+| POST   | `/villages`                      | owner, staff           | PS-2, PS-4   |
 | GET    | `/services`                      | owner, staff           | PS-6         |
 | GET    | `/availability`                  | owner, staff           | PS-6, PS-7   |
 | POST   | `/bookings`                      | owner, staff           | PS-6, PS-7   |
@@ -170,6 +172,10 @@ Every farmers response sends `Cache-Control: no-store`, because it holds phone n
 **`GET /farmers/:id`** returns the profile: the list fields plus `preferredLanguage`, `groupName`, `createdAt`, `fieldCount`, `khata` (`totalBilled`, `totalPaid`, `balanceDue`, `oldestDueOn`, from the `farmer_balance` view), `bookings` (`total` and the 10 most recent; `fieldLabel` is `null` for a take-home tool booking, which has no field) and `toolsOut` (open checkouts, at most 10). `404` when the farmer does not exist.
 
 **`GET /villages?q=&page=&pageSize=`** returns an offset page of `{ id, name, nameHi, districtName }` for the village pickers, ordered by name. `q` (two or more letters) matches the English or Hindi name, and `%` and `_` are searched as text. Staff and the owner only.
+
+**`GET /villages/lookup?q=`** searches OpenStreetMap for villages, hamlets and towns in India that are not saved yet, for the farmer form. `q` is 2 to 60 characters. Returns `{ available, items }`, at most 8 items of `{ key, name, districtId, districtName, stateName, latitude, longitude }`. `districtId` is set when the place is in one of our districts (matched by name) and is `null` otherwise; those come last and can't be saved. Places already in the `village` table are left out, because `GET /villages` lists them. The API calls Photon (`PLACE_SEARCH_URL`), never the browser: answers are cached for a day and calls are at least a second apart. When the search is switched off (`PLACE_SEARCH_URL=` empty), slow (over 4 seconds), busy or failing, the answer is `200` with `{ available: false, items: [] }`, so the picker keeps working from our own villages. Staff and the owner only; `Cache-Control: no-store`.
+
+**`POST /villages`** with `{ name, districtId, latitude, longitude }` saves a place picked from the map as a village and returns `201` with `{ id, name, nameHi, districtName }`. If the district already has a village with that name (in any case), it returns `200` with that village instead of a second one. A district we don't serve gives `400 BAD_DISTRICT` on `districtId`; coordinates outside India give `400` on `latitude` or `longitude`. Staff and the owner only.
 
 **`GET /farmers/:id/fields?page=&pageSize=`** returns an offset page of `{ id, villageId, label, areaAcres, enteredArea, enteredUnit }`.
 

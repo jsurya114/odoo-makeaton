@@ -21,6 +21,8 @@ import { eventsRouter } from './modules/events/events.routes.ts';
 import { bookingsRouter } from './modules/bookings/bookings.routes.ts';
 import { farmersRouter } from './modules/farmers/farmers.routes.ts';
 import type { FarmersService } from './modules/farmers/farmers.service.ts';
+import { villagesRouter } from './modules/farmers/villages.routes.ts';
+import type { VillagesService } from './modules/farmers/villages.service.ts';
 import { fieldCashRouter } from './modules/field-cash/field-cash.routes.ts';
 import type { FieldCashService } from './modules/field-cash/field-cash.service.ts';
 import { fuelRouter } from './modules/fuel/fuel.routes.ts';
@@ -51,6 +53,7 @@ export interface AppDeps {
   db?: Kysely<Database>;
   /** Each feature module is optional here so its tests mount only what they need. */
   farmers?: FarmersService;
+  villages?: VillagesService;
   toolCheckouts?: ToolCheckoutService;
   outbox?: OutboxService;
   requests?: RequestsService;
@@ -87,6 +90,7 @@ export function createApp(deps?: AppDeps): Express {
       app.use('/api', khataRouter({ service: deps.khata, loadUser: deps.loadUser, secret: deps.secret }));
     app.use('/api', eventsRouter(deps.hub, requireAuth(deps.loadUser, deps.secret)));
     const authenticate = requireAuth(deps.loadUser, deps.secret);
+    if (deps.villages) app.use('/api', villagesRouter(deps.villages, authenticate));
     if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
     if (deps.db) app.use('/api', bookingsRouter(deps.db, authenticate));
     if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));

@@ -145,7 +145,14 @@
   "villages": {
     "search": "गाँव खोजें",
     "change": "बदलें",
-    "none": "कोई गाँव नहीं मिला।"
+    "none": "कोई गाँव नहीं मिला।",
+    "fromMap": "OpenStreetMap से और गाँव",
+    "mapSearching": "नक्शे में खोज रहे हैं…",
+    "mapNone": "नक्शे पर और कोई गाँव नहीं मिला।",
+    "mapUnavailable": "नक्शे की खोज अभी उपलब्ध नहीं है। ऊपर दिए गाँवों में से चुनें।",
+    "outsideArea": "हमारे ज़िलों से बाहर",
+    "adding": "गाँव जोड़ रहे हैं…",
+    "attribution": "नक्शे का डेटा © OpenStreetMap योगदानकर्ता"
   },
   "format": {
     "acres_one": "{{value}} एकड़",

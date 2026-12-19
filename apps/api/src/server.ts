@@ -12,6 +12,9 @@ import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
 import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
+import { createPlaceSearch } from './modules/farmers/place-search.ts';
+import { createVillagesStore } from './modules/farmers/villages.queries.ts';
+import { createVillagesService } from './modules/farmers/villages.service.ts';
 import { createFieldCashStore } from './modules/field-cash/field-cash.queries.ts';
 import { createFieldCashService } from './modules/field-cash/field-cash.service.ts';
 import { createFuelStore } from './modules/fuel/fuel.queries.ts';
@@ -40,6 +43,13 @@ startEventListener(config.DATABASE_URL, hub);
 const notify: Notifier = (event) => publish(db, event);
 const toolCheckouts = createToolCheckoutService(createToolCheckoutQueries(db), createRateFinder(db), notify);
 const farmers = createFarmersService(createFarmersStore(db), notify);
+// An empty PLACE_SEARCH_URL switches the map search off; the village pickers then use our own villages only.
+const villages = createVillagesService(
+  createVillagesStore(db),
+  config.PLACE_SEARCH_URL
+    ? createPlaceSearch({ url: config.PLACE_SEARCH_URL, userAgent: config.PLACE_SEARCH_USER_AGENT })
+    : undefined,
+);
 
 const jobCards = createJobCardsService(
   createJobCardsStore(db),
@@ -62,6 +72,7 @@ const app = createApp({
   db,
   toolCheckouts,
   farmers,
+  villages,
   outbox: createOutboxService(createOutboxStore(db), notify),
   requests: createRequestsService(createRequestsStore(db), farmers, notify),
   jobCards,
