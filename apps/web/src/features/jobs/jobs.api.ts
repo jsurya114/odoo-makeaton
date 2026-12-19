@@ -14,7 +14,7 @@ import type {
   OperatorJob,
   PageResult,
 } from '@dharti/shared';
-import { getJson, postForm, postJson } from '../../lib/api-client';
+import { deleteRequest, getJson, postForm, postJson } from '../../lib/api-client';
 import { toQueryString } from '../../lib/query-string';
 
 export const JOBS_PAGE_SIZE = 20;
@@ -90,6 +90,15 @@ export function useUploadPhoto(cardId: number) {
       form.append('photo', file);
       return postForm<JobCardPhotoItem>(`/job-cards/${cardId}/photos`, form);
     },
+    onSuccess: refresh,
+  });
+}
+
+/** Removes one photo. The card is refreshed too, because its photo count and its evidence change. */
+export function useRemovePhoto(cardId: number) {
+  const refresh = useRefreshJobs();
+  return useMutation({
+    mutationFn: (photoId: number) => deleteRequest(`/job-cards/${cardId}/photos/${photoId}`),
     onSuccess: refresh,
   });
 }

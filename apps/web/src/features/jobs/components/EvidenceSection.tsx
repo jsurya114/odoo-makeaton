@@ -11,7 +11,7 @@ export function EvidenceSection({ card }: { card: JobCardItem }) {
   return (
     <div className="grid gap-4">
       <h2 className="text-lg font-bold">{t('jobs.evidence')}</h2>
-      <PhotoGallery cardId={card.id} />
+      <PhotoGallery cardId={card.id} canRemove={card.farmerConfirmedAt === null} />
       <PhotoUploader cardId={card.id} photoCount={card.photoCount} />
       <ConfirmPanel card={card} hint={t('jobs.handOver')} />
     </div>

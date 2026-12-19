@@ -47,6 +47,7 @@ export interface JobCardsService {
   get(actor: Actor, id: number): Promise<JobCardItem>;
   finish(actor: Actor, id: number, input: JobCardFinishInput): Promise<JobCardItem>;
   savePhoto(actor: Actor, id: number, bytes: Buffer): Promise<JobCardPhotoItem>;
+  removePhoto(actor: Actor, id: number, photoId: number): Promise<void>;
   listPhotos(actor: Actor, id: number, page: PhotoPage): Promise<PageResult<JobCardPhotoItem>>;
   photoFile(actor: Actor, id: number, photoId: number): Promise<PhotoFile>;
   confirm(actor: Actor, id: number): Promise<JobCardItem>;
@@ -182,6 +183,20 @@ export function createJobCardsService(
       }
       await announce(card);
       return result.photo;
+    },
+
+    async removePhoto(actor, id, photoId) {
+      const card = await load(actor, id);
+      if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      const result = await store.removePhoto({ jobCardId: id, photoId, actor });
+      if (result.outcome === 'confirmed')
+        throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      if (result.outcome === 'not_found') throw new HttpError(404, 'Photo not found');
+      // The row is gone for good; a file that cannot be deleted now is only wasted space, so it is not returned.
+      await storage.remove(result.photoPath).catch((error: unknown) => {
+        logger.warn('Could not delete a removed photo file', { id, error: String(error) });
+      });
+      await announce(card);
     },
 
     async listPhotos(actor, id, page) {
