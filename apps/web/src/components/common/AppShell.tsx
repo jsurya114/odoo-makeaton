@@ -6,6 +6,7 @@ import {
   Briefcase,
   CalendarDays,
   ChartColumn,
+  ClipboardCheck,
   ClipboardList,
   LayoutDashboard,
   LogOut,
@@ -30,6 +31,7 @@ const MENU_ITEMS: MenuItem[] = [
   { path: '/bookings', key: 'bookings', roles: ['owner', 'staff'], icon: CalendarDays },
   { path: '/farmers', key: 'farmers', roles: ['owner', 'staff'], icon: UsersRound },
   { path: '/requests', key: 'requests', roles: ['owner', 'staff'], icon: ClipboardList },
+  { path: '/review', key: 'review', roles: ['owner', 'staff'], icon: ClipboardCheck },
   { path: '/jobs', key: 'jobs', roles: ['operator'], icon: Briefcase },
   { path: '/outbox', key: 'outbox', roles: ['owner', 'staff'], icon: Mail },
 ];

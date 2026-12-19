@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, Clock, MapPin, Phone, Tractor } from 'lucide-react';
 import { formatInstantTime } from '@dharti/shared';
-import { MoneyText } from '../../../components/common/FormattedValue';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { localizedName } from '../../../lib/localized';
 import { ServiceIcon } from '../../../lib/machine-icons';
@@ -14,6 +13,7 @@ import { FieldCashForm } from '../components/FieldCashForm';
 import { FinishJobForm } from '../components/FinishJobForm';
 import { FuelForm } from '../components/FuelForm';
 import { JobStageBadge } from '../components/JobStageBadge';
+import { JobSummary } from '../components/JobSummary';
 import { StartJobForm } from '../components/StartJobForm';
 import { WHOLE_DAY, useJobCard, useJobs } from '../jobs.api';
 
@@ -157,7 +157,7 @@ export function JobPage() {
       )}
       {cardData && job.stage === 'finished' && (
         <>
-          <Summary card={cardData} />
+          <JobSummary card={cardData} />
           <div className="rounded-card border border-line bg-surface shadow-card p-4">
             <EvidenceSection card={cardData} />
           </div>
@@ -165,7 +165,7 @@ export function JobPage() {
       )}
       {cardData && job.stage === 'confirmed' && (
         <>
-          <Summary card={cardData} />
+          <JobSummary card={cardData} />
           <p role="status" className="rounded-xl bg-status-success-bg p-3 text-sm font-medium text-brand-700">
             {t('jobs.confirmedText')}
           </p>
@@ -182,43 +182,5 @@ export function JobPage() {
         </>
       )}
     </section>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-4">
-      <dt className="text-muted">{label}</dt>
-      <dd className="text-right font-medium">{value}</dd>
-    </div>
-  );
-}
-
-/** What was recorded on the card, and, once the farmer confirms, what the bill will count. */
-function Summary({ card }: { card: NonNullable<ReturnType<typeof useJobCard>['data']> }) {
-  const { t } = useTranslation();
-  return (
-    <dl className="grid gap-2 rounded-card border border-line bg-surface shadow-card p-4 text-sm">
-      <Row label={t('jobs.meterStart')} value={card.hourMeterStart} />
-      {card.hourMeterEnd && <Row label={t('jobs.meterEnd')} value={card.hourMeterEnd} />}
-      {card.areaCoveredAcres && (
-        <Row label={t('jobs.areaCovered')} value={t('jobs.acres', { acres: card.areaCoveredAcres })} />
-      )}
-      {card.downtimeMinutes > 0 && (
-        <Row
-          label={t('jobs.stuckMinutes')}
-          value={`${card.downtimeMinutes} · ${card.downtimeReason ?? ''}`}
-        />
-      )}
-      {card.billableQuantity && (
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted">{t('jobs.billable')}</dt>
-          <dd className="text-right font-medium">
-            {card.billableQuantity} {t(`jobs.units.${card.billingUnit}`)} ×{' '}
-            <MoneyText amount={card.quotedRate} />
-          </dd>
-        </div>
-      )}
-    </dl>
   );
 }

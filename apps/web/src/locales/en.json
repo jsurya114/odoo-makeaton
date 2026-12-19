@@ -63,7 +63,8 @@
     "workshop": "Workshop",
     "billing": "Billing and khata",
     "outbox": "Outbox",
-    "jobs": "My day"
+    "jobs": "My day",
+    "review": "Finished jobs"
   },
   "shell": {
     "workspace": "Rental workspace",
@@ -248,7 +249,6 @@
     "evidence": "Show the farmer",
     "takePhoto": "Take a photo of the field",
     "retakePhoto": "Take the photo again",
-    "photoAlt": "The finished field",
     "photoFirst": "Take the photo first.",
     "handOver": "Hand the phone to the farmer. They check the work and confirm.",
     "farmerConfirms": "Farmer confirms",
@@ -277,7 +277,16 @@
     "fuelSaved": "Diesel saved.",
     "callFarmer": "Call farmer",
     "offline": "No signal. Your work is safe; it will refresh when you are back online.",
-    "farmer": "Farmer"
+    "farmer": "Farmer",
+    "photoAlt": "Photo {{number}} of the finished field",
+    "openPhoto": "Open photo {{number}}",
+    "noPhotos": "No photos yet.",
+    "photosError": "Could not load the photos.",
+    "addPhoto": "Add another photo",
+    "photoNotSent": "The photo was not sent. Check the signal and try again.",
+    "photoCount_one": "{{count}} photo",
+    "photoCount_other": "{{count}} photos",
+    "photoLimit": "You have added the most photos ({{max}}) a job can have."
   },
   "board": {
     "title": "Booking board",
@@ -410,5 +419,32 @@
     "duesByVillage": "Dues by village",
     "farmersOwing": "Farmers owing",
     "noDues": "No farmer owes money."
+  },
+  "review": {
+    "title": "Finished jobs",
+    "description": "Look at the photos of a finished job, confirm it for the farmer, then bill it and record the payment.",
+    "job": "Finished job",
+    "stage": "Stage",
+    "open": "Open",
+    "openJob": "Open the job of {{farmer}}",
+    "notFoundText": "This job has no job card yet, or it is not on this day.",
+    "photos": "Photos of the finished field",
+    "notFinished": "The operator has not finished this job yet.",
+    "askFarmer": "Call the farmer or sit with them, show the photos, and ask if the work is done. Confirm only when the farmer agrees.",
+    "billing": "Bill and payment",
+    "notBilled": "This job is not billed yet.",
+    "createBill": "Create the bill",
+    "billNumber": "Bill {{number}}",
+    "recordPayment": "Record a payment",
+    "amount": "Amount paid (₹)",
+    "method": "Paid by",
+    "cash": "Cash",
+    "upi": "UPI",
+    "upiReference": "UPI reference",
+    "savePayment": "Save payment",
+    "paymentSaved": "Payment saved.",
+    "farmerDue": "Farmer still owes",
+    "nothingDue": "Nothing due",
+    "paid": "This job is paid. The farmer owes nothing."
   }
 }
