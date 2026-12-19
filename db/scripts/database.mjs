@@ -20,6 +20,7 @@ export function databaseUrl(value = process.env.DATABASE_URL) {
   if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.pathname.slice(1)) {
     throw new Error('The PostgreSQL URL must name a database.');
   }
+  postgresPort(url);
   // The driver lets ?host= and ?port= override the address above, so a URL could pass this
   // check and still reach another server. Local tooling needs no URL options: refuse them.
   if (url.search || url.hash) {
@@ -31,11 +32,20 @@ export function databaseUrl(value = process.env.DATABASE_URL) {
   return url;
 }
 
+/** Resolve a URL port explicitly; pg treats numeric zero as unset and falls back to PGPORT. */
+function postgresPort(/** @type {URL} */ url) {
+  const port = Number(url.port || 5432);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('The PostgreSQL URL port must be between 1 and 65535.');
+  }
+  return port;
+}
+
 /** The exact settings the driver uses, taken from a URL that databaseUrl accepted. */
 export function connectionConfig(/** @type {URL} */ url) {
   return {
     host: url.hostname === '[::1]' ? '::1' : url.hostname,
-    port: Number(url.port || 5432),
+    port: postgresPort(url),
     database: decodeURIComponent(url.pathname.slice(1)),
     user: decodeURIComponent(url.username) || undefined,
     password: decodeURIComponent(url.password) || undefined,
@@ -150,7 +160,7 @@ const TRANSACTION_CONTROL =
  * the earlier changes permanent even if a later statement fails and the file is not recorded.
  */
 export function migrationBody(/** @type {string} */ source) {
-  const sql = source.replace(/\r\n/g, '\n');
+  const sql = source.replace(/\r\n?/g, '\n');
   const statements = sqlStatements(sql);
   const [first, last] = [statements[0], statements.at(-1)];
   let body = sql;

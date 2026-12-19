@@ -60,6 +60,7 @@ describe('database tooling', () => {
       'CREATE TABLE probe(id int); COMMIT AND CHAIN; SELECT 1;',
       'CREATE TABLE probe(id int); /* note */ COMMIT /* inline */; SELECT 1;',
       'CREATE TABLE probe(id int);\n-- note\nEND\n;',
+      'CREATE TABLE probe_cr(id int); -- comment\rCOMMIT;\rSELECT bad FROM probe_cr;',
       'CREATE TABLE probe(id int); COMMIT;',
       'BEGIN; CREATE TABLE probe(id int);',
       'START TRANSACTION; CREATE TABLE probe(id int); COMMIT;',
@@ -90,7 +91,9 @@ describe('database tooling', () => {
         /** @type {unknown} */ (new pg.Client(connectionConfig(databaseUrl(value))))
       ).connectionParameters;
     const before = process.env.PGHOST;
+    const beforePort = process.env.PGPORT;
     process.env.PGHOST = 'db.example.com';
+    process.env.PGPORT = '6543';
     try {
       expect(effective('postgres://u:p%40ss@localhost/dev')).toMatchObject({
         host: 'localhost',
@@ -98,10 +101,16 @@ describe('database tooling', () => {
         database: 'dev',
         password: 'p@ss',
       });
-      expect(effective('postgres://[::1]:6000/dev')).toMatchObject({ host: '::1', port: 6000 });
+      const explicitPort = effective('postgres://[::1]:6000/dev');
+      expect(explicitPort).toMatchObject({ host: '::1', port: 6000 });
+      expect(explicitPort.port).toBe(connectionConfig(databaseUrl('postgres://[::1]:6000/dev')).port);
+      expect(() => databaseUrl('postgres://localhost:0/dev')).toThrow('port');
+      expect(() => connectionConfig(new URL('postgres://localhost:0/dev'))).toThrow('port');
     } finally {
       if (before === undefined) delete process.env.PGHOST;
       else process.env.PGHOST = before;
+      if (beforePort === undefined) delete process.env.PGPORT;
+      else process.env.PGPORT = beforePort;
     }
   });
 
