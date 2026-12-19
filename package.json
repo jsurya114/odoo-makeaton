@@ -7,6 +7,8 @@
     "packages/*"
   ],
   "scripts": {
+    "dev": "npm run dev --workspace @dharti/web",
+    "build": "npm run build --workspace @dharti/web",
     "db:migrate": "node --env-file-if-exists=.env db/scripts/cli.mjs migrate",
     "db:reset": "node --env-file-if-exists=.env db/scripts/cli.mjs reset",
     "db:types": "node --env-file-if-exists=.env db/scripts/cli.mjs types",
@@ -14,8 +16,10 @@
     "test:db": "node --env-file-if-exists=.env node_modules/vitest/vitest.mjs run --config vitest.db.config.mjs",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "tsc -p tsconfig.db.json && npm run typecheck --workspaces --if-present",
-    "format:check": "prettier --check db/scripts db/tests package.json tsconfig.db.json vitest.db.config.mjs .kysely-codegenrc.json packages/db-types/package.json",
-    "check": "npm run format:check && npm run typecheck && npm test",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build --workspace @dharti/web",
+    "lint": "eslint apps/api/src apps/web/src",
+    "format:check": "prettier --check db/scripts db/tests package.json tsconfig.db.json vitest.db.config.mjs .kysely-codegenrc.json packages/db-types/package.json apps/api/src apps/web/src packages/shared/src apps/web/index.html apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts eslint.config.js README.md docs/api.md docs/journal",
+    "format:write": "prettier --write db/scripts db/tests package.json tsconfig.db.json vitest.db.config.mjs .kysely-codegenrc.json packages/db-types/package.json apps/api/src apps/web/src packages/shared/src apps/web/index.html apps/web/package.json apps/web/tsconfig.json apps/web/vite.config.ts eslint.config.js README.md docs/api.md docs/journal",
     "docs:dictionary": "node scripts/gen-data-dictionary.mjs"
   },
   "engines": {
@@ -27,8 +31,13 @@
     "kysely": "^0.29.10",
     "kysely-codegen": "^0.20.0",
     "pg": "^8.0.0",
-    "prettier": "^3.0.0",
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
     "typescript": "^5.9.0",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"
   }
 }
