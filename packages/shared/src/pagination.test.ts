@@ -14,9 +14,11 @@ describe('listQuerySchema', () => {
   });
 
   it('accepts numeric HTTP query strings and trims search text', () => {
-    expect(
-      listQuerySchema.parse({ page: '2', pageSize: '50', q: ' Ramesh ' }),
-    ).toEqual({ page: 2, pageSize: 50, q: 'Ramesh' });
+    expect(listQuerySchema.parse({ page: '2', pageSize: '50', q: ' Ramesh ' })).toEqual({
+      page: 2,
+      pageSize: 50,
+      q: 'Ramesh',
+    });
   });
 
   it.each([
@@ -77,8 +79,6 @@ describe('offset responses', () => {
   });
 
   it('reports no pages for an empty list', () => {
-    expect(
-      createPageResult([], 0, listQuerySchema.parse({})).pages,
-    ).toBe(0);
+    expect(createPageResult([], 0, listQuerySchema.parse({})).pages).toBe(0);
   });
 });

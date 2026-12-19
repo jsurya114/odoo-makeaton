@@ -65,7 +65,7 @@ The design rule is that **the database refuses what the business must never allo
 - A job is confirmed only with meter readings and a finished-field photo.
 - A tool is with one farmer at a time, and late fees and deposit settlement are calculated from the records.
 
-The schema has 34 tables, 11 views and a script that proves 37 rules against a real database. See the [data model and entity relationship diagram](docs/data-model.md#entity-relationship-diagram) and the [data dictionary](docs/data-dictionary.md) for every table and column.
+The schema has 34 tables, 11 views and a script that proves 42 rules against a real database. See the [data model and entity relationship diagram](docs/data-model.md#entity-relationship-diagram) and the [data dictionary](docs/data-dictionary.md) for every table and column.
 
 ## Technology
 
@@ -92,6 +92,10 @@ docs/               Requirements, plan, standards, data model, journal
 .githooks/          Commit, branch and push rules
 ```
 
+## Tech stack
+
+The web shell uses React 19, Vite, TypeScript, React Router, TanStack Query, Tailwind CSS 4, shared Zod schemas, react-hook-form and react-i18next. The full stack and implementation rules are in [engineering standards](docs/engineering-standards.md#1-stack).
+
 ## Getting started
 
 Requirements: Node.js 22.12 or later, npm and PostgreSQL 15.
@@ -103,11 +107,28 @@ git config core.hooksPath .githooks
 npm install
 ```
 
-```bash
+Run repository checks:
+
+```sh
 npm run check
 ```
 
-`npm run check` type-checks and tests every workspace.
+`npm run check` checks formatting, lint and types, runs every workspace's tests and builds the web app.
+
+Start the API in one terminal after setting up `apps/api/.env` from
+[`apps/api/.env.example`](apps/api/.env.example):
+
+```bash
+npm run dev --workspace @dharti/api
+```
+
+Start the web app in another terminal:
+
+```bash
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite proxies `/api` requests to the API at `http://localhost:4000`; the login screen uses `/api/auth/login` and `/api/auth/me`.
 
 ### Database
 
@@ -125,7 +146,7 @@ for f in db/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d agri_rental -f "$f";
 for f in db/seeds/*.sql; do psql -v ON_ERROR_STOP=1 -d agri_rental -f "$f"; done
 ```
 
-Prove the database rules (37 checks). Every line should say `PASS`:
+Prove the database rules (42 checks). Every line should say `PASS`:
 
 ```bash
 psql -d agri_rental -f db/checks/check_constraints.sql
