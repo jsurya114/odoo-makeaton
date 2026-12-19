@@ -18,38 +18,42 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 
 ## Route map
 
-| Method | Path                       | Auth                   | Refs         |
-| ------ | -------------------------- | ---------------------- | ------------ |
-| GET    | `/health`                  | none                   | none         |
-| POST   | `/auth/login`              | none                   | none         |
-| POST   | `/auth/logout`             | none                   | none         |
-| GET    | `/auth/me`                 | any signed-in user     | none         |
-| GET    | `/events`                  | any signed-in user     | none         |
-| GET    | `/farmers`                 | owner, staff           | PS-2         |
-| POST   | `/farmers`                 | owner, staff           | PS-2         |
-| GET    | `/farmers/:id`             | owner, staff           | PS-2         |
-| GET    | `/farmers/:id/fields`      | owner, staff           | PS-2, PS-4   |
-| POST   | `/farmers/:id/fields`      | owner, staff           | PS-4         |
-| GET    | `/outbox`                  | owner, staff           | PS-5         |
-| POST   | `/outbox/:id/sent`         | owner, staff           | PS-5         |
-| POST   | `/outbox/:id/failed`       | owner, staff           | PS-5         |
-| GET    | `/requests`                | owner, staff           | PS-1         |
-| POST   | `/requests/missed-call`    | owner, staff           | PS-1         |
-| POST   | `/requests`                | owner, staff           | PS-1         |
-| POST   | `/requests/:id/call-back`  | owner, staff           | PS-1, PS-2   |
-| GET    | `/jobs`                    | owner, staff, operator | PS-11        |
-| POST   | `/job-cards`               | operator               | PS-11        |
-| GET    | `/job-cards/:id`           | owner, staff, operator | PS-11        |
-| POST   | `/job-cards/:id/finish`    | operator               | PS-11, PS-14 |
-| POST   | `/job-cards/:id/photo`     | operator               | PS-12        |
-| GET    | `/job-cards/:id/photo`     | owner, staff, operator | PS-12        |
-| POST   | `/job-cards/:id/confirm`   | operator               | PS-12        |
-| POST   | `/job-cards/:id/dispute`   | operator               | PS-12        |
-| POST   | `/field-cash`              | operator               | none         |
-| GET    | `/field-cash`              | owner, staff           | none         |
-| POST   | `/field-cash/:id/handover` | owner, staff           | none         |
-| POST   | `/fuel`                    | owner, staff, operator | PS-15        |
-| GET    | `/fuel`                    | owner, staff           | PS-15        |
+| Method | Path                             | Auth                   | Refs         |
+| ------ | -------------------------------- | ---------------------- | ------------ |
+| GET    | `/health`                        | none                   | none         |
+| POST   | `/auth/login`                    | none                   | none         |
+| POST   | `/auth/logout`                   | none                   | none         |
+| GET    | `/auth/me`                       | any signed-in user     | none         |
+| GET    | `/events`                        | any signed-in user     | none         |
+| GET    | `/farmers`                       | owner, staff           | PS-2         |
+| POST   | `/farmers`                       | owner, staff           | PS-2         |
+| GET    | `/farmers/:id`                   | owner, staff           | PS-2         |
+| GET    | `/farmers/:id/fields`            | owner, staff           | PS-2, PS-4   |
+| POST   | `/farmers/:id/fields`            | owner, staff           | PS-4         |
+| GET    | `/outbox`                        | owner, staff           | PS-5         |
+| POST   | `/outbox/:id/sent`               | owner, staff           | PS-5         |
+| POST   | `/outbox/:id/failed`             | owner, staff           | PS-5         |
+| GET    | `/requests`                      | owner, staff           | PS-1         |
+| POST   | `/requests/missed-call`          | owner, staff           | PS-1         |
+| POST   | `/requests`                      | owner, staff           | PS-1         |
+| POST   | `/requests/:id/call-back`        | owner, staff           | PS-1, PS-2   |
+| GET    | `/jobs`                          | owner, staff, operator | PS-11        |
+| POST   | `/job-cards`                     | operator               | PS-11        |
+| GET    | `/job-cards/:id`                 | owner, staff, operator | PS-11        |
+| POST   | `/job-cards/:id/finish`          | operator               | PS-11, PS-14 |
+| POST   | `/job-cards/:id/photo`           | operator               | PS-12        |
+| GET    | `/job-cards/:id/photo`           | owner, staff, operator | PS-12        |
+| POST   | `/job-cards/:id/confirm`         | operator               | PS-12        |
+| POST   | `/job-cards/:id/dispute`         | operator               | PS-12        |
+| POST   | `/field-cash`                    | operator               | none         |
+| GET    | `/field-cash`                    | owner, staff           | none         |
+| POST   | `/field-cash/:id/handover`       | owner, staff           | none         |
+| POST   | `/fuel`                          | owner, staff, operator | PS-15        |
+| GET    | `/fuel`                          | owner, staff           | PS-15        |
+| GET    | `/tool-checkouts`                | owner, staff           | PS-16, PS-18 |
+| POST   | `/tool-checkouts`                | owner, staff           | PS-16        |
+| GET    | `/tool-checkouts/:id/settlement` | owner, staff           | PS-17        |
+| POST   | `/tool-checkouts/:id/return`     | owner, staff           | PS-16, PS-17 |
 
 Add each route here and below it in the same commit that adds the route.
 
@@ -80,7 +84,7 @@ Returns `200 { id, role }` for the signed-in user, or `401`.
 
 ### GET /events
 
-A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `farmer.changed`, `outbox.changed`, `request.changed`, `job-card.changed`, `field-cash.changed`, `fuel.changed`. Payloads carry ids only; the screen refetches what changed.
+A Server-Sent Events stream for live screens. Each message is `event: <name>` with a JSON `data:` line, for example `event: schedule.changed` and `data: {"machineId":3}`. A comment line is sent every 25 seconds to keep the connection open. Names in use: `schedule.changed`, `queue.changed`, `payment.recorded`, `farmer.changed`, `outbox.changed`, `request.changed`, `job-card.changed`, `field-cash.changed`, `fuel.changed`, `tools.changed`. Payloads carry ids only; the screen refetches what changed.
 
 Events come from PostgreSQL `LISTEN/NOTIFY` on the channel `dharti_events`, so every API process sends them to its own open screens. A service publishes with `publish(db, { name, data })` from `lib/events.ts` after it writes.
 
@@ -145,6 +149,55 @@ A job card is `{ id, bookingId, machineId, machineCode, operatorId, startedAt, e
 **`POST /fuel`** with `{ machineId, jobCardId?, litres, amount, engineHoursAtFill }` logs a diesel fill. An operator must give their own job card, and its machine must match (`400 WRONG_MACHINE`); staff may log any fill. **`GET /fuel?machineId=&page=&pageSize=`** lists fills, newest first, for staff and the owner.
 
 Live events: `job-card.changed` (`{ id, bookingId }`), `field-cash.changed` and `fuel.changed` (`{ id }`).
+
+### GET /tool-checkouts
+
+Lists checked-out tools by due time. **Auth:** owner, staff.
+
+**Query**
+
+| Param      | Type   | Rules                                                    |
+| ---------- | ------ | -------------------------------------------------------- |
+| `page`     | number | Default 1                                                |
+| `pageSize` | number | Default 20, at most 100                                  |
+| `q`        | string | Optional tool code or farmer name, at least 2 characters |
+| `status`   | string | `out` by default; `overdue` or `returned`                |
+
+**Response `200`:** `{ items, total, page, pageSize, pages }`. Each item includes the farmer and tool, checkout conditions, return time and settlement fields from `tool_checkout_settlement`.
+
+### POST /tool-checkouts
+
+Checks out an active take-home tool. **Auth:** owner, staff.
+
+**Request:** `{ "toolId": 1, "farmerId": 1, "bookingId": 1, "dueBackAt": "2026-12-22T12:00:00+05:30", "conditionOut": "good" }`. `bookingId` is optional and, when present, must belong to the farmer. `conditionOut` is `good` or `worn`.
+
+The API snapshots the current group rate (then the standard rate) and the rental service deposit. The partial unique index prevents a second open checkout for the same tool.
+
+**Response `201`:** the checkout and current settlement view, including the due time, daily rate, deposit and overdue status.
+
+**Errors:** `400` malformed fields or due time not in the future · `401` not signed in · `403` wrong role · `404` tool/farmer/booking not found · `409` tool already out (`TOOL_OUT`); inactive, damaged, lost or not take-home (`TOOL_UNAVAILABLE`); or no current rate (`RATE_NOT_FOUND`).
+
+### GET /tool-checkouts/:id/settlement
+
+Returns the checkout and database-calculated settlement. **Auth:** owner, staff.
+
+**Response `200`:** includes `lateDays`, `lateFee`, `damageCharge`, `depositAmount`, `refundDue` and `shortfallToKhata`. The view is the source of truth for settlement and overdue calculations.
+
+**Errors:** `400` invalid id · `401` not signed in · `403` wrong role · `404` checkout not found.
+
+### POST /tool-checkouts/:id/return
+
+Checks a tool back in and records its return condition. **Auth:** owner, staff.
+
+**Request:** `{ "conditionIn": "damaged", "damageNote": "Cracked tank", "damageCharge": "400.00" }`. Conditions are `good`, `worn`, `damaged` or `lost`. Explain each damage charge; `damaged` and `lost` returns require a positive charge and a note.
+
+The API locks the checkout, calculates the deposit refund using the database settlement rule, and updates the tool's current condition in one transaction.
+
+**Response `200`:** the updated checkout and settlement.
+
+**Errors:** `400` invalid fields · `401` not signed in · `403` wrong role · `404` checkout not found · `409` already returned.
+
+**Follow-ups:** Posting a settlement shortfall to khata belongs to the billing/payments service. Generating overdue messages belongs to the outbox service; this API exposes overdue checkouts until that service is available.
 
 ## Errors from database rules
 

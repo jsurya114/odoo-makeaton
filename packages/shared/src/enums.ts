@@ -24,3 +24,6 @@ export type RequestChannel = (typeof REQUEST_CHANNELS)[number];
 
 export const REQUEST_STATUSES = ['new', 'called_back', 'booked', 'declined'] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+
+export const TOOL_CONDITIONS = ['good', 'worn', 'damaged', 'lost'] as const;
+export type ToolCondition = (typeof TOOL_CONDITIONS)[number];
