@@ -299,6 +299,8 @@
     "removeDescription": "The photo is deleted. You can add another one in its place.",
     "removeConfirm": "Remove",
     "photoRemoved": "Photo {{number}} removed.",
+    "savePhotos": "Save",
+    "photosSaved": "Photos saved.",
     "photoNotRemoved": "The photo was not removed. Check the signal and try again."
   },
   "board": {

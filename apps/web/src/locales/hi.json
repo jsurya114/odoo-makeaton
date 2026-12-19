@@ -299,6 +299,8 @@
     "removeDescription": "फ़ोटो मिट जाएगी। उसकी जगह आप दूसरी जोड़ सकते हैं।",
     "removeConfirm": "हटाएँ",
     "photoRemoved": "फ़ोटो {{number}} हटा दी गई।",
+    "savePhotos": "सहेजें",
+    "photosSaved": "फ़ोटो सहेज ली गईं।",
     "photoNotRemoved": "फ़ोटो नहीं हटी। सिग्नल देखें और फिर कोशिश करें।"
   },
   "board": {
