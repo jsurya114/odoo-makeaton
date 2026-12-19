@@ -211,7 +211,7 @@ export function createInvoiceQueries(db: Kysely<Database>) {
                 ? [
                     {
                       invoice_id: inserted.id,
-                      description: `${line.description} - à¤¨à¥à¤¯à¥‚à¤¨à¤¤à¤® à¤¶à¥à¤²à¥à¤• à¤¸à¤®à¤¾à¤¯à¥‹à¤œà¤¨`,
+                      description: `${line.description} - न्यूनतम शुल्क समायोजन`,
                       quantity: '1',
                       unit: 'item' as const,
                       rate: line.minimumAdjustment,

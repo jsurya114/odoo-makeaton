@@ -1,5 +1,5 @@
 -- Minimum charge per service, so a tiny field still pays for the trip.
--- Needs migration 0005. Set to one hour or one acre at the standard rate.
+-- Needs migration 0006. Set to one hour or one acre at the standard rate.
 -- ASSUMPTION: confirm with the owner and change here.
 BEGIN;
 
