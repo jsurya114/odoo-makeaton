@@ -8,6 +8,12 @@ import { requireAuth, type UserLoader } from './middleware/auth.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import type { UserFinder } from './modules/auth/auth.queries.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
+import { billingRouter } from './modules/billing/invoices.routes.ts';
+import type { InvoiceService } from './modules/billing/invoices.service.ts';
+import { khataRouter } from './modules/khata/khata.routes.ts';
+import type { KhataService } from './modules/khata/khata.service.ts';
+import { paymentsRouter } from './modules/payments/payments.routes.ts';
+import type { PaymentService } from './modules/payments/payments.service.ts';
 import { eventsRouter } from './modules/events/events.routes.ts';
 import { farmersRouter } from './modules/farmers/farmers.routes.ts';
 import type { FarmersService } from './modules/farmers/farmers.service.ts';
@@ -21,6 +27,9 @@ export interface AppDeps {
   loadUser: UserLoader;
   limiter: RateLimiter;
   accountLimiter: RateLimiter;
+  invoices?: InvoiceService;
+  payments?: PaymentService;
+  khata?: KhataService;
   hub: EventHub;
   /** Each feature module is optional here so its tests mount only what they need. */
   farmers?: FarmersService;
@@ -39,6 +48,18 @@ export function createApp(deps?: AppDeps): Express {
   app.use('/api', healthRouter());
   if (deps) {
     app.use('/api', authRouter(deps));
+    if (deps.invoices)
+      app.use(
+        '/api',
+        billingRouter({ service: deps.invoices, loadUser: deps.loadUser, secret: deps.secret }),
+      );
+    if (deps.payments)
+      app.use(
+        '/api',
+        paymentsRouter({ service: deps.payments, loadUser: deps.loadUser, secret: deps.secret }),
+      );
+    if (deps.khata)
+      app.use('/api', khataRouter({ service: deps.khata, loadUser: deps.loadUser, secret: deps.secret }));
     app.use('/api', eventsRouter(deps.hub, requireAuth(deps.loadUser, deps.secret)));
     const authenticate = requireAuth(deps.loadUser, deps.secret);
     if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
