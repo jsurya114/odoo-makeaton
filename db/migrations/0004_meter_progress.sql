@@ -7,58 +7,87 @@
 -- meter (start 0, end 3) then removed the booked hours without moving the
 -- meter, so a machine could be given free hours.
 --
--- Now a closed job card adds the hours it actually worked (end minus start)
--- to the meter, and a block's planned hours shrink only by the hours
--- already worked, never below zero. The planned and run hours always add
--- up to the booked block, whatever the start reading says, and cards synced
--- late or out of order give the same total. The start-reading trigger from
--- 0003 is no longer needed and is removed, because a wrong start reading
--- can no longer give anyone free hours.
+-- Now every job card records the hours it has added to the meter
+-- (counted_engine_hours), and the meter moves only by changes to that
+-- number: a new card adds its hours, a correction adds the difference, a
+-- change of machine moves the hours across, and a deleted card takes them
+-- off. A booked block's hours shrink by the hours worked on that booking
+-- and machine, counted once for the whole booking (never per block) and
+-- never below zero. The start-reading trigger from 0003 is removed because
+-- a wrong start reading can no longer give anyone free hours.
 -- =====================================================================
 BEGIN;
 
 DROP TRIGGER job_card_start_matches_machine ON job_card;
 DROP FUNCTION check_job_card_start_reading();
+DROP TRIGGER job_card_advances_engine_hours ON job_card;
+DROP FUNCTION advance_engine_hours_from_job_card();
 
-CREATE OR REPLACE FUNCTION advance_engine_hours_from_job_card() RETURNS trigger
+ALTER TABLE job_card
+    ADD COLUMN counted_engine_hours numeric(9,1) NOT NULL DEFAULT 0 CHECK (counted_engine_hours >= 0);
+COMMENT ON COLUMN job_card.counted_engine_hours IS
+    'Hours this card has added to machine.engine_hours. Set by trigger only; never edited by hand.';
+
+-- Cards closed before this migration: the meter already includes their hours (0003 raised it to their end
+-- reading), so record them as counted and later corrections move the meter by the difference.
+UPDATE job_card SET counted_engine_hours = greatest(hour_meter_end - hour_meter_start, 0)
+WHERE hour_meter_end IS NOT NULL;
+
+CREATE FUNCTION advance_engine_hours_from_job_card() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_worked numeric := NEW.hour_meter_end - NEW.hour_meter_start;
-    v_before numeric := 0;
+    v_new numeric := greatest(coalesce(NEW.hour_meter_end - NEW.hour_meter_start, 0), 0);
 BEGIN
-    -- A correction to an existing card adds only the difference.
-    IF TG_OP = 'UPDATE' AND OLD.hour_meter_end IS NOT NULL AND OLD.machine_id = NEW.machine_id THEN
-        v_before := OLD.hour_meter_end - OLD.hour_meter_start;
+    IF TG_OP = 'UPDATE' AND OLD.machine_id = NEW.machine_id THEN
+        UPDATE machine SET engine_hours = engine_hours + (v_new - OLD.counted_engine_hours)
+        WHERE id = NEW.machine_id;
+    ELSE
+        IF TG_OP = 'UPDATE' THEN
+            UPDATE machine SET engine_hours = engine_hours - OLD.counted_engine_hours WHERE id = OLD.machine_id;
+        END IF;
+        UPDATE machine SET engine_hours = engine_hours + v_new WHERE id = NEW.machine_id;
     END IF;
-    UPDATE machine SET engine_hours = engine_hours + (v_worked - v_before) WHERE id = NEW.machine_id;
-    RETURN NULL;
+    -- Whatever was typed into the column, it always holds what this card has really added.
+    NEW.counted_engine_hours := v_new;
+    RETURN NEW;
 END $$;
 
-DROP TRIGGER job_card_advances_engine_hours ON job_card;
 CREATE TRIGGER job_card_advances_engine_hours
-    AFTER INSERT OR UPDATE OF hour_meter_start, hour_meter_end, machine_id ON job_card
-    FOR EACH ROW WHEN (NEW.hour_meter_end IS NOT NULL)
-    EXECUTE FUNCTION advance_engine_hours_from_job_card();
+    BEFORE INSERT OR UPDATE OF hour_meter_start, hour_meter_end, machine_id, counted_engine_hours ON job_card
+    FOR EACH ROW EXECUTE FUNCTION advance_engine_hours_from_job_card();
 
--- Hours still to run: each block's work hours minus the hours already worked on
--- it by closed job cards of the same booking and machine, never below zero.
+CREATE FUNCTION remove_engine_hours_of_deleted_job_card() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE machine SET engine_hours = engine_hours - OLD.counted_engine_hours WHERE id = OLD.machine_id;
+    RETURN OLD;
+END $$;
+
+CREATE TRIGGER job_card_removes_engine_hours
+    AFTER DELETE ON job_card
+    FOR EACH ROW EXECUTE FUNCTION remove_engine_hours_of_deleted_job_card();
+
+-- Hours still to run: the work hours of every live block of a booking on a machine, added up, minus the hours
+-- already worked on that booking and machine, never below zero. Worked hours are taken off once per booking
+-- and machine, so a booking split into several blocks cannot hide more hours than were worked.
 CREATE OR REPLACE FUNCTION machine_planned_engine_hours(p_machine_id integer, p_exclude_block_id bigint DEFAULT NULL)
 RETURNS numeric
 LANGUAGE sql STABLE AS $$
-    SELECT coalesce(sum(greatest(
-               schedule_work_hours(ms.starts_at, ms.ends_at, ms.travel_minutes) - worked.hours, 0)), 0)
-    FROM machine_schedule ms
-    JOIN booking b ON b.id = ms.booking_id
-    CROSS JOIN LATERAL (
-        SELECT coalesce(sum(jc.hour_meter_end - jc.hour_meter_start), 0) AS hours
-        FROM job_card jc
-        WHERE jc.booking_id = b.id AND jc.machine_id = ms.machine_id AND jc.hour_meter_end IS NOT NULL
-    ) worked
-    WHERE ms.machine_id = p_machine_id
-      AND ms.kind = 'job'
-      AND NOT ms.is_cancelled
-      AND ms.id IS DISTINCT FROM p_exclude_block_id
-      AND b.status <> 'cancelled'
+    SELECT coalesce(sum(greatest(g.block_hours - g.worked_hours, 0)), 0)
+    FROM (
+        SELECT sum(schedule_work_hours(ms.starts_at, ms.ends_at, ms.travel_minutes)) AS block_hours,
+               (SELECT coalesce(sum(jc.counted_engine_hours), 0)
+                FROM job_card jc
+                WHERE jc.booking_id = ms.booking_id AND jc.machine_id = ms.machine_id) AS worked_hours
+        FROM machine_schedule ms
+        JOIN booking b ON b.id = ms.booking_id
+        WHERE ms.machine_id = p_machine_id
+          AND ms.kind = 'job'
+          AND NOT ms.is_cancelled
+          AND ms.id IS DISTINCT FROM p_exclude_block_id
+          AND b.status <> 'cancelled'
+        GROUP BY ms.booking_id, ms.machine_id
+    ) g
 $$;
 
 COMMIT;

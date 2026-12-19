@@ -4,7 +4,7 @@
 |---|---|
 | Version | 1.0 |
 | Owner | Database owner (Jasil M) |
-| Generated from | Migrations `0001` to `0003` |
+| Generated from | Migrations `0001` to `0004` |
 | Source of truth | [`db/migrations/`](../db/migrations) |
 | Related documents | [Data model and ER diagram](data-model.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) |
 
@@ -510,6 +510,7 @@ The operator's record of one job: start and end meter readings, stuck time, area
 | `finished_field_photo_path` | `text` | null |  |  |
 | `farmer_confirmed_at` | `timestamp with time zone` | null |  |  |
 | `farmer_dispute_note` | `text` | null |  |  |
+| `counted_engine_hours` | `numeric(9,1)` | NOT NULL | `0` |  |
 
 **Rules**
 
@@ -521,6 +522,7 @@ The operator's record of one job: start and end meter readings, stuck time, area
 | `job_card_area_covered_acres_check` | Check | `CHECK ((area_covered_acres > (0)::numeric))` |
 | `job_card_check` | Check | `CHECK (((ended_at IS NULL) OR (ended_at > started_at)))` |
 | `job_card_check1` | Check | `CHECK (((hour_meter_end IS NULL) OR (hour_meter_end >= hour_meter_start)))` |
+| `job_card_counted_engine_hours_check` | Check | `CHECK ((counted_engine_hours >= (0)::numeric))` |
 | `job_card_downtime_minutes_check` | Check | `CHECK ((downtime_minutes >= 0))` |
 | `job_card_hour_meter_start_check` | Check | `CHECK ((hour_meter_start >= (0)::numeric))` |
 | `job_card_operator_role_check` | Check | `CHECK ((operator_role = 'operator'::user_role))` |
@@ -537,7 +539,8 @@ The operator's record of one job: start and end meter readings, stuck time, area
 
 | Name | Fires |
 |---|---|
-| `job_card_advances_engine_hours` | `AFTER INSERT OR UPDATE OF hour_meter_start, hour_meter_end, machine_id ON job_card FOR EACH ROW WHEN ((new.hour_meter_end IS NOT NULL)) EXECUTE FUNCTION advance_engine_hours_from_job_card()` |
+| `job_card_advances_engine_hours` | `BEFORE INSERT OR UPDATE OF hour_meter_start, hour_meter_end, machine_id, counted_engine_hours ON job_card FOR EACH ROW EXECUTE FUNCTION advance_engine_hours_from_job_card()` |
+| `job_card_removes_engine_hours` | `AFTER DELETE ON job_card FOR EACH ROW EXECUTE FUNCTION remove_engine_hours_of_deleted_job_card()` |
 
 ### fuel_log
 
@@ -1260,6 +1263,7 @@ Rules that a plain constraint cannot express live in functions and triggers, so 
 | `machine_planned_engine_hours` | `p_machine_id integer, p_exclude_block_id bigint` | `numeric` |
 | `oid_dist` | `oid, oid` | `oid` |
 | `release_calendar_of_cancelled_booking` |  | `trigger` |
+| `remove_engine_hours_of_deleted_job_card` |  | `trigger` |
 | `reset_service_hours_from_maintenance` |  | `trigger` |
 | `schedule_work_hours` | `starts_at timestamp with time zone, ends_at timestamp with time zone, travel_minutes smallint` | `numeric` |
 | `set_limit` | `real` | `real` |
