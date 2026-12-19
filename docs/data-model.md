@@ -2,14 +2,347 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.1 |
+| Version | 0.2 |
 | Owner | Database owner (Jasil M) |
 | Last updated | 19 December 2026 |
 | Related documents | [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is SQL: [`db/migrations/`](../db/migrations). Reference data is in [`db/seeds/`](../db/seeds), and [`db/checks/check_constraints.sql`](../db/checks/check_constraints.sql) proves the hard rules (30 checks, all passing on 19 December 2026).
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql): 34 tables and 10 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 34 check cases.
 
-This document is completed table by table as migrations land ([Documentation rules §6](documentation-rules.md#6-data-model-documentation)). Until then, [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) summarises the design.
+## Entity relationship diagram
+
+This diagram describes the applied design in migration `0001`. Proposed changes in [issue #4](https://github.com/jsurya114/odoo-makeaton/issues/4), including removing mechanic logins, belong in a later migration and are not included here.
+
+All 34 tables and all 63 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migration for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
+
+### Reading the diagram
+
+| Notation | Meaning |
+|---|---|
+| `PK`, `FK`, `UK` | Primary key, foreign-key column, single-column unique key |
+| `\|\|` at the parent end | Each child references exactly one parent |
+| `\|o` at the parent end | Each child references zero or one parent |
+| `o{` at the child end | A parent can have zero or more children |
+| `o\|` at the child end | A parent can have zero or one child |
+| Solid line | The parent's key forms part of the child's primary key |
+| Dashed line | The child has an independent primary key |
+
+Relationship labels name the child-side foreign-key columns. A comma-separated label is one composite constraint. Optionality follows column nullability; checks may require an optional reference in a particular workflow state. The [Mermaid ER reference](https://mermaid.js.org/syntax/entityRelationshipDiagram.html) explains the notation.
+
+```mermaid
+erDiagram
+    %% People and places
+    app_user {
+        bigint id PK
+        text full_name
+        text phone UK
+        user_role role
+    }
+    district {
+        smallint id PK
+        text name UK
+    }
+    village {
+        integer id PK
+        smallint district_id FK
+        text name
+    }
+    farmer_group {
+        integer id PK
+        integer village_id FK
+        bigint leader_farmer_id FK
+    }
+    farmer {
+        bigint id PK
+        integer village_id FK
+        integer farmer_group_id FK
+        text phone UK
+    }
+    field {
+        bigint id PK
+        bigint farmer_id FK
+        integer village_id FK
+        text label
+    }
+
+    %% Services, assets, rates, and seasons
+    machine_type {
+        smallint id PK
+        text code UK
+    }
+    rental_service {
+        smallint id PK
+        text code UK
+        billing_unit billing_unit
+    }
+    service_requirement {
+        smallint rental_service_id PK, FK
+        smallint machine_type_id PK, FK
+    }
+    rate_card {
+        integer id PK
+        smallint rental_service_id FK
+        integer farmer_group_id FK
+    }
+    machine {
+        integer id PK
+        smallint machine_type_id FK
+        text code UK
+    }
+    tool {
+        integer id PK
+        smallint rental_service_id FK
+        text code UK
+    }
+    season {
+        smallint id PK
+        text name UK
+    }
+
+    %% Requests, bookings, and calendars
+    booking_request {
+        bigint id PK
+        bigint farmer_id FK
+        integer farmer_group_id FK
+        smallint rental_service_id FK
+        bigint parent_booking_id FK
+        bigint handled_by FK
+    }
+    booking {
+        bigint id PK
+        bigint booking_request_id FK
+        bigint farmer_id FK
+        bigint field_id FK
+        smallint rental_service_id FK
+        smallint season_id FK
+        bigint queue_override_by FK
+        bigint created_by FK
+    }
+    machine_schedule {
+        bigint id PK
+        integer machine_id FK
+        bigint booking_id FK
+    }
+    operator_schedule {
+        bigint id PK
+        bigint operator_id FK
+        user_role operator_role FK
+        bigint booking_id FK
+    }
+
+    %% Field jobs, tools, and workshop
+    job_card {
+        bigint id PK
+        bigint booking_id FK, UK
+        integer machine_id FK
+        bigint operator_id FK
+        user_role operator_role FK
+    }
+    fuel_log {
+        bigint id PK
+        integer machine_id FK
+        bigint job_card_id FK
+        bigint filled_by FK
+    }
+    tool_checkout {
+        bigint id PK
+        integer tool_id FK
+        bigint farmer_id FK
+        bigint booking_id FK
+        bigint checked_out_by FK
+        bigint checked_in_by FK
+    }
+    maintenance_event {
+        bigint id PK
+        integer machine_id FK
+        bigint reported_by FK
+        bigint mechanic_id FK
+    }
+    spare_part {
+        integer id PK
+        smallint machine_type_id FK
+        text part_no UK
+    }
+    spare_part_movement {
+        bigint id PK
+        integer spare_part_id FK
+        bigint maintenance_event_id FK
+        bigint moved_by FK
+    }
+
+    %% Bills, khata, and costs
+    invoice {
+        bigint id PK
+        bigint farmer_id FK
+        bigint created_by FK
+        text invoice_no UK
+    }
+    invoice_line {
+        bigint id PK
+        bigint invoice_id FK
+        bigint job_card_id FK
+        bigint tool_checkout_id FK
+    }
+    payment {
+        bigint id PK
+        bigint farmer_id FK
+        bigint received_by FK
+    }
+    operator_payout {
+        bigint id PK
+        bigint operator_id FK
+        user_role operator_role FK
+    }
+    machine_loan {
+        integer id PK
+        integer machine_id FK
+    }
+    expense {
+        bigint id PK
+        integer machine_id FK
+        integer machine_loan_id FK
+        bigint recorded_by FK
+    }
+    subsidy_claim {
+        integer id PK
+        integer machine_id FK
+    }
+
+    %% Messages and audit
+    message_template {
+        text code PK
+        language_code language PK
+    }
+    notification_outbox {
+        bigint id PK
+        text template_code FK
+        language_code language FK
+    }
+    audit_log {
+        bigint id PK
+        bigint actor_id FK
+    }
+    report_share {
+        uuid token PK
+        bigint created_by FK
+    }
+
+    %% People and places
+    district ||..o{ village : "district_id"
+    village ||..o{ farmer_group : "village_id"
+    farmer |o..o{ farmer_group : "leader_farmer_id"
+    village ||..o{ farmer : "village_id"
+    farmer_group |o..o{ farmer : "farmer_group_id"
+    farmer ||..o{ field : "farmer_id"
+    village ||..o{ field : "village_id"
+
+    %% Services and assets
+    rental_service ||--o{ service_requirement : "rental_service_id"
+    machine_type ||--o{ service_requirement : "machine_type_id"
+    rental_service ||..o{ rate_card : "rental_service_id"
+    farmer_group |o..o{ rate_card : "farmer_group_id"
+    machine_type ||..o{ machine : "machine_type_id"
+    rental_service ||..o{ tool : "rental_service_id"
+
+    %% Requests, bookings, and calendars
+    farmer |o..o{ booking_request : "farmer_id"
+    farmer_group |o..o{ booking_request : "farmer_group_id"
+    rental_service |o..o{ booking_request : "rental_service_id"
+    booking |o..o{ booking_request : "parent_booking_id"
+    app_user |o..o{ booking_request : "handled_by"
+    booking_request |o..o{ booking : "booking_request_id"
+    farmer ||..o{ booking : "farmer_id"
+    field |o..o{ booking : "field_id, farmer_id"
+    rental_service ||..o{ booking : "rental_service_id"
+    season ||..o{ booking : "season_id"
+    app_user |o..o{ booking : "queue_override_by"
+    app_user ||..o{ booking : "created_by"
+    machine ||..o{ machine_schedule : "machine_id"
+    booking |o..o{ machine_schedule : "booking_id"
+    app_user ||..o{ operator_schedule : "operator_id, operator_role"
+    booking |o..o{ operator_schedule : "booking_id"
+
+    %% Field jobs, tools, and workshop
+    booking ||..o| job_card : "booking_id"
+    machine ||..o{ job_card : "machine_id"
+    app_user ||..o{ job_card : "operator_id, operator_role"
+    machine ||..o{ fuel_log : "machine_id"
+    job_card |o..o{ fuel_log : "job_card_id"
+    app_user ||..o{ fuel_log : "filled_by"
+    tool ||..o{ tool_checkout : "tool_id"
+    farmer ||..o{ tool_checkout : "farmer_id"
+    booking |o..o{ tool_checkout : "booking_id"
+    app_user ||..o{ tool_checkout : "checked_out_by"
+    app_user |o..o{ tool_checkout : "checked_in_by"
+    machine ||..o{ maintenance_event : "machine_id"
+    app_user ||..o{ maintenance_event : "reported_by"
+    app_user |o..o{ maintenance_event : "mechanic_id"
+    machine_type ||..o{ spare_part : "machine_type_id"
+    spare_part ||..o{ spare_part_movement : "spare_part_id"
+    maintenance_event |o..o{ spare_part_movement : "maintenance_event_id"
+    app_user ||..o{ spare_part_movement : "moved_by"
+
+    %% Bills, khata, and costs
+    farmer ||..o{ invoice : "farmer_id"
+    app_user ||..o{ invoice : "created_by"
+    invoice ||..o{ invoice_line : "invoice_id"
+    job_card |o..o{ invoice_line : "job_card_id"
+    tool_checkout |o..o{ invoice_line : "tool_checkout_id"
+    farmer ||..o{ payment : "farmer_id"
+    app_user ||..o{ payment : "received_by"
+    app_user ||..o{ operator_payout : "operator_id, operator_role"
+    machine ||..o{ machine_loan : "machine_id"
+    machine |o..o{ expense : "machine_id"
+    machine_loan |o..o{ expense : "machine_loan_id"
+    app_user ||..o{ expense : "recorded_by"
+    machine ||..o{ subsidy_claim : "machine_id"
+
+    %% Messages and audit
+    message_template ||..o{ notification_outbox : "template_code, language"
+    app_user |o..o{ audit_log : "actor_id"
+    app_user ||..o{ report_share : "created_by"
+```
+
+### Composite keys and relationship limits
+
+- `service_requirement` has primary key `(rental_service_id, machine_type_id)`. It resolves the many-to-many relationship between services and required machine types; `quantity` records how many are needed.
+- `message_template` has primary key `(code, language)`. An outbox row references both columns together, so a template in one language cannot satisfy a reference to another.
+- `booking.(field_id, farmer_id)` references the unique pair `field.(id, farmer_id)`. A non-null field must belong to the booking's farmer.
+- `operator_schedule`, `job_card`, and `operator_payout` reference `app_user.(id, role)` through `(operator_id, operator_role)`. Their role checks require `operator_role = 'operator'`.
+- `job_card.booking_id` is unique: a booking can have zero or one job card. Other booking references, including `booking_request_id` and `tool_checkout.booking_id`, are not unique.
+- `tool_checkout.tool_id` is unique only while `returned_at IS NULL`. A tool has many historical checkouts, with at most one open checkout.
+- `invoice_line` permits at most one of `job_card_id` and `tool_checkout_id`; both may be null. Neither source reference is unique.
+- `farmer_group.leader_farmer_id` and `farmer.farmer_group_id` are separate references. The schema does not require the leader to be a member of that group.
+- `audit_log.entity` and `entity_id` describe the audited record without a foreign key. `report_share.report` selects a report name; it does not reference a stored report table.
+
+### Scheduling and rate constraints
+
+| Constraint | What the schema enforces |
+|---|---|
+| `machine_no_double_booking` | Active machine calendar intervals cannot overlap; jobs, services, and breakdowns share the calendar |
+| `operator_no_double_booking` | Active operator calendar intervals cannot overlap; leave blocks job slots |
+| `rate_card_no_overlap` | Rate validity ranges cannot overlap for a service and group; a null group represents the standard rate |
+| `season_no_overlap` | Season date ranges cannot overlap |
+| `payout_no_overlap` | Payout date ranges cannot overlap for one operator |
+
+Calendar intervals use `[start, end)`, so consecutive slots can share an endpoint. Rate, season, and payout date ranges include both endpoint dates. `is_cancelled` removes a calendar row from its exclusion constraint; cancelling a booking and updating its calendar rows must be coordinated by the application.
+
+## Derived views
+
+Views calculate values from the tables above and do not introduce foreign-key relationships.
+
+| View | Source tables | Purpose |
+|---|---|---|
+| `booking_queue` | `booking`, `farmer` | Queue position by service, priority, request time, and booking ID |
+| `job_card_billable` | `job_card`, `booking`, `rental_service` | Confirmed work quantity with downtime deducted from hourly jobs |
+| `farmer_balance` | `farmer`, `invoice`, `invoice_line`, `payment` | Non-void billed total minus payments |
+| `dues_by_village` | `village`, through `farmer_balance` | Farmers owing money and positive balances by village |
+| `tool_checkout_settlement` | `tool_checkout` | Late days, fees, damage, deposit refund, and shortfall |
+| `machine_service_due` | `machine`, `machine_type` | Service due and overdue engine hours |
+| `spare_part_stock` | `spare_part`, `spare_part_movement` | Stock on hand and reorder flag |
+| `machine_diesel_check` | `machine`, `fuel_log` | Weekly fuel totals and meter-based consumption ratio |
+| `machine_profit` | `machine`, `invoice`, `invoice_line`, `job_card`, `fuel_log`, `maintenance_event`, `spare_part_movement`, `expense` | All-time billed income, running costs, profit, and meter hours per machine |
+| `operator_hours` | `job_card` | Daily meter and clock hours per operator |
 
 ## Migration 0002: service hours and travel
 
@@ -20,12 +353,18 @@ This document is completed table by table as migrations land ([Documentation rul
 | `machine_within_service_hours` | `BEFORE` trigger on `machine_schedule` | A job may not take an engine past its service: hours run since the last service + hours already booked + this job's work hours ≤ `service_interval_hours`. It locks the machine row first, so simultaneous bookings are checked one after the other. Raises `23514` with constraint name `machine_within_service_hours`. |
 | `travel_fits_in_block` | Check on `machine_schedule` | `starts_at` is departure, so the drive sits inside the block and the exclusion constraint covers it; travel must be shorter than the block |
 | `job_card_advances_engine_hours` | `AFTER` trigger on `job_card` | An end meter reading moves `machine.engine_hours` forward (never back). An overrun past the interval makes the machine due at once. |
-| `scheduled_service_resets_budget` | `AFTER` trigger on `maintenance_event` | A resolved `scheduled_service` sets `last_service_engine_hours` to the reading at service |
+| `scheduled_service_is_genuine` | `BEFORE` trigger on `maintenance_event` | A resolved `scheduled_service` needs a reading between the last service and the meter, and a service block on the machine calendar (`service_reading_matches_meter`, `service_needs_calendar_block`, both `23514`) |
+| `scheduled_service_resets_budget` | `AFTER` trigger on `maintenance_event` | A genuine resolved `scheduled_service` sets `last_service_engine_hours` to the reading at service |
+| `cancelled_booking_releases_calendar` | `AFTER` trigger on `booking` | Cancelling a booking cancels its machine and operator blocks, so the slots are free again |
 | `machine_service_budget` | View | Per engine: interval, hours since service, planned hours, hours left. The booking board shows it. |
 | `machine_planned_engine_hours()` | Function | Work hours of live job blocks whose booking is open and whose job card has no end reading |
 | `schedule_work_hours()` | Function | A block's length minus its travel, in hours |
 | `rental_service.engine_hours_per_acre` | Column | Sizes per-acre jobs on the calendar; only for acre-billed services |
 
-**Booked hours are planned, not actual.** A block counts its work time until its job card has an end reading; then the meter counts instead. Blocks of cancelled or completed bookings never count.
+**Booked hours are planned, not actual.** A block counts its work time, unrounded, until a closed job card overlaps that block's own time; then the meter counts instead. Blocks of cancelled bookings are released.
 
 **Rule for the booking service:** write the operator's job block with the same `starts_at` (departure) and `ends_at` as the machine block.
+
+## Keeping this model current
+
+Update the diagram, relationship notes, and view list in the same change as each new migration. Preserve the migration's actual cardinalities, including nullable and composite references. Add table-by-table column and index details here as those modules are implemented, following [Documentation rules §6](documentation-rules.md#6-data-model-documentation).

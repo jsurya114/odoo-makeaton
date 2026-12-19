@@ -1,4 +1,4 @@
-# J-002: Service-hours budget and travel time on the machine calendar
+# J-011: Service-hours budget and travel time on the machine calendar
 
 - Date: 19 December 2026
 - Contributor/agent: Jasil M, with Claude (AI-assisted)
@@ -8,3 +8,10 @@
 - Database and migrations: New migration `0002_machine_service_budget.sql` (one check constraint, one column with two checks, three functions, one view, three triggers). New seed `0002_engine_hours_per_acre.sql` with assumed rates. No data migration needed: existing `travel_minutes` default 0 satisfies the new check.
 - Checks and results: Fresh database with both migrations and seeds: 30 of 30 checks pass (17 existing, 13 new). Concurrency test with two real sessions on TR-06 (5 h left, two 3 h jobs): the second session waited about 2 s for the lock, then was refused with "TR-06 has 2 h left before its service; this job needs 3 h". Scratch database dropped.
 - Follow-ups: The booking service writes the operator block with the machine block's departure time. The error handler maps `machine_within_service_hours` to a `409` naming the machine. The board shows `machine_service_budget.hours_left`. Confirm the hours-per-acre figures with the owner.
+
+## Update: security review fixes
+
+- Fixed: the budget trigger now fires on every update (moving a block to another booking is checked); a block stops counting only when a closed job card overlaps its own time; hours are compared unrounded.
+- Added: a scheduled service is accepted only with a reading between the last service and the meter and a service block on the calendar, so a made-up entry cannot reset a machine's budget. Cancelling a booking now cancels its machine and operator blocks.
+- Checks: 34 of 34 pass; the two-session race test still refuses the second booking.
+- Coordination: issues #4 and #25 also plan schema changes (roles, minimum charge, dispute). This migration is `0002`; those must be numbered `0003` onward and rebased on it. Removing the `mechanic` role must update the test user in `check_constraints.sql`.

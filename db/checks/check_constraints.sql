@@ -186,6 +186,16 @@ SELECT pg_temp.expect_ok('A service block can still go on TR-03', $q$
     SELECT id, 'service', '2026-06-25 08:00+05:30', '2026-06-25 12:00+05:30', '250-hour service'
     FROM machine WHERE code = 'TR-03' $q$);
 
+SELECT pg_temp.expect_error('A service entry with no service block on the calendar is refused', $q$
+    INSERT INTO maintenance_event (machine_id, kind, reported_at, reported_by, engine_hours, description, resolved_at)
+    SELECT m.id, 'scheduled_service', '2026-07-10 08:00+05:30', u.id, 1245, 'Invented service', '2026-07-10 12:00+05:30'
+    FROM machine m, app_user u WHERE m.code = 'TR-03' AND u.phone = '9000000003' $q$, '23514');
+
+SELECT pg_temp.expect_error('A service reading ahead of the meter is refused', $q$
+    INSERT INTO maintenance_event (machine_id, kind, reported_at, reported_by, engine_hours, description, resolved_at)
+    SELECT m.id, 'scheduled_service', '2026-06-25 08:00+05:30', u.id, 1500, 'Reading too high', '2026-06-25 12:00+05:30'
+    FROM machine m, app_user u WHERE m.code = 'TR-03' AND u.phone = '9000000003' $q$, '23514');
+
 SELECT pg_temp.expect_ok('Logging the service resets TR-03''s budget', $q$
     INSERT INTO maintenance_event (machine_id, kind, reported_at, reported_by, engine_hours, description, mechanic_id, resolved_at)
     SELECT m.id, 'scheduled_service', '2026-06-25 08:00+05:30', u.id, 1245, '250-hour service', u.id, '2026-06-25 12:00+05:30'
@@ -222,6 +232,17 @@ SELECT pg_temp.expect_error('After the overrun TR-05 refuses its next job until 
     INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
     SELECT m.id, 'job', (SELECT min(id) FROM booking), '2026-06-28 06:00+05:30', '2026-06-28 07:00+05:30'
     FROM machine m WHERE m.code = 'TR-05' $q$, '23514');
+
+SELECT pg_temp.expect_ok('Cancelling a booking frees its machine slot', $q$
+    UPDATE booking SET status = 'cancelled', cancel_reason = 'Rain'
+    WHERE id = (SELECT booking_id FROM machine_schedule ms JOIN machine m ON m.id = ms.machine_id
+                WHERE m.code = 'TR-03' AND ms.starts_at = '2026-06-26 06:00+05:30') $q$);
+
+SELECT pg_temp.expect_ok('The freed TR-03 slot can be booked again', $q$
+    INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
+    SELECT m.id, 'job', b.id, '2026-06-26 06:00+05:30', '2026-06-26 09:00+05:30'
+    FROM machine m, booking b JOIN farmer f ON f.id = b.farmer_id
+    WHERE m.code = 'TR-03' AND f.phone = '9000000010' AND b.status <> 'cancelled' LIMIT 1 $q$);
 
 SELECT pg_temp.expect_ok('TR-04 booked 06:00-09:00 in the first village', $q$
     INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)

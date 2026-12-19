@@ -157,12 +157,48 @@ CREATE TRIGGER job_card_advances_engine_hours
     EXECUTE FUNCTION advance_engine_hours_from_job_card();
 
 -- A finished scheduled service resets the budget from the reading at service.
+-- It is refused unless the service really happened: the reading cannot be
+-- ahead of the machine's own meter or behind its last service, and the
+-- calendar must hold a service block that overlaps the work. Otherwise a
+-- wrong or invented entry could hand a machine a fresh budget.
+CREATE FUNCTION check_scheduled_service() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_meter  numeric;
+    v_last   numeric;
+BEGIN
+    SELECT engine_hours, last_service_engine_hours INTO v_meter, v_last
+    FROM machine WHERE id = NEW.machine_id FOR UPDATE;
+
+    IF NEW.engine_hours > v_meter OR NEW.engine_hours < v_last THEN
+        RAISE EXCEPTION USING
+            ERRCODE = 'check_violation', CONSTRAINT = 'service_reading_matches_meter',
+            MESSAGE = format('Service reading %s must be between the last service (%s) and the meter (%s)',
+                             NEW.engine_hours, v_last, v_meter);
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM machine_schedule ms
+        WHERE ms.machine_id = NEW.machine_id AND ms.kind = 'service' AND NOT ms.is_cancelled
+          AND tstzrange(ms.starts_at, ms.ends_at, '[)')
+              && tstzrange(NEW.reported_at, NEW.resolved_at, '[]')) THEN
+        RAISE EXCEPTION USING
+            ERRCODE = 'check_violation', CONSTRAINT = 'service_needs_calendar_block',
+            MESSAGE = 'A scheduled service needs a service block on the machine calendar';
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER scheduled_service_is_genuine
+    BEFORE INSERT OR UPDATE ON maintenance_event
+    FOR EACH ROW WHEN (NEW.kind = 'scheduled_service' AND NEW.resolved_at IS NOT NULL)
+    EXECUTE FUNCTION check_scheduled_service();
+
 CREATE FUNCTION reset_service_hours_from_maintenance() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
     UPDATE machine
-       SET engine_hours              = greatest(engine_hours, NEW.engine_hours),
-           last_service_engine_hours = greatest(last_service_engine_hours, NEW.engine_hours)
+       SET last_service_engine_hours = greatest(last_service_engine_hours, NEW.engine_hours)
      WHERE id = NEW.machine_id;
     RETURN NULL;
 END $$;
@@ -171,5 +207,20 @@ CREATE TRIGGER scheduled_service_resets_budget
     AFTER INSERT OR UPDATE OF resolved_at ON maintenance_event
     FOR EACH ROW WHEN (NEW.kind = 'scheduled_service' AND NEW.resolved_at IS NOT NULL)
     EXECUTE FUNCTION reset_service_hours_from_maintenance();
+
+-- ---------- Cancelling a booking frees its calendar ----------
+-- Otherwise a cancelled booking keeps machine and operator slots blocked.
+CREATE FUNCTION release_calendar_of_cancelled_booking() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE machine_schedule  SET is_cancelled = true WHERE booking_id = NEW.id AND NOT is_cancelled;
+    UPDATE operator_schedule SET is_cancelled = true WHERE booking_id = NEW.id AND NOT is_cancelled;
+    RETURN NULL;
+END $$;
+
+CREATE TRIGGER cancelled_booking_releases_calendar
+    AFTER UPDATE OF status ON booking
+    FOR EACH ROW WHEN (NEW.status = 'cancelled' AND OLD.status <> 'cancelled')
+    EXECUTE FUNCTION release_calendar_of_cancelled_booking();
 
 COMMIT;

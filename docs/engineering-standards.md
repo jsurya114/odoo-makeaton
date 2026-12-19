@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.0 |
+| Version | 1.1 |
 | Owner | Team lead (Jasil M) |
 | Last updated | 19 December 2026 |
 | Related documents | [CONTRIBUTING.md](../CONTRIBUTING.md) · [Naming conventions](naming-conventions.md) · [Documentation rules](documentation-rules.md) · [Implementation plan](implementation-plan.md) |
@@ -172,6 +172,20 @@ Build once, use everywhere. Judges score modularity, and reuse is also how four 
 - Function components and hooks only. One page component per route.
 - Server data lives in TanStack Query, never copied into `useState`. URL search params hold list filters, so a refresh keeps them.
 - Stable `key`s from record IDs, never array indexes.
+
+**SOLID**
+
+These five principles are how we read the structure above. Each row names the rule in this document that already applies it and the question a reviewer asks.
+
+| Principle | What it means here | Reviewer asks |
+|---|---|---|
+| **S**ingle responsibility | A route handles HTTP, a service function does one business action, a queries file holds the SQL ([§2](#2-repository-structure), [§6](#6-backend-and-api)). A component renders one thing, and a page over about 200 lines is split ([§3](#3-reusable-modules)). | Can you say what this function or file does without the word "and"? |
+| **O**pen/closed | Add behaviour with data, not by editing shared code. A new column is a `DataTable` column config, a new status is an enum value that `StatusBadge` reads, a new database rule is one entry in the error handler's constraint table ([§6](#6-backend-and-api)), and a new list reuses `listQuerySchema` and `paginate()` ([§7](#7-pagination-search-and-filters)). | Did this feature need a change to the logic of a shared helper or component? |
+| **L**iskov substitution | Things that share a contract behave the same way. Every offset list returns `{ items, total, page, pageSize, pages }` and every cursor list `{ items, nextCursor }`, so `Pagination` and `LoadMore` work on any of them. Every failure reaches the client through `HttpError` in the one error format. A route never returns a special shape for one case. | Could code written for one list, error or status handle another without knowing which it got? |
+| **I**nterface segregation | Depend on as little as you use. A component or helper takes the few props it needs, not a whole record. Schemas are per action (`bookingCreateSchema`, not one schema for create, edit and filter). A service exports only what other modules call, and a query selects only the columns the screen needs ([§9](#9-database)). | Does the caller pass in or import more than it uses? |
+| **D**ependency inversion | Business rules depend on our helpers, not on libraries. Services use `db`, `withTransaction()`, `publish()`, `enqueue()` and `audit()` from `lib/`, and web modules call the API through `api-client.ts`. A module reaches another module only through its service ([§2](#2-repository-structure)). Replacing a library then changes one file. | Does a service or component import a third-party client directly? |
+
+SOLID does not mean more layers. [§15](#15-scope-no-overkill) still applies: no interfaces for their own sake, no factories and no dependency-injection container. A plain function with a parameter is enough.
 
 ## 5. Comments
 
@@ -392,6 +406,7 @@ The organizers ask us to understand AI-generated code before using it.
 - [ ] Loading, error and empty states; theme tokens and shared components; works at 375 px and 1280 px
 - [ ] All text goes through `t()` with Hindi and English keys
 - [ ] Data comes from the API and database; no hard-coded arrays
+- [ ] Each function, file and component has one job, and shared code is extended with data rather than edited per feature ([SOLID, §4](#4-coding-standard))
 - [ ] Rules are in the service; any schema change has a migration, regenerated types, a check if it's a hard rule, and an updated [data-model.md](data-model.md)
 - [ ] [api.md](api.md), the README and `.env.example` are updated as needed, and the `PS-n` status in [requirements.md](requirements.md) is current
 - [ ] Committed per [CONTRIBUTING.md](../CONTRIBUTING.md) and merged into `develop` through a reviewed pull request

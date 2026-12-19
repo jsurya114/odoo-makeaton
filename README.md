@@ -1,1 +1,26 @@
-# odoo-makeaton
+# Dharti Agri Rentals
+
+The digital backbone of an agricultural equipment rental business, from the first farmer request to the final payment after harvest.
+
+See the [database ER diagram and data model](docs/data-model.md#entity-relationship-diagram) for the current schema.
+
+## Getting started
+
+Use Node.js 22.12 or later and npm. From the repository root:
+
+```bash
+npm install
+```
+
+```bash
+npm run check
+```
+
+The API and web application setup instructions will be added as their respective slices are implemented.
+
+## Project documentation
+
+- [Requirements](docs/requirements.md)
+- [Implementation plan](docs/implementation-plan.md)
+- [Engineering standards](docs/engineering-standards.md)
+- [API reference](docs/api.md)
