@@ -21,6 +21,7 @@ const app = createApp({
   findUser: createUserFinder(db),
   loadUser: createUserLoader(db),
   limiter: createRateLimiter(5, 15 * 60 * 1000),
+  accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
 });
 

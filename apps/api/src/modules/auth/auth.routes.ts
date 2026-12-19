@@ -1,6 +1,6 @@
 // POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me. HTTP only: the rules live in auth.service.ts.
 
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 import { loginSchema, type LoginInput } from '@dharti/shared';
 import { HttpError } from '../../lib/http-error.ts';
 import type { RateLimiter } from '../../lib/rate-limit.ts';
@@ -13,38 +13,42 @@ export interface AuthRouterOptions {
   findUser: UserFinder;
   loadUser: UserLoader;
   secret: string;
+  /** Limits tries per phone and address: stops one person guessing a PIN. */
   limiter: RateLimiter;
+  /** Limits tries per phone from any address, with a higher cap: stops guessing spread over many addresses. */
+  accountLimiter: RateLimiter;
   secureCookie: boolean;
 }
 
 const COOKIE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
+function tooManyTries(res: Response, wait: number): never {
+  res.setHeader('Retry-After', String(wait));
+  throw new HttpError(429, `Too many wrong tries. Try again in ${Math.ceil(wait / 60)} minute(s)`, undefined, 'TOO_MANY_TRIES');
+}
+
 export function authRouter(options: AuthRouterOptions): Router {
-  const { findUser, loadUser, secret, limiter, secureCookie } = options;
+  const { findUser, loadUser, secret, limiter, accountLimiter, secureCookie } = options;
   const router = Router();
 
   router.post('/auth/login', validate(loginSchema), async (req, res) => {
     const input = req.validated?.body as LoginInput;
-    const key = `${input.phone}|${req.ip ?? ''}`;
-    const wait = limiter.check(key);
-    if (wait > 0) {
-      res.setHeader('Retry-After', String(wait));
-      throw new HttpError(429, `Too many wrong tries. Try again in ${Math.ceil(wait / 60)} minute(s)`, undefined, 'TOO_MANY_TRIES');
-    }
-    try {
-      const user = await authenticate(findUser, input);
-      limiter.reset(key);
-      res.cookie(AUTH_COOKIE, signSession(user.id, secret), {
-        httpOnly: true,
-        sameSite: 'lax',
-        secure: secureCookie,
-        maxAge: COOKIE_MAX_AGE_MS,
-      });
-      res.json({ id: user.id, fullName: user.fullName, role: user.role });
-    } catch (error) {
-      if (error instanceof HttpError && error.status === 401) limiter.fail(key);
-      throw error;
-    }
+    const addressKey = `${input.phone}|${req.ip ?? ''}`;
+    const accountKey = input.phone;
+    // Count both tries now, before any slow work, so a burst of requests cannot all pass the check.
+    const wait = Math.max(accountLimiter.attempt(accountKey), limiter.attempt(addressKey));
+    if (wait > 0) tooManyTries(res, wait);
+    const user = await authenticate(findUser, input);
+    // A correct sign-in clears this address's tries and gives back the account's try.
+    limiter.reset(addressKey);
+    accountLimiter.release(accountKey);
+    res.cookie(AUTH_COOKIE, signSession(user.id, secret), {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: secureCookie,
+      maxAge: COOKIE_MAX_AGE_MS,
+    });
+    res.json({ id: user.id, fullName: user.fullName, role: user.role });
   });
 
   router.post('/auth/logout', (_req, res) => {

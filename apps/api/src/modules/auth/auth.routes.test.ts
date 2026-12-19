@@ -17,7 +17,7 @@ const users = new Map<string, LoginUser>([
   ['9876543211', { id: 2, fullName: 'Gone', role: 'staff', isActive: false, passwordHash: hash }],
 ]);
 
-function build(maxFailures = 3) {
+function build(maxFailures = 3, accountMax = 20) {
   return createApp({
     secret,
     secureCookie: false,
@@ -27,6 +27,7 @@ function build(maxFailures = 3) {
       return u && { id: u.id, role: u.role, isActive: u.isActive };
     },
     limiter: createRateLimiter(maxFailures, 60_000),
+    accountLimiter: createRateLimiter(accountMax, 60_000),
     hub: createEventHub(),
   });
 }
@@ -66,6 +67,23 @@ describe('POST /api/auth/login', () => {
     const blocked = await login(app, '9876543210', 'correct-pin');
     expect(blocked.status).toBe(429);
     expect(blocked.headers['retry-after']).toBeDefined();
+  });
+
+  it('counts a burst of tries at once, so guesses sent together cannot all be tried', async () => {
+    const app = build(5);
+    const answers = await Promise.all(Array.from({ length: 20 }, () => login(app, '9876543210', 'wrong-pin')));
+    expect(answers.filter((r) => r.status === 401)).toHaveLength(5);
+    expect(answers.filter((r) => r.status === 429)).toHaveLength(15);
+  });
+
+  it('limits one phone across many addresses with the account limit', async () => {
+    const app = build(100, 4);
+    const answers: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      answers.push((await request(app).post('/api/auth/login').set('X-Forwarded-For', `10.0.0.${i}`).send({ phone: '9876543210', secret: 'wrong-pin' })).status);
+    }
+    expect(answers.filter((s) => s === 401)).toHaveLength(4);
+    expect(answers.filter((s) => s === 429)).toHaveLength(4);
   });
 
   it('refuses a malformed phone with field messages', async () => {

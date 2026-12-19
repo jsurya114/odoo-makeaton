@@ -43,7 +43,7 @@ Request: `{ "phone": "9876543210", "secret": "…" }`. `phone` is 10 digits star
 | `200 { id, fullName, role }` | Sets an httpOnly, `SameSite=Lax` cookie valid for 12 hours (`Secure` in production). The token holds only the user id; the role is read from the database on every request. |
 | `400` `VALIDATION` | Malformed phone or missing secret; `fields` names each one. |
 | `401` `BAD_LOGIN` | Wrong secret, unknown phone and inactive user all return the same message and take the same time, so the answer never says which was wrong. |
-| `429` `TOO_MANY_TRIES` | Five wrong tries for one phone and address in 15 minutes. `Retry-After` gives the wait in seconds. A correct sign-in clears the count. |
+| `429` `TOO_MANY_TRIES` | More than 5 tries for one phone and address, or more than 20 for one phone from any address, in 15 minutes. A try is counted when it starts, so requests sent at once cannot all pass. `Retry-After` gives the wait in seconds. A correct sign-in clears the address count and gives back the phone's try. |
 
 ### POST /auth/logout
 

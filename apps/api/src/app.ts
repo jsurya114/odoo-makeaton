@@ -17,6 +17,7 @@ export interface AppDeps {
   findUser: UserFinder;
   loadUser: UserLoader;
   limiter: RateLimiter;
+  accountLimiter: RateLimiter;
   hub: EventHub;
 }
 
