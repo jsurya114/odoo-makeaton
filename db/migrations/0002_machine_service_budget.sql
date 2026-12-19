@@ -42,11 +42,12 @@ ALTER TABLE rental_service
 
 -- ---------- 2. Engine-hour budget ----------
 
--- Work hours of one calendar block: its length minus the drive.
+-- Work hours of one calendar block: its length minus the drive. Not rounded,
+-- so a 5.04-hour job can never pass as 5.0.
 CREATE FUNCTION schedule_work_hours(starts_at timestamptz, ends_at timestamptz, travel_minutes smallint)
 RETURNS numeric
 LANGUAGE sql IMMUTABLE AS $$
-    SELECT round((extract(epoch FROM ends_at - starts_at) / 3600 - travel_minutes / 60.0)::numeric, 1)
+    SELECT extract(epoch FROM ends_at - starts_at) / 3600 - travel_minutes / 60.0
 $$;
 
 -- Engine hours a machine is already committed to but has not yet run:
@@ -63,12 +64,14 @@ LANGUAGE sql STABLE AS $$
       AND ms.kind = 'job'
       AND NOT ms.is_cancelled
       AND ms.id IS DISTINCT FROM p_exclude_block_id
-      AND b.status NOT IN ('completed', 'cancelled')
-      AND NOT EXISTS (
+      AND b.status <> 'cancelled'
+      AND NOT EXISTS (   -- this block's own hours are already on the meter
           SELECT 1 FROM job_card jc
           WHERE jc.booking_id = b.id
             AND jc.machine_id = ms.machine_id
-            AND jc.hour_meter_end IS NOT NULL)
+            AND jc.hour_meter_end IS NOT NULL
+            AND tstzrange(jc.started_at, coalesce(jc.ended_at, jc.started_at), '[]')
+                && tstzrange(ms.starts_at, ms.ends_at, '[)'))
 $$;
 
 -- What the booking board shows: "TR-03: 5 h left before service".
@@ -77,10 +80,10 @@ SELECT m.id AS machine_id,
        m.code,
        mt.service_interval_hours,
        m.engine_hours - m.last_service_engine_hours AS hours_since_service,
-       machine_planned_engine_hours(m.id)           AS planned_hours,
-       mt.service_interval_hours
+       round(machine_planned_engine_hours(m.id), 2) AS planned_hours,
+       round(mt.service_interval_hours
          - (m.engine_hours - m.last_service_engine_hours)
-         - machine_planned_engine_hours(m.id)       AS hours_left
+         - machine_planned_engine_hours(m.id), 2)   AS hours_left
 FROM machine m
 JOIN machine_type mt ON mt.id = m.machine_type_id
 WHERE mt.has_engine AND m.status <> 'retired';
@@ -121,9 +124,9 @@ BEGIN
             ERRCODE    = 'check_violation',
             CONSTRAINT = 'machine_within_service_hours',
             MESSAGE    = format('%s has %s h left before its service; this job needs %s h',
-                                v_code, trim_scale(greatest(v_left, 0)), trim_scale(v_needed)),
+                                v_code, trim_scale(round(greatest(v_left, 0), 2)), trim_scale(round(v_needed, 2))),
             DETAIL     = format('Service every %s hours; %s run since the last service; %s already booked.',
-                                v_interval, trim_scale(v_since), trim_scale(v_planned)),
+                                v_interval, trim_scale(v_since), trim_scale(round(v_planned, 2))),
             HINT       = 'Choose another machine, a shorter job, or book after the service.';
     END IF;
 
@@ -131,8 +134,7 @@ BEGIN
 END $$;
 
 CREATE TRIGGER machine_within_service_hours
-    BEFORE INSERT OR UPDATE OF machine_id, kind, starts_at, ends_at, travel_minutes, is_cancelled
-    ON machine_schedule
+    BEFORE INSERT OR UPDATE ON machine_schedule   -- any column, booking_id included
     FOR EACH ROW EXECUTE FUNCTION check_machine_service_budget();
 
 -- ---------- 3. The meter follows the work and the service ----------
