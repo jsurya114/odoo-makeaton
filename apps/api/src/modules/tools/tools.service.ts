@@ -1,14 +1,22 @@
 // Tool checkout workflow and business rules. Routes and database access call this service.
 
-import type { ToolCheckoutCreateInput, ToolCheckoutListQuery, ToolCheckoutReturnInput } from '@dharti/shared';
-import type { LiveEvent } from '../../lib/sse.ts';
+import type {
+  AvailableTool,
+  AvailableToolsQuery,
+  PageResult,
+  ToolCheckoutCreateInput,
+  ToolCheckoutListQuery,
+  ToolCheckoutReturnInput,
+} from '@dharti/shared';
+import { announce, type Notifier } from '../../lib/announce.ts';
 import { HttpError } from '../../lib/http-error.ts';
 import { getRate } from '../billing/billing.service.ts';
 import type { RateFinder } from '../billing/billing.queries.ts';
-import type { ToolCheckoutRecord, ToolCheckoutTerms } from './tool-checkouts.queries.ts';
+import type { ToolCheckoutRecord, ToolCheckoutTerms, ToolReturnBill } from './tool-checkouts.queries.ts';
 import { assertToolUsable } from './tools.rules.ts';
 
 export interface ToolCheckoutRepository {
+  listAvailable(query: AvailableToolsQuery): Promise<PageResult<AvailableTool>>;
   findCheckoutTerms(toolId: number, farmerId: number): Promise<ToolCheckoutTerms | undefined>;
   bookingBelongsToFarmer(bookingId: number, farmerId: number): Promise<boolean>;
   createCheckout(
@@ -25,15 +33,13 @@ export interface ToolCheckoutRepository {
     pages: number;
   }>;
   findSettlement(id: number): Promise<ToolCheckoutRecord | undefined>;
-  returnCheckout(id: number, input: ToolCheckoutReturnInput, checkedInBy: number): Promise<void>;
+  returnCheckout(id: number, input: ToolCheckoutReturnInput, checkedInBy: number): Promise<ToolReturnBill>;
 }
-
-export type ToolCheckoutNotifier = (event: LiveEvent) => Promise<void>;
 
 export function createToolCheckoutService(
   repository: ToolCheckoutRepository,
   findRate: RateFinder,
-  notify: ToolCheckoutNotifier,
+  notify: Notifier,
   now: () => Date = () => new Date(),
 ) {
   async function settlement(id: number): Promise<ToolCheckoutRecord> {
@@ -75,8 +81,15 @@ export function createToolCheckoutService(
       const id = await repository.createCheckout(input, checkedOutBy, dailyRate, terms.depositAmount);
       const checkout = await repository.findSettlement(id);
       if (!checkout) throw new HttpError(500, 'The checkout could not be loaded');
-      await notify({ name: 'tools.changed', data: { toolCheckoutId: id, toolId: input.toolId } });
+      await announce(notify, {
+        name: 'tools.changed',
+        data: { toolCheckoutId: id, toolId: input.toolId },
+      });
       return checkout;
+    },
+
+    listAvailable(query: AvailableToolsQuery) {
+      return repository.listAvailable(query);
     },
 
     async list(query: ToolCheckoutListQuery) {
@@ -90,9 +103,16 @@ export function createToolCheckoutService(
       input: ToolCheckoutReturnInput,
       checkedInBy: number,
     ): Promise<ToolCheckoutRecord> {
-      await repository.returnCheckout(id, input, checkedInBy);
+      const bill = await repository.returnCheckout(id, input, checkedInBy);
       const checkout = await settlement(id);
-      await notify({ name: 'tools.changed', data: { toolCheckoutId: id, toolId: checkout.toolId } });
+      await announce(notify, {
+        name: 'tools.changed',
+        data: { toolCheckoutId: id, toolId: checkout.toolId },
+      });
+      await announce(notify, {
+        name: 'invoice.created',
+        data: { invoiceId: bill.invoiceId, farmerId: bill.farmerId },
+      });
       return checkout;
     },
   };

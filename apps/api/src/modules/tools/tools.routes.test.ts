@@ -17,6 +17,7 @@ const checkout: ToolCheckoutRecord = {
   toolKind: 'battery_sprayer',
   farmerId: 34,
   farmerName: 'Ramesh',
+  farmerPhone: '9811111111',
   bookingId: null,
   checkedOutAt: '2026-12-19T12:00:00.000Z',
   dueBackAt: '2026-12-22T12:00:00.000Z',
@@ -25,6 +26,8 @@ const checkout: ToolCheckoutRecord = {
   conditionIn: null,
   damageNote: null,
   dailyRate: '300.00',
+  hireDays: 3,
+  hireAmount: '900.00',
   damageCharge: '0.00',
   depositAmount: '1000.00',
   depositRefunded: null,
@@ -33,10 +36,27 @@ const checkout: ToolCheckoutRecord = {
   lateFee: '0.00',
   refundDue: '1000.00',
   shortfallToKhata: '0.00',
+  invoiceId: null,
+  invoiceNo: null,
 };
 
 function build() {
   const repository: ToolCheckoutRepository = {
+    listAvailable: vi.fn(async (query) => ({
+      items: [
+        {
+          id: 12,
+          code: 'SPR-12',
+          kind: 'battery_sprayer',
+          condition: 'good' as const,
+          depositAmount: '1000.00',
+        },
+      ],
+      total: 1,
+      page: query.page,
+      pageSize: query.pageSize,
+      pages: 1,
+    })),
     findCheckoutTerms: vi.fn(async () => ({
       toolId: 12,
       rentalServiceId: 5,
@@ -56,7 +76,7 @@ function build() {
       pages: 1,
     })),
     findSettlement: vi.fn(async () => checkout),
-    returnCheckout: vi.fn(async () => undefined),
+    returnCheckout: vi.fn(async () => ({ invoiceId: 70, farmerId: 34 })),
   };
   const service = createToolCheckoutService(
     repository,
@@ -93,6 +113,15 @@ describe('tool checkout routes', () => {
     const { app } = build();
     expect((await request(app).get('/api/tool-checkouts')).status).toBe(401);
     expect((await request(app).get('/api/tool-checkouts').set('Cookie', cookie(3))).status).toBe(403);
+  });
+
+  it('lists tools that are free to lend to the office only', async () => {
+    const { app, repository } = build();
+    expect((await request(app).get('/api/tools/available')).status).toBe(401);
+    expect((await request(app).get('/api/tools/available').set('Cookie', cookie(3))).status).toBe(403);
+    const response = await request(app).get('/api/tools/available?q=spr').set('Cookie', cookie(2));
+    expect(response.body).toMatchObject({ total: 1, items: [{ code: 'SPR-12', depositAmount: '1000.00' }] });
+    expect(repository.listAvailable).toHaveBeenCalledWith({ page: 1, pageSize: 20, q: 'spr' });
   });
 
   it('guards only its own paths, so operators still reach other modules', async () => {
