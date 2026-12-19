@@ -19,6 +19,12 @@ import { createFuelService } from './modules/fuel/fuel.service.ts';
 import { createJobCardsStore } from './modules/job-cards/job-cards.queries.ts';
 import { createJobCardsService } from './modules/job-cards/job-cards.service.ts';
 import { createRateFinder } from './modules/billing/billing.queries.ts';
+import { createInvoiceQueries } from './modules/billing/invoices.queries.ts';
+import { createInvoiceService } from './modules/billing/invoices.service.ts';
+import { createKhataQueries } from './modules/khata/khata.queries.ts';
+import { createKhataService } from './modules/khata/khata.service.ts';
+import { createPaymentQueries } from './modules/payments/payments.queries.ts';
+import { createPaymentService } from './modules/payments/payments.service.ts';
 import { createToolCheckoutQueries } from './modules/tools/tool-checkouts.queries.ts';
 import { createToolCheckoutService } from './modules/tools/tools.service.ts';
 import { createOutboxStore } from './modules/outbox/outbox.queries.ts';
@@ -46,6 +52,9 @@ const app = createApp({
   secureCookie: process.env.NODE_ENV === 'production',
   findUser: createUserFinder(db),
   loadUser: createUserLoader(db),
+  invoices: createInvoiceService(createInvoiceQueries(db), notify),
+  payments: createPaymentService(createPaymentQueries(db), notify),
+  khata: createKhataService(createKhataQueries(db)),
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,

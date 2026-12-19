@@ -115,6 +115,17 @@ const MESSAGES: Record<string, Mapped> = {
     message: 'A scheduled service needs a service block on the machine calendar',
     code: 'SERVICE_NEEDS_BLOCK',
   },
+  invoice_check: {
+    message: 'The invoice due date cannot be before it was issued',
+    code: 'BAD_DUE_DATE',
+    field: 'dueOn',
+  },
+  upi_has_reference: { message: 'Enter the UPI reference', code: 'UPI_REFERENCE', field: 'reference' },
+  payment_farmer_id_fkey: {
+    message: 'Choose a farmer from the list',
+    code: 'UNKNOWN_FARMER',
+    field: 'farmerId',
+  },
   farmer_phone_key: {
     message: 'A farmer with this phone number already exists',
     code: 'PHONE_TAKEN',
