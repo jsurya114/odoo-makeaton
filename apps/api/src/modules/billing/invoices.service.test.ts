@@ -32,6 +32,18 @@ describe('invoice service', () => {
     expect(notify).toHaveBeenCalledWith({ name: 'invoice.created', data: { invoiceId: 8, farmerId: 4 } });
   });
 
+  it('returns the saved invoice when the announcement fails, so nobody saves it twice', async () => {
+    const repository = { create: vi.fn(async () => invoice), get: vi.fn(), list: vi.fn() };
+    const service = createInvoiceService(repository, async () => {
+      throw new Error('connection lost');
+    });
+
+    await expect(service.create({ farmerId: 4, jobCardIds: [2], dueOn: '2026-12-26' }, 1)).resolves.toEqual(
+      invoice,
+    );
+    expect(repository.create).toHaveBeenCalledTimes(1);
+  });
+
   it('returns not found for an unknown invoice', async () => {
     const service = createInvoiceService(
       { create: vi.fn(), get: vi.fn(async () => undefined), list: vi.fn() },

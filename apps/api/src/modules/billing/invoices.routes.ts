@@ -1,7 +1,7 @@
 // Invoice routes validate HTTP input and delegate bill rules to the billing service.
 
 import type { InvoiceCreateInput, InvoiceListQuery } from '@dharti/shared';
-import { invoiceCreateSchema, invoiceIdParamsSchema, invoiceListQuerySchema } from '@dharti/shared';
+import { idParamSchema, invoiceCreateSchema, invoiceListQuerySchema } from '@dharti/shared';
 import { Router } from 'express';
 import type { UserLoader } from '../../middleware/auth.ts';
 import { requireAuth, requireRole } from '../../middleware/auth.ts';
@@ -42,7 +42,7 @@ export function billingRouter({ service, loadUser, secret }: BillingRouterOption
     '/invoices/:id/print',
     authenticated,
     staffOnly,
-    validate(invoiceIdParamsSchema, 'params'),
+    validate(idParamSchema, 'params'),
     async (req, res) => {
       const { id } = req.validated?.params as { id: number };
       res.type('html').send(renderInvoice(await service.get(id)));
@@ -53,7 +53,7 @@ export function billingRouter({ service, loadUser, secret }: BillingRouterOption
     '/invoices/:id',
     authenticated,
     staffOnly,
-    validate(invoiceIdParamsSchema, 'params'),
+    validate(idParamSchema, 'params'),
     async (req, res) => {
       const { id } = req.validated?.params as { id: number };
       res.json(await service.get(id));

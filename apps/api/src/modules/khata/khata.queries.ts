@@ -24,10 +24,10 @@ function selectBalances(db: Kysely<Database>) {
     'fb.full_name as fullName',
     'fb.phone as phone',
     'fb.village_id as villageId',
-    // The view returns a bare 0 for a farmer with no bills; the API always sends two decimals.
-    sql<string>`fb.total_billed::numeric(12,2)::text`.as('totalBilled'),
-    sql<string>`fb.total_paid::numeric(12,2)::text`.as('totalPaid'),
-    sql<string>`fb.balance_due::numeric(12,2)::text`.as('balanceDue'),
+    // round() always sends two decimals. A numeric(12,2) cast would fail on a total larger than one amount.
+    sql<string>`round(fb.total_billed, 2)::text`.as('totalBilled'),
+    sql<string>`round(fb.total_paid, 2)::text`.as('totalPaid'),
+    sql<string>`round(fb.balance_due, 2)::text`.as('balanceDue'),
     sql<string | null>`fb.oldest_due_on::text`.as('oldestDueOn'),
   ]);
 }

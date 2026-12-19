@@ -1,6 +1,7 @@
 // Payment records represent receipts against a farmer's overall khata balance.
 
 import type { PaymentCreateInput, PaymentListQuery } from '@dharti/shared';
+import { announce, type Notifier } from '../../lib/announce.ts';
 import type { PaymentCursorPage, PaymentRecord } from './payments.queries.ts';
 
 export interface PaymentRepository {
@@ -10,14 +11,14 @@ export interface PaymentRepository {
 
 export type PaymentService = ReturnType<typeof createPaymentService>;
 
-export function createPaymentService(
-  repository: PaymentRepository,
-  notify: (event: { name: string; data: unknown }) => Promise<void>,
-) {
+export function createPaymentService(repository: PaymentRepository, notify: Notifier) {
   return {
     async record(input: PaymentCreateInput, receivedBy: number): Promise<PaymentRecord> {
       const payment = await repository.create(input, receivedBy);
-      await notify({ name: 'payment.recorded', data: { paymentId: payment.id, farmerId: payment.farmerId } });
+      await announce(notify, {
+        name: 'payment.recorded',
+        data: { paymentId: payment.id, farmerId: payment.farmerId },
+      });
       return payment;
     },
 

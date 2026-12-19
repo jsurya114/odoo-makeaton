@@ -2,11 +2,8 @@
 
 import { z } from 'zod';
 import { cursorQuerySchema, listQuerySchema } from '../pagination.ts';
+import { idSchema } from './common.ts';
 
-const idSchema = z.preprocess(
-  (value) => (typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value),
-  z.number().int().positive(),
-);
 const moneySchema = z
   .string()
   .regex(/^(?:0|[1-9]\d{0,9})(?:\.\d{1,2})?$/, 'Enter an amount with up to 2 decimals')
@@ -31,8 +28,6 @@ export const invoiceCreateSchema = z.object({
 export const invoiceListQuerySchema = listQuerySchema.extend({
   farmerId: idSchema.optional(),
 });
-
-export const invoiceIdParamsSchema = z.object({ id: idSchema });
 
 export const paymentCreateSchema = z
   .object({
