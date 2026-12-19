@@ -15,8 +15,9 @@
 --   * phones 9000000001-03 and 9000000010-11, and sprayer SPR-01, are never used;
 --   * today's queued bookings are inserted first: the checks write a job card
 --     for (SELECT min(id) FROM booking), so that booking must have none;
---   * TR-03 and TR-05 have no open jobs: the checks expect exact hours left;
---   * no machine works from 18 to 30 June or on 20 October (check dates).
+--   * TR-03, TR-05 and TR-06 have no open jobs: the checks expect exact hours
+--     left or planned;
+--   * no machine works from 18 June to 1 July or on 20 October (check dates).
 --
 -- CH-01 and CH-02 start 80 hours past their service (reference seed), so
 -- migration 0003 refuses any new calendar block for them. Their harvest jobs
@@ -300,7 +301,7 @@ SELECT 25 + x.i, 59 + x.i, x.service_code, 'scheduled', pg_temp.demo_today() + 1
 FROM (VALUES
     (1, 'tractor_rotavator', 'TR-01', 'RV-01', '9000000030', TIME '06:00', 30, 2.5),
     (2, 'tractor_rotavator', 'TR-04', 'RV-04', '9000000033', TIME '07:00', 30, 3.0),
-    (3, 'seed_drill',        'TR-06', 'SD-03', '9000000035', TIME '06:30', 30, NULL),
+    (3, 'seed_drill',        'TR-07', 'SD-03', '9000000036', TIME '06:30', 30, NULL),
     (4, 'tractor_rotavator', 'TR-08', 'RV-08', '9000000037', TIME '06:00', 30, 3.0)
 ) AS x(i, service_code, machine_code, implement_code, operator_phone, start_time, travel, hours)
 UNION ALL
@@ -383,7 +384,7 @@ SELECT b.queue_override_by, 'booking.queue_override', 'booking', b.id,
 FROM booking b WHERE b.queue_priority > 0;
 
 -- =====================================================================
--- Last season: sowing in July, soybean harvest in October with straw reaper
+-- Last season: sowing from 2 July, soybean harvest in October with straw reaper
 -- follow-ups, and wheat sowing from 10 November to 15 December.
 -- =====================================================================
 CREATE TEMP TABLE demo_job ON COMMIT DROP AS
@@ -393,7 +394,7 @@ WITH slot AS MATERIALIZED (
            CASE WHEN t <= 5 AND random() < 0.4 THEN 'seed_drill' ELSE 'tractor_rotavator' END AS service_code,
            random() AS r_farmer, random() AS r_size, random() AS r_travel, random() AS r_stuck,
            random() AS r_outcome, random() AS r_channel, random() AS r_lead
-    FROM generate_series(DATE '2026-07-01', DATE '2026-12-15', interval '1 day') AS d
+    FROM generate_series(DATE '2026-07-02', DATE '2026-12-15', interval '1 day') AS d
     CROSS JOIN generate_series(1, 8) AS t
     WHERE (d < DATE '2026-08-01' OR d >= DATE '2026-11-10') AND random() < 0.55
     UNION ALL
@@ -420,7 +421,9 @@ SELECT row_number() OVER (ORDER BY day, service_code, unit) AS job_no,
        CASE service_code WHEN 'tractor_rotavator' THEN 'RV-' || lpad(unit::text, 2, '0')
                          WHEN 'seed_drill'        THEN 'SD-' || lpad(unit::text, 2, '0') END AS implement_code,
        '90000000' || CASE WHEN service_code = 'combine_harvester' THEN 37 + unit ELSE 29 + unit END AS operator_phone,
-       (15 + floor(r_travel * 4) * 10)::smallint AS travel_minutes,
+       -- Drives of 15, 30 or 45 minutes are whole quarters of an hour, so a block's work
+       -- hours equal the hours worked exactly and leave nothing planned.
+       (15 + floor(r_travel * 3) * 15)::smallint AS travel_minutes,
        CASE WHEN r_stuck < 0.06 AND meter_hours >= 2 THEN 60
             WHEN r_stuck < 0.10 AND meter_hours >= 1.5 THEN 30 ELSE 0 END::smallint AS downtime_minutes,
        CASE WHEN r_outcome >= 0.98 THEN 'cancelled'
@@ -445,7 +448,9 @@ SELECT (SELECT max(job_no) FROM demo_job) + row_number() OVER (ORDER BY h.job_no
 FROM demo_job h
 WHERE h.service_code = 'combine_harvester' AND h.outcome = 'confirmed' AND h.r_outcome < 0.6;
 
--- Times: depart at about 06:00, drive, work, then 15 minutes to pack up.
+-- Times: depart at about 06:00, drive, then work. A block is exactly the drive plus the
+-- metered work: migration 0004 counts a block's work hours minus the hours worked, so
+-- any extra minutes would stay booked against the machine's service.
 UPDATE demo_job SET
     queued_at   = pg_temp.demo_at(day - lead_days, TIME '07:00') + job_no * interval '53 seconds',
     block_start = pg_temp.demo_at(day, TIME '06:00') + unit * interval '7 minutes',
@@ -454,8 +459,7 @@ UPDATE demo_job SET
     ended_at    = pg_temp.demo_at(day, TIME '06:00') + unit * interval '7 minutes'
                   + travel_minutes * interval '1 minute' + meter_hours * interval '1 hour',
     block_end   = pg_temp.demo_at(day, TIME '06:00') + unit * interval '7 minutes'
-                  + travel_minutes * interval '1 minute' + meter_hours * interval '1 hour'
-                  + interval '15 minutes';
+                  + travel_minutes * interval '1 minute' + meter_hours * interval '1 hour';
 
 -- Meter readings run up to each engine's meter today (TR 1200, CH 900), so the
 -- history and the reference seed tell the same story.
@@ -533,8 +537,17 @@ ORDER BY j.job_no;
 UPDATE demo_job j SET booking_id = b.id
 FROM booking b WHERE b.queued_at = j.queued_at AND b.farmer_id = j.farmer_id AND j.booking_id IS NULL;
 
--- Job cards before calendar blocks: a block whose job card has its end reading no
--- longer counts against the machine's service budget (migration 0003).
+-- Each job card adds its hours to the machine's meter (migration 0004). Wind each
+-- meter back by the hours its history adds, so the cards bring it back to the
+-- reference reading instead of past it.
+UPDATE machine m
+SET engine_hours = m.engine_hours - h.hours
+FROM (SELECT machine_code, sum(meter_hours) AS hours
+      FROM demo_job WHERE outcome <> 'cancelled' GROUP BY machine_code) AS h
+WHERE h.machine_code = m.code;
+
+-- Job cards before calendar blocks: hours already worked on a booking no longer
+-- count against the machine's service budget.
 INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end,
                       downtime_minutes, downtime_reason, area_covered_acres, finished_field_photo_path,
                       farmer_confirmed_at, farmer_dispute_note)
