@@ -24,10 +24,11 @@ export function Pagination({
   return (
     <nav
       aria-label={navigationLabel}
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3"
+      className="mt-3 flex flex-wrap items-center justify-between gap-3 px-1 py-2"
     >
       <button
-        className="min-h-11 rounded-lg px-3 text-sm font-medium text-brand-700 disabled:opacity-40"
+        type="button"
+        className="min-h-11 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-brand-700 transition hover:bg-brand-50 disabled:opacity-40"
         disabled={page <= 1}
         onClick={() => onPageChange(page - 1)}
       >
@@ -37,7 +38,8 @@ export function Pagination({
         {pageLabel}
       </span>
       <button
-        className="min-h-11 rounded-lg px-3 text-sm font-medium text-brand-700 disabled:opacity-40"
+        type="button"
+        className="min-h-11 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-brand-700 transition hover:bg-brand-50 disabled:opacity-40"
         disabled={page >= pages}
         onClick={() => onPageChange(page + 1)}
       >

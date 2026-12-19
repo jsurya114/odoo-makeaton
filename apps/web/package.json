@@ -15,10 +15,11 @@
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-query": "^5.90.12",
     "i18next": "^26.3.4",
+    "lucide-react": "^1.94.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
-    "react-i18next": "^16.5.0",
     "react-hook-form": "^7.67.0",
+    "react-i18next": "^16.5.0",
     "react-router-dom": "^7.10.1",
     "tailwindcss": "^4.1.18"
   },

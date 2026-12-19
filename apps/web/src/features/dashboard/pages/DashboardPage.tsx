@@ -3,10 +3,12 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
+import { ChartColumn } from 'lucide-react';
 import { DASHBOARD_PERIODS, formatDate, type DashboardPeriod, type DashboardRange } from '@dharti/shared';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { SelectField } from '../../../components/common/SelectField';
 import { ApiError } from '../../../lib/api-client';
+import { ui } from '../../../lib/ui';
 import { MachineTable } from '../components/MachineTable';
 import { SummaryCards } from '../components/SummaryCards';
 import { VillageDuesTable } from '../components/VillageDuesTable';
@@ -57,7 +59,11 @@ export function DashboardPage() {
   const range = data?.range;
   return (
     <section className="grid gap-8">
-      <PageHeader title={t('dashboard.title')} description={range ? describe(range) : undefined} />
+      <PageHeader
+        title={t('dashboard.title')}
+        description={range ? describe(range) : undefined}
+        icon={ChartColumn}
+      />
       <div className="grid items-end gap-4 sm:grid-cols-2 lg:max-w-2xl">
         <SelectField
           label={t('dashboard.period')}
@@ -85,11 +91,7 @@ export function DashboardPage() {
       {summary.error && (
         <div role="alert" className="grid justify-items-start gap-3 text-sm text-danger">
           <p>{summary.error instanceof ApiError ? summary.error.message : t('common.error')}</p>
-          <button
-            type="button"
-            className="min-h-11 rounded-lg border border-line bg-surface px-4 font-medium text-ink"
-            onClick={() => void summary.refetch()}
-          >
+          <button type="button" className={ui.secondary} onClick={() => void summary.refetch()}>
             {t('common.retry')}
           </button>
         </div>

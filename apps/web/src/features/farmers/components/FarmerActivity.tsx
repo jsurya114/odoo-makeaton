@@ -15,8 +15,11 @@ export function FarmerActivity({ profile }: { profile: FarmerProfile }) {
   const { t } = useTranslation();
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <section aria-labelledby="bookings-title" className="rounded-card border border-line bg-surface p-6">
-        <h2 id="bookings-title" className="mb-4 text-lg font-semibold">
+      <section
+        aria-labelledby="bookings-title"
+        className="rounded-card border border-line bg-surface shadow-card p-6"
+      >
+        <h2 id="bookings-title" className="mb-4 text-lg font-bold">
           {t('farmers.bookings', { count: profile.bookings.total })}
         </h2>
         {profile.bookings.recent.length === 0 ? (
@@ -42,8 +45,11 @@ export function FarmerActivity({ profile }: { profile: FarmerProfile }) {
           </ul>
         )}
       </section>
-      <section aria-labelledby="tools-title" className="rounded-card border border-line bg-surface p-6">
-        <h2 id="tools-title" className="mb-4 text-lg font-semibold">
+      <section
+        aria-labelledby="tools-title"
+        className="rounded-card border border-line bg-surface shadow-card p-6"
+      >
+        <h2 id="tools-title" className="mb-4 text-lg font-bold">
           {t('farmers.toolsOut')}
         </h2>
         {profile.toolsOut.length === 0 ? (
