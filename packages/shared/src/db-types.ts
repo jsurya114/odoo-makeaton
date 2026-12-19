@@ -306,6 +306,14 @@ export interface JobCardBillable {
   quoted_rate: Numeric | null;
 }
 
+export interface JobCardPhoto {
+  id: Generated<Int8>;
+  job_card_id: Int8;
+  photo_path: string;
+  taken_at: Generated<Timestamp>;
+  uploaded_by: Int8;
+}
+
 export interface Machine {
   code: string;
   engine_hours: Generated<Numeric>;
@@ -666,6 +674,7 @@ export interface DB {
   invoice_line: InvoiceLine;
   job_card: JobCard;
   job_card_billable: JobCardBillable;
+  job_card_photo: JobCardPhoto;
   machine: Machine;
   machine_diesel_check: MachineDieselCheck;
   machine_loan: MachineLoan;

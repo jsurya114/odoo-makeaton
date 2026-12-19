@@ -1089,4 +1089,10 @@ ORDER BY br.received_at;
 INSERT INTO report_share (report, created_by, created_at, expires_at)
 SELECT 'owner_summary', pg_temp.demo_user('9000000020'), now(), now() + interval '7 days';
 
+-- Each demo job card's finished-field photo is also its first row in job_card_photo (migration 0008).
+INSERT INTO job_card_photo (job_card_id, photo_path, taken_at, uploaded_by)
+SELECT id, finished_field_photo_path, coalesce(ended_at, started_at), operator_id
+FROM job_card
+WHERE finished_field_photo_path IS NOT NULL;
+
 COMMIT;

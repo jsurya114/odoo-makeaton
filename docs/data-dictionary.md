@@ -24,7 +24,7 @@ This document lists every table, column, rule and index in the database. It is *
 
 ## Contents
 
-- [Summary](#summary): 35 tables, 12 views, 21 enumerated types
+- [Summary](#summary): 36 tables, 12 views, 21 enumerated types
 - [People and places](#people-and-places)
 - [Requests, bookings and seasons](#requests-bookings-and-seasons)
 - [Fleet, services and rates](#fleet-services-and-rates)
@@ -47,7 +47,7 @@ This document lists every table, column, rule and index in the database. It is *
 | Requests, bookings and seasons | [season](#season), [booking_request](#booking-request), [booking](#booking) |
 | Fleet, services and rates | [machine_type](#machine-type), [machine](#machine), [rental_service](#rental-service), [service_requirement](#service-requirement), [rate_card](#rate-card) |
 | Scheduling | [machine_schedule](#machine-schedule), [operator_schedule](#operator-schedule) |
-| Field work | [job_card](#job-card), [fuel_log](#fuel-log), [field_cash](#field-cash) |
+| Field work | [job_card](#job-card), [fuel_log](#fuel-log), [job_card_photo](#job-card-photo), [field_cash](#field-cash) |
 | Tools | [tool](#tool), [tool_checkout](#tool-checkout) |
 | Maintenance and parts | [maintenance_event](#maintenance-event), [spare_part](#spare-part), [spare_part_movement](#spare-part-movement) |
 | Billing and payments | [invoice](#invoice), [invoice_line](#invoice-line), [payment](#payment) |
@@ -529,9 +529,8 @@ The operator's record of one job: start and end meter readings, stuck time, area
 |---|---|---|
 | `confirm_after_dispute` | Check | `CHECK (((farmer_disputed_at IS NULL) OR (farmer_confirmed_at IS NULL) OR (farmer_confirmed_at > farmer_disputed_at)))` |
 | `confirm_needs_evidence` | Check | `CHECK (((farmer_confirmed_at IS NULL) OR ((ended_at IS NOT NULL) AND (hour_meter_end IS NOT NULL) AND (finished_field_photo_path IS NOT NULL))))` |
-| `dispute_is_explained` | Check | `CHECK (((farmer_disputed_at IS NULL) OR ((farmer_dispute_note IS NOT NULL) AND (length(TRIM(BOTH FROM farmer_dispute_note)) > 0))))` |
-| `dispute_needs_finished_job` | Check | `CHECK (((farmer_disputed_at IS NULL) OR (ended_at IS NOT NULL)))` |
 | `dispute_after_job_finished` | Check | `CHECK (((farmer_disputed_at IS NULL) OR ((ended_at IS NOT NULL) AND (farmer_disputed_at >= ended_at))))` |
+| `dispute_is_explained` | Check | `CHECK ((((farmer_disputed_at IS NULL) AND (farmer_dispute_note IS NULL)) OR ((farmer_disputed_at IS NOT NULL) AND (farmer_dispute_note IS NOT NULL) AND (length(TRIM(BOTH FROM farmer_dispute_note)) > 0))))` |
 | `downtime_is_explained` | Check | `CHECK (((downtime_minutes = 0) OR ((downtime_reason IS NOT NULL) AND (length(TRIM(BOTH FROM downtime_reason)) > 0))))` |
 | `downtime_within_meter` | Check | `CHECK (((hour_meter_end IS NULL) OR ((downtime_minutes)::numeric <= ((hour_meter_end - hour_meter_start) * (60)::numeric))))` |
 | `job_card_area_covered_acres_check` | Check | `CHECK ((area_covered_acres > (0)::numeric))` |
@@ -586,6 +585,30 @@ A diesel fill for a machine, optionally tied to a job.
 | Name | Definition |
 |---|---|
 | `fuel_log_machine_idx` | `USING btree (machine_id, filled_at)` |
+
+### job_card_photo
+
+One photo of the finished field for a job card (up to 10 per card), with who took it and when. The first one is also kept on the job card as its evidence.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | `bigint` | NOT NULL | `generated always` | PK |
+| `job_card_id` | `bigint` | NOT NULL |  | FK → job_card.id |
+| `photo_path` | `text` | NOT NULL |  | Unique |
+| `taken_at` | `timestamp with time zone` | NOT NULL | `now()` |  |
+| `uploaded_by` | `bigint` | NOT NULL |  | FK → app_user.id |
+
+**Rules**
+
+| Name | Kind | Definition |
+|---|---|---|
+| `job_card_photo_photo_path_check` | Check | `CHECK ((length(TRIM(BOTH FROM photo_path)) > 0))` |
+
+**Indexes**
+
+| Name | Definition |
+|---|---|
+| `job_card_photo_card_idx` | `USING btree (job_card_id, id)` |
 
 ### field_cash
 
@@ -1060,7 +1083,7 @@ Views calculate values from the tables, so balances, stock and profit are never 
 | `booking_queue` | Queue position per service: priority first, then the time the farmer first asked. | `booking_id`, `rental_service_id`, `queue_position`, `farmer_id`, `village_id`, `preferred_date`, `queued_at`, `queue_priority`, `queue_override_reason` |
 | `dues_by_village` | Farmers who owe money, summed by village. | `village_id`, `village_name`, `farmers_owing`, `amount_owed` |
 | `farmer_balance` | Billed total minus payments for each farmer. Voided invoices are ignored. | `farmer_id`, `full_name`, `phone`, `village_id`, `total_billed`, `total_paid`, `balance_due`, `oldest_due_on` |
-| `job_card_billable` | The quantity and amount to bill for each confirmed job. Stuck time is taken off hourly jobs; the amount is never below the booking's minimum charge. | `job_card_id`, `booking_id`, `farmer_id`, `billing_unit`, `quoted_rate`, `meter_hours`, `downtime_hours`, `billable_quantity`, `minimum_charge`, `billable_amount` |
+| `job_card_billable` | The quantity and amount to bill for each confirmed job. Stuck time is taken off hourly jobs; the amount is never below the booking's minimum charge. | `job_card_id`, `booking_id`, `farmer_id`, `billing_unit`, `quoted_rate`, `meter_hours`, `downtime_hours`, `billable_quantity`, `minimum_charge`, `minimum_charge_adjustment`, `billable_amount` |
 | `machine_diesel_check` | Weekly diesel per machine against meter hours, to spot unusual consumption. | `machine_id`, `code`, `week_starting`, `litres_filled`, `engine_hours_between_fills`, `litres_per_hour` |
 | `machine_profit` | Income, running costs, profit and meter hours for each machine. | `machine_id`, `code`, `income`, `diesel_cost`, `repair_cost`, `other_cost`, `profit`, `hours_worked` |
 | `machine_service_budget` | Engine hours left before service for each engine machine, counting hours already booked (migration 0003). | `machine_id`, `code`, `service_interval_hours`, `hours_since_service`, `planned_hours`, `hours_left` |
@@ -1308,6 +1331,7 @@ Rules that a plain constraint cannot express live in functions and triggers, so 
 | `int8_dist` | `bigint, bigint` | `bigint` |
 | `interval_dist` | `interval, interval` | `interval` |
 | `machine_planned_engine_hours` | `p_machine_id integer, p_exclude_block_id bigint` | `numeric` |
+| `machine_profit_between` | `from_on date, until_on date` | `TABLE(machine_id integer, code text, income numeric, diesel_cost numeric, repair_cost numeric, other_cost numeric, profit numeric, hours_worked numeric, booked_hours numeric, jobs integer)` |
 | `oid_dist` | `oid, oid` | `oid` |
 | `refuse_delete_of_counted_job_card` |  | `trigger` |
 | `release_calendar_of_cancelled_booking` |  | `trigger` |
