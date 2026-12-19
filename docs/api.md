@@ -29,11 +29,11 @@ Create a session for an active staff account. **Auth:** none. Refs: issue #15.
 
 **Request**
 
-Staff accounts send `{ "phone": "9000000001", "password": "…" }`. Operators send `{ "phone": "9000000001", "pin": "…" }`. The client does not send a role; the server loads it from the account record.
+Validate the body with `authLoginSchema` from `packages/shared`. Staff accounts send `{ "phone": "9000000001", "password": "…" }`. Operators send `{ "phone": "9000000001", "pin": "…" }`. The client does not send a role; the server loads it from the account record.
 
 **Response `200`:** `{ "user": { "id": "1", "fullName": "…", "role": "office" } }` and an httpOnly, SameSite=Lax session cookie.
 
-**Errors:** `400` invalid credentials fields · `401` credentials not accepted · `429` too many attempts
+**Errors:** `400` malformed phone or missing credential (`fields`) · `401` credentials not accepted · `429` too many attempts
 
 ### GET /auth/me
 

@@ -1,10 +1,10 @@
 // Auth query and mutation helpers keep session state in TanStack Query and the httpOnly cookie.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { AuthLoginInput, UserRole } from '@dharti/shared';
 import { getJson, postJson } from '../../lib/api-client';
 
-export type UserRole = 'owner' | 'office' | 'operator' | 'mechanic';
+export type { UserRole } from '@dharti/shared';
 export type AuthUser = { id: string; fullName: string; role: UserRole };
-export type LoginCredentials = { phone: string; password: string } | { phone: string; pin: string };
 type AuthResponse = { user: AuthUser };
 
 export const authKeys = {
@@ -16,7 +16,7 @@ async function fetchCurrentUser() {
   return getJson<AuthResponse>('/auth/me');
 }
 
-async function createSession(credentials: LoginCredentials) {
+async function createSession(credentials: AuthLoginInput) {
   return postJson<AuthResponse>('/auth/login', credentials);
 }
 

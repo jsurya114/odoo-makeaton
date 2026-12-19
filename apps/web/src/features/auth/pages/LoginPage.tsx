@@ -1,9 +1,12 @@
 // Authentication entry screen posts credentials to the API and never stores tokens in the browser.
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useForm } from 'react-hook-form';
+import { authLoginSchema, type AuthLoginInput, type UserRole } from '@dharti/shared';
 import { FormField } from '../../../components/common/FormField';
-import { useLogin, type UserRole } from '../auth.api';
+import { useLogin } from '../auth.api';
 
 export function LoginPage() {
   const { t, i18n } = useTranslation();
@@ -11,32 +14,29 @@ export function LoginPage() {
   const login = useLogin();
   const [role, setRole] = useState<UserRole>('office');
   const [error, setError] = useState<string | null>(null);
-  const [phoneError, setPhoneError] = useState<string | undefined>();
-  const [secretError, setSecretError] = useState<string | undefined>();
   const [isSubmitting, setSubmitting] = useState(false);
+  const form = useForm<AuthLoginInput>({
+    resolver: zodResolver(authLoginSchema),
+    defaultValues: { phone: '', password: '' },
+  });
+  const phoneField = form.register('phone');
+  const { ref: phoneRef, ...phoneInput } = phoneField;
+  const credentialField = role === 'operator' ? form.register('pin') : form.register('password');
+  const { ref: credentialRef, ...credentialInput } = credentialField;
+  const hasCredentialError =
+    role === 'operator'
+      ? 'pin' in form.formState.errors && Boolean(form.formState.errors.pin)
+      : 'password' in form.formState.errors && Boolean(form.formState.errors.password);
 
   useEffect(() => {
     document.title = `${t('auth.title')} · ${t('app.name')}`;
   }, [t, i18n.resolvedLanguage]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleSubmit(credentials: AuthLoginInput) {
     setError(null);
-    const formData = new FormData(event.currentTarget);
-    const phone = String(formData.get('phone') ?? '').trim();
-    const secret = String(formData.get('secret') ?? '');
-
-    const hasValidPhone = /^[6-9]\d{9}$/.test(phone);
-    const hasValidSecret = role === 'operator' ? /^\d{4,6}$/.test(secret) : secret.length >= 8;
-    setPhoneError(hasValidPhone ? undefined : t('auth.phoneError'));
-    setSecretError(
-      hasValidSecret ? undefined : t(role === 'operator' ? 'auth.pinError' : 'auth.passwordError'),
-    );
-    if (!hasValidPhone || !hasValidSecret) return;
-
     setSubmitting(true);
     try {
-      await login.mutateAsync(role === 'operator' ? { phone, pin: secret } : { phone, password: secret });
+      await login.mutateAsync(credentials);
       navigate('/', { replace: true });
     } catch {
       setError(t('auth.signInError'));
@@ -58,7 +58,7 @@ export function LoginPage() {
           <h1 className="text-2xl font-semibold">{t('auth.title')}</h1>
           <p className="mt-2 text-sm text-muted">{t('auth.subtitle')}</p>
         </div>
-        <form className="grid gap-5" noValidate onSubmit={handleSubmit}>
+        <form className="grid gap-5" noValidate onSubmit={form.handleSubmit(handleSubmit)}>
           <div className="grid gap-2">
             <label className="text-sm font-medium" htmlFor="role">
               {t('auth.role')}
@@ -66,7 +66,12 @@ export function LoginPage() {
             <select
               id="role"
               value={role}
-              onChange={(event) => setRole(event.target.value as UserRole)}
+              onChange={(event) => {
+                const nextRole = event.target.value as UserRole;
+                const phone = form.getValues('phone');
+                setRole(nextRole);
+                form.reset(nextRole === 'operator' ? { phone, pin: '' } : { phone, password: '' });
+              }}
               className="min-h-12 rounded-lg border border-line bg-surface px-4 text-base"
             >
               {(['office', 'owner', 'operator', 'mechanic'] as const).map((item) => (
@@ -77,22 +82,26 @@ export function LoginPage() {
             </select>
           </div>
           <FormField
-            name="phone"
+            {...phoneInput}
+            inputRef={phoneRef}
             type="tel"
             inputMode="numeric"
             autoComplete="username"
             required
             maxLength={10}
             label={t('auth.phone')}
-            error={phoneError}
+            error={form.formState.errors.phone && t('auth.phoneError')}
           />
           <FormField
-            name="secret"
+            {...credentialInput}
+            inputRef={credentialRef}
             type="password"
             autoComplete="current-password"
             required
             label={t(role === 'operator' ? 'auth.pin' : 'auth.password')}
-            error={secretError}
+            error={
+              hasCredentialError ? t(role === 'operator' ? 'auth.pinError' : 'auth.passwordError') : undefined
+            }
           />
           {error && (
             <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-danger">

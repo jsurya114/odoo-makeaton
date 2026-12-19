@@ -1,5 +1,5 @@
 // Shared labeled form control so field errors and help text stay consistent.
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import type { InputHTMLAttributes, ReactNode, Ref } from 'react';
 
 /** Props for a labeled input with inline hint and error states. */
 type FormFieldProps = InputHTMLAttributes<HTMLInputElement> & {
@@ -7,9 +7,10 @@ type FormFieldProps = InputHTMLAttributes<HTMLInputElement> & {
   error?: string;
   hint?: string;
   endAdornment?: ReactNode;
+  inputRef?: Ref<HTMLInputElement>;
 };
 
-export function FormField({ label, error, hint, id, endAdornment, ...inputProps }: FormFieldProps) {
+export function FormField({ label, error, hint, id, endAdornment, inputRef, ...inputProps }: FormFieldProps) {
   const fieldId = id ?? inputProps.name ?? label.toLowerCase().replace(/\s+/g, '-');
   const messageId = `${fieldId}-message`;
 
@@ -21,6 +22,7 @@ export function FormField({ label, error, hint, id, endAdornment, ...inputProps 
       <div className="relative">
         <input
           {...inputProps}
+          ref={inputRef}
           id={fieldId}
           aria-invalid={Boolean(error)}
           aria-describedby={error || hint ? messageId : undefined}
