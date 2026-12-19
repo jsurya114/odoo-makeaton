@@ -3,7 +3,7 @@
 import { createApp } from './app.ts';
 import { loadConfig } from './lib/config.ts';
 import { createDb } from './lib/db.ts';
-import { publish, startEventListener } from './lib/events.ts';
+import { publish, startEventListener, type Notifier } from './lib/events.ts';
 import { logger } from './lib/logger.ts';
 import { createRateLimiter } from './lib/rate-limit.ts';
 import { createEventHub } from './lib/sse.ts';
@@ -13,11 +13,17 @@ import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
 import { createOutboxStore } from './modules/outbox/outbox.queries.ts';
 import { createOutboxService } from './modules/outbox/outbox.service.ts';
+import { createRequestsStore } from './modules/requests/requests.queries.ts';
+import { createRequestsService } from './modules/requests/requests.service.ts';
 
 const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
 const hub = createEventHub();
 startEventListener(config.DATABASE_URL, hub);
+
+// Every module announces its changes through the same function.
+const notify: Notifier = (event) => publish(db, event);
+const farmers = createFarmersService(createFarmersStore(db), notify);
 
 const app = createApp({
   secret: config.JWT_SECRET,
@@ -27,8 +33,9 @@ const app = createApp({
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
-  farmers: createFarmersService(createFarmersStore(db), (event) => publish(db, event)),
-  outbox: createOutboxService(createOutboxStore(db), (event) => publish(db, event)),
+  farmers,
+  outbox: createOutboxService(createOutboxStore(db), notify),
+  requests: createRequestsService(createRequestsStore(db), farmers, notify),
 });
 
 app.listen(config.PORT, () => {
