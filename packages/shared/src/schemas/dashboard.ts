@@ -130,3 +130,20 @@ export interface SharedReportInfo {
   report: SharedReport;
   expiresAt: string;
 }
+
+/** The parts of the dashboard each report shows. A shared link always covers the season running today. */
+export type SharedPart = 'summary' | 'machines' | 'dues';
+const SHARED_PARTS: Record<SharedReport, readonly SharedPart[]> = {
+  owner_summary: ['summary', 'machines', 'dues'],
+  machine_profit: ['machines'],
+  dues_by_village: ['dues'],
+};
+
+export function sharedReportShows(report: SharedReport, part: SharedPart): boolean {
+  return SHARED_PARTS[report].includes(part);
+}
+
+/** The first answer for a shared link: which report, until when, and the season's totals when it shows them. */
+export interface SharedReportView extends SharedReportInfo {
+  summary: DashboardSummary | null;
+}

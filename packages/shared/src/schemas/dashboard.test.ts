@@ -6,6 +6,7 @@ import {
   dashboardPeriodSchema,
   shareCreateSchema,
   shareTokenParamSchema,
+  sharedReportShows,
 } from './dashboard.ts';
 
 describe('dashboardPeriodSchema', () => {
@@ -54,5 +55,14 @@ describe('shareTokenParamSchema', () => {
       true,
     );
     expect(shareTokenParamSchema.safeParse({ token: '1' }).success).toBe(false);
+  });
+});
+
+describe('sharedReportShows', () => {
+  it('shows the whole dashboard for the owner summary and one table for the others', () => {
+    expect(sharedReportShows('owner_summary', 'dues')).toBe(true);
+    expect(sharedReportShows('machine_profit', 'machines')).toBe(true);
+    expect(sharedReportShows('machine_profit', 'summary')).toBe(false);
+    expect(sharedReportShows('dues_by_village', 'machines')).toBe(false);
   });
 });
