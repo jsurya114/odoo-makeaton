@@ -334,6 +334,24 @@ SELECT pg_temp.expect_error('Travel must fit inside its block', $q$
     SELECT m.id, 'job', (SELECT max(id) FROM booking), '2026-06-30 06:00+05:30', '2026-06-30 07:00+05:30', 90
     FROM machine m WHERE m.code = 'TR-06' $q$, '23514');
 
+-- ---------- Cash collected in the field (0005) ----------
+SELECT pg_temp.expect_error('Field cash must be more than zero', $q$
+    INSERT INTO field_cash (job_card_id, amount, collected_by)
+    SELECT (SELECT max(id) FROM job_card), 0, id FROM app_user WHERE phone = '9000000002' $q$, '23514');
+
+SELECT pg_temp.expect_error('A handover must name who received the cash', $q$
+    INSERT INTO field_cash (job_card_id, amount, collected_by, handed_over_at)
+    SELECT (SELECT max(id) FROM job_card), 500, id, now() FROM app_user WHERE phone = '9000000002' $q$, '23514');
+
+SELECT pg_temp.expect_error('Cash cannot be handed over before it was collected', $q$
+    INSERT INTO field_cash (job_card_id, amount, collected_by, collected_at, handed_over_at, handed_over_to)
+    SELECT (SELECT max(id) FROM job_card), 500, o.id, now(), now() - interval '1 hour', s.id
+    FROM app_user o, app_user s WHERE o.phone = '9000000002' AND s.phone = '9000000001' $q$, '23514');
+
+SELECT pg_temp.expect_ok('Cash collected on site is recorded against the job card', $q$
+    INSERT INTO field_cash (job_card_id, amount, collected_by)
+    SELECT (SELECT max(id) FROM job_card), 500, id FROM app_user WHERE phone = '9000000002' $q$);
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='

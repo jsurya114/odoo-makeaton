@@ -2,26 +2,14 @@
 // by the web forms, so both show the same messages.
 
 import { z } from 'zod';
-import { AREA_UNITS, LANGUAGE_CODES } from '../enums.ts';
+import { AREA_UNITS, LANGUAGE_CODES, type AreaUnit, type LanguageCode } from '../enums.ts';
+import { listQuerySchema } from '../pagination.ts';
+import { idSchema } from './common.ts';
 
 export const PHONE_PATTERN = /^[6-9]\d{9}$/;
 export const MAX_FIELD_ACRES = 500;
 const MAX_ENTERED_AREA = 999_999.99;
 const AREA_PATTERN = /^\d{1,6}(\.\d{1,2})?$/;
-
-const ID_TEXT_PATTERN = /^\d+$/;
-const CHOOSE_FROM_LIST = 'Choose a value from the list';
-
-// Forms and query strings send ids as text, so only digit-only text becomes a number.
-// Booleans, arrays, objects and text such as "1e2" are left as they are for z.number()
-// to refuse, so malformed input can never turn into a real village or group id.
-const idSchema = z.preprocess(
-  (value) => (typeof value === 'string' && ID_TEXT_PATTERN.test(value.trim()) ? Number(value.trim()) : value),
-  z
-    .number({ error: CHOOSE_FROM_LIST })
-    .int({ error: CHOOSE_FROM_LIST })
-    .positive({ error: CHOOSE_FROM_LIST }),
-);
 
 export const phoneSchema = z
   .string({ error: 'Enter a mobile number' })
@@ -69,5 +57,67 @@ export const fieldCreateSchema = z
     path: ['enteredArea'],
   });
 
+// Search (q) matches name, phone and village. Sorting is whitelisted; the API adds id as a tie-breaker.
+export const FARMER_SORTS = ['name', 'newest'] as const;
+
+export const farmerListQuerySchema = listQuerySchema.extend({
+  villageId: idSchema.optional(),
+  sort: z.enum(FARMER_SORTS, { error: 'Sort by name or newest' }).default('name'),
+});
+
 export type FarmerCreateInput = z.infer<typeof farmerCreateSchema>;
 export type FieldCreateInput = z.infer<typeof fieldCreateSchema>;
+export type FarmerListQuery = z.infer<typeof farmerListQuerySchema>;
+
+// What the API returns, so the web's types match the server. Money is a decimal string and area is acres.
+export interface FarmerListItem {
+  id: number;
+  fullName: string;
+  phone: string;
+  villageId: number;
+  villageName: string;
+  villageNameHi: string | null;
+}
+
+/** A village for the pickers on the farmer and field forms. */
+export interface VillageItem {
+  id: number;
+  name: string;
+  nameHi: string | null;
+  districtName: string;
+}
+
+export interface FieldItem {
+  id: number;
+  villageId: number;
+  label: string;
+  areaAcres: string;
+  enteredArea: string;
+  enteredUnit: AreaUnit;
+}
+
+export interface FarmerProfile extends FarmerListItem {
+  preferredLanguage: LanguageCode;
+  groupName: string | null;
+  createdAt: string;
+  fieldCount: number;
+  khata: { totalBilled: string; totalPaid: string; balanceDue: string; oldestDueOn: string | null };
+  bookings: { total: number; recent: FarmerBookingItem[] };
+  toolsOut: FarmerToolOut[];
+}
+
+export interface FarmerBookingItem {
+  id: number;
+  serviceName: string;
+  status: string;
+  preferredDate: string;
+  /** Null for a take-home tool booking, which has no field (booking.field_id is optional in the schema). */
+  fieldLabel: string | null;
+}
+
+export interface FarmerToolOut {
+  checkoutId: number;
+  toolCode: string;
+  checkedOutAt: string;
+  dueBackAt: string | null;
+}
