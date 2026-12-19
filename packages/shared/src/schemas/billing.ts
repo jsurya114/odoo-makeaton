@@ -1,6 +1,7 @@
 // Shared invoice, payment and khata contracts for the API and web workspace.
 
 import { z } from 'zod';
+import { PAYMENT_METHODS } from '../enums.ts';
 import { cursorQuerySchema, listQuerySchema } from '../pagination.ts';
 import { idSchema } from './common.ts';
 
@@ -33,7 +34,7 @@ export const paymentCreateSchema = z
   .object({
     farmerId: idSchema,
     amount: moneySchema,
-    method: z.enum(['cash', 'upi', 'bank_transfer']),
+    method: z.enum(PAYMENT_METHODS),
     reference: z.string().trim().max(100).optional(),
   })
   .refine((payment) => payment.method !== 'upi' || Boolean(payment.reference), {
