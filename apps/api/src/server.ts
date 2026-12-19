@@ -58,6 +58,7 @@ const app = createApp({
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
+  db,
   toolCheckouts,
   farmers,
   outbox: createOutboxService(createOutboxStore(db), notify),
