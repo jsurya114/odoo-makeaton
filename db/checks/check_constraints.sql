@@ -334,7 +334,7 @@ SELECT pg_temp.expect_error('Travel must fit inside its block', $q$
     SELECT m.id, 'job', (SELECT max(id) FROM booking), '2026-06-30 06:00+05:30', '2026-06-30 07:00+05:30', 90
     FROM machine m WHERE m.code = 'TR-06' $q$, '23514');
 
--- ---------- Cash collected in the field (0005) ----------
+-- ---------- Cash collected in the field (migration 0005) ----------
 SELECT pg_temp.expect_error('Field cash must be more than zero', $q$
     INSERT INTO field_cash (job_card_id, amount, collected_by)
     SELECT (SELECT max(id) FROM job_card), 0, id FROM app_user WHERE phone = '9000000002' $q$, '23514');
@@ -352,13 +352,130 @@ SELECT pg_temp.expect_ok('Cash collected on site is recorded against the job car
     INSERT INTO field_cash (job_card_id, amount, collected_by)
     SELECT (SELECT max(id) FROM job_card), 500, id FROM app_user WHERE phone = '9000000002' $q$);
 
+-- ---------- Edge cases from the field (migration 0006) ----------
+SELECT pg_temp.expect_error('Nobody can be given the old mechanic role', $q$
+    INSERT INTO app_user (full_name, phone, role, password_hash)
+    VALUES ('Mechanic Test', '9000000004', 'mechanic', 'test-hash') $q$, '22P02');
+
+SELECT pg_temp.expect_ok('A booking keeps the service''s minimum charge, whatever the caller sends', $q$
+    DO $do$
+    DECLARE v_minimum numeric; v_after_update numeric; v_booking_id bigint;
+            v_service_id integer; v_other_service_id integer;
+    BEGIN
+        INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, preferred_date, queued_at,
+                             quoted_rate, estimated_quantity, created_by, minimum_charge)
+        SELECT farmer_id, field_id, rental_service_id, season_id, '2026-07-03', '2026-07-02 08:00+05:30',
+               quoted_rate, 0.5, created_by, 1
+        FROM booking ORDER BY id LIMIT 1
+        RETURNING id, minimum_charge INTO v_booking_id, v_minimum;
+        IF v_minimum <> (SELECT minimum_charge FROM rental_service WHERE code = 'tractor_rotavator') THEN
+            RAISE EXCEPTION 'minimum % is not the service''s', v_minimum;
+        END IF;
+        SELECT id INTO v_service_id FROM rental_service WHERE code = 'tractor_rotavator';
+        SELECT id INTO v_other_service_id FROM rental_service WHERE id <> v_service_id ORDER BY id LIMIT 1;
+        UPDATE rental_service SET minimum_charge = v_minimum + 25 WHERE id = v_service_id;
+        UPDATE booking SET minimum_charge = 1 WHERE id = v_booking_id;
+        SELECT minimum_charge INTO v_after_update FROM booking WHERE id = v_booking_id;
+        IF v_after_update <> v_minimum THEN
+            RAISE EXCEPTION 'caller changed the booking snapshot to %', v_after_update;
+        END IF;
+        UPDATE rental_service SET minimum_charge = 50 WHERE id = v_other_service_id;
+        UPDATE booking SET rental_service_id = v_other_service_id, minimum_charge = 1 WHERE id = v_booking_id;
+        SELECT minimum_charge INTO v_after_update FROM booking WHERE id = v_booking_id;
+        IF v_after_update <> 50 THEN
+            RAISE EXCEPTION 'service change took snapshot %, expected 50', v_after_update;
+        END IF;
+    END $do$ $q$);
+
+SELECT pg_temp.expect_error('A booking made for the farmer must name who made it', $q$
+    UPDATE booking SET booked_by_phone = '9876543210'
+    WHERE queued_at = '2026-07-02 08:00+05:30' $q$, '23514');
+
+SELECT pg_temp.expect_ok('His son books for him, with his name and phone', $q$
+    UPDATE booking SET booked_by_name = 'Vikas Patel (son)', booked_by_phone = '9876543210'
+    WHERE queued_at = '2026-07-02 08:00+05:30' $q$);
+
+SELECT pg_temp.expect_ok('TR-08 starts the tiny field from the phone, offline', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, hour_meter_start, client_uuid)
+    SELECT b.id, m.id, u.id, '2026-07-03 06:00+05:30', 1200, '6f1c2d3e-0000-4000-8000-000000000001'
+    FROM booking b, machine m, app_user u
+    WHERE b.queued_at = '2026-07-02 08:00+05:30' AND m.code = 'TR-08' AND u.phone = '9000000002' $q$);
+
+SELECT pg_temp.expect_error('The same card synced twice is saved once', $q$
+    UPDATE job_card SET client_uuid = '6f1c2d3e-0000-4000-8000-000000000001'
+    WHERE booking_id = (SELECT min(id) FROM booking) $q$, '23505');
+
+SELECT pg_temp.expect_error('A job still running cannot be disputed', $q$
+    UPDATE job_card SET farmer_disputed_at = '2026-07-03 06:30+05:30', farmer_dispute_note = 'Not started yet'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_ok('The operator finishes at 1200.5 with the field photo', $q$
+    UPDATE job_card SET ended_at = '2026-07-03 06:40+05:30', hour_meter_end = 1200.5,
+                        finished_field_photo_path = 'uploads/job-tiny.jpg'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$);
+
+SELECT pg_temp.expect_error('A dispute needs the farmer''s reason', $q$
+    UPDATE job_card SET farmer_disputed_at = '2026-07-03 06:45+05:30'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_error('A dispute reason cannot hide from the open-dispute index', $q$
+    UPDATE job_card SET farmer_dispute_note = 'Missing timestamp'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_error('A dispute cannot be dated before the job ended', $q$
+    UPDATE job_card SET farmer_disputed_at = '2026-07-03 06:39+05:30',
+                        farmer_dispute_note = 'The meter started early'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_ok('The farmer disputes: the meter ran during the drive', $q$
+    UPDATE job_card SET farmer_disputed_at = '2026-07-03 06:45+05:30',
+                        farmer_dispute_note = 'Meter ran while driving in; only 20 minutes in the field'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$);
+
+SELECT pg_temp.expect_error('A confirmation cannot come before the dispute', $q$
+    UPDATE job_card SET farmer_confirmed_at = '2026-07-03 06:44+05:30'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_ok('Office corrects the reading to 1200.3 and the farmer confirms; the dispute stays as history', $q$
+    UPDATE job_card SET hour_meter_end = 1200.3, farmer_confirmed_at = '2026-07-03 11:00+05:30'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$);
+
+-- A missing reason is refused, not only a blank one (each of these was allowed before 0005).
+SELECT pg_temp.expect_error('Jumping the queue with a name but no reason at all is refused', $q$
+    UPDATE booking SET queue_priority = 5, queue_override_reason = NULL,
+        queue_override_by = (SELECT id FROM app_user WHERE phone = '9000000001')
+    WHERE queued_at = '2026-07-02 08:00+05:30' $q$, '23514');
+
+SELECT pg_temp.expect_error('Cancelling with no reason at all is refused', $q$
+    UPDATE booking SET status = 'cancelled' WHERE queued_at = '2026-07-02 08:00+05:30' $q$, '23514');
+
+SELECT pg_temp.expect_error('Stuck time with no reason at all is refused', $q$
+    UPDATE job_card SET downtime_minutes = 5
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_error('A damage charge with no note at all is refused', $q$
+    UPDATE tool_checkout SET damage_charge = 100, damage_note = NULL
+    WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23514');
+
+SELECT pg_temp.expect_error('Voiding a bill with no reason at all is refused', $q$
+    INSERT INTO invoice (invoice_no, farmer_id, due_on, is_void, created_by)
+    SELECT 'CHECK/VOID/1', id, current_date, true, (SELECT id FROM app_user WHERE phone = '9000000001')
+    FROM farmer WHERE phone = '9000000010' $q$, '23514');
+
+SELECT pg_temp.expect_error('A UPI payment with no reference at all is refused', $q$
+    INSERT INTO payment (farmer_id, amount, method, received_by)
+    SELECT id, 500, 'upi', (SELECT id FROM app_user WHERE phone = '9000000001')
+    FROM farmer WHERE phone = '9000000010' $q$, '23514');
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='
 SELECT CASE WHEN passed THEN 'PASS' ELSE 'FAIL' END AS result, test, detail FROM check_result;
 
-\echo '== Bill follows the job card (expect 3.5 billable hours) =='
-SELECT billing_unit, meter_hours, downtime_hours, billable_quantity, quoted_rate FROM job_card_billable;
+\echo '== Bill follows the job card (expect 3.5 billable hours = ₹3,500; the 0.3-hour tiny field bills the ₹1,000 minimum) =='
+SELECT billing_unit, meter_hours, downtime_hours, billable_quantity, quoted_rate, minimum_charge,
+       minimum_charge_adjustment, billable_amount
+FROM job_card_billable ORDER BY job_card_id;
 
 \echo '== Deposit settlement (expect 3 late days, ₹900 late fee, ₹400 damage, ₹0 refund, ₹300 to khata) =='
 SELECT late_days, late_fee, damage_charge, deposit_amount, refund_due, shortfall_to_khata FROM tool_checkout_settlement;
