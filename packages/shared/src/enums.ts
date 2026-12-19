@@ -9,3 +9,6 @@ export type AreaUnit = (typeof AREA_UNITS)[number];
 
 export const LANGUAGE_CODES = ['hi', 'en'] as const;
 export type LanguageCode = (typeof LANGUAGE_CODES)[number];
+
+export const OUTBOX_STATUSES = ['queued', 'sent', 'failed'] as const;
+export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];

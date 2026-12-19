@@ -13,13 +13,10 @@ import type {
 import { MAX_FIELD_ACRES, createPageResult, toAcres } from '@dharti/shared';
 import { HttpError } from '../../lib/http-error.ts';
 import { logger } from '../../lib/logger.ts';
-import type { LiveEvent } from '../../lib/sse.ts';
+import type { Notifier } from '../../lib/events.ts';
 import type { FarmersStore } from './farmers.queries.ts';
 
 export const FARMER_CHANGED = 'farmer.changed';
-
-/** Sends a live event so open screens refresh. */
-export type Notifier = (event: LiveEvent) => Promise<void>;
 
 type PageParameters = Pick<FarmerListQuery, 'page' | 'pageSize'>;
 
