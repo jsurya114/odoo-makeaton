@@ -9,7 +9,10 @@ import { phoneSchema } from './farmers.ts';
 /** Staff can type these in by hand. The rest come from elsewhere: a missed call has its own route, a group request comes from the sarpanch flow, and a follow-up from a finished harvest. */
 export const MANUAL_REQUEST_CHANNELS = ['call', 'whatsapp_voice', 'walk_in'] as const;
 
-const noteSchema = z.string({ error: 'Write the note as text' }).trim().max(500, { error: 'Keep the note under 500 characters' });
+const noteSchema = z
+  .string({ error: 'Write the note as text' })
+  .trim()
+  .max(500, { error: 'Keep the note under 500 characters' });
 
 export const missedCallSchema = z.object({
   phone: phoneSchema,
@@ -32,7 +35,12 @@ export const requestListQuerySchema = listQuerySchema.extend({
 // A caller we do not know yet needs a name and a village to become a farmer; a known one needs neither.
 export const callBackSchema = z
   .object({
-    fullName: z.string().trim().min(1, { error: 'Enter the farmer’s name' }).max(100, { error: 'Keep the name under 100 characters' }).optional(),
+    fullName: z
+      .string()
+      .trim()
+      .min(1, { error: 'Enter the farmer’s name' })
+      .max(100, { error: 'Keep the name under 100 characters' })
+      .optional(),
     villageId: idSchema.optional(),
   })
   .refine((input) => (input.fullName === undefined) === (input.villageId === undefined), {

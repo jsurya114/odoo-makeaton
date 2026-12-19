@@ -34,7 +34,12 @@ function build(merged = false) {
 const as = (userId: number) => `${AUTH_COOKIE}=${signSession(userId, secret)}`;
 
 describe('who may use the inbox', () => {
-  it.each([[undefined, 401], [3, 403], [1, 200], [2, 200]])('user %s gets %i', async (userId, status) => {
+  it.each([
+    [undefined, 401],
+    [3, 403],
+    [1, 200],
+    [2, 200],
+  ])('user %s gets %i', async (userId, status) => {
     const req = request(build().app).get('/api/requests');
     expect((await (userId ? req.set('Cookie', as(userId)) : req)).status).toBe(status);
   });
@@ -48,7 +53,8 @@ describe('who may use the inbox', () => {
 });
 
 describe('POST /requests/missed-call', () => {
-  const post = (app: ReturnType<typeof build>['app'], body: object) => request(app).post('/api/requests/missed-call').set('Cookie', as(2)).send(body);
+  const post = (app: ReturnType<typeof build>['app'], body: object) =>
+    request(app).post('/api/requests/missed-call').set('Cookie', as(2)).send(body);
 
   it('answers 201 when a new request started', async () => {
     expect((await post(build(false).app, { phone: '9811111111' })).status).toBe(201);
@@ -73,7 +79,10 @@ describe('POST /requests/missed-call', () => {
 
 describe('POST /requests', () => {
   it('refuses a channel staff cannot type in', async () => {
-    const res = await request(build().app).post('/api/requests').set('Cookie', as(2)).send({ channel: 'missed_call', callerPhone: '9811111111' });
+    const res = await request(build().app)
+      .post('/api/requests')
+      .set('Cookie', as(2))
+      .send({ channel: 'missed_call', callerPhone: '9811111111' });
     expect(res.status).toBe(400);
     expect(res.body.fields.channel).toBeDefined();
   });
@@ -82,12 +91,18 @@ describe('POST /requests', () => {
 describe('POST /requests/:id/call-back', () => {
   it('passes the signed-in user, never one from the body', async () => {
     const { app, service } = build();
-    await request(app).post('/api/requests/7/call-back').set('Cookie', as(2)).send({ fullName: 'Ramesh Patel', villageId: 4, userId: 99 });
+    await request(app)
+      .post('/api/requests/7/call-back')
+      .set('Cookie', as(2))
+      .send({ fullName: 'Ramesh Patel', villageId: 4, userId: 99 });
     expect(service.callBack).toHaveBeenCalledWith(7, 2, { fullName: 'Ramesh Patel', villageId: 4 });
   });
 
   it('refuses a name without a village', async () => {
-    const res = await request(build().app).post('/api/requests/7/call-back').set('Cookie', as(2)).send({ fullName: 'Ramesh Patel' });
+    const res = await request(build().app)
+      .post('/api/requests/7/call-back')
+      .set('Cookie', as(2))
+      .send({ fullName: 'Ramesh Patel' });
     expect(res.status).toBe(400);
   });
 });

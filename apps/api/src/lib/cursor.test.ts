@@ -17,10 +17,15 @@ describe('cursors', () => {
   it.each([
     ['text that is not a cursor', 'hello'],
     ['JSON of the wrong shape', Buffer.from('{"a":1}').toString('base64url')],
-    ['an id that is text', Buffer.from(JSON.stringify(['2026-12-19', '42; DROP TABLE farmer'])).toString('base64url')],
+    [
+      'an id that is text',
+      Buffer.from(JSON.stringify(['2026-12-19', '42; DROP TABLE farmer'])).toString('base64url'),
+    ],
     ['a timestamp that is too long', Buffer.from(JSON.stringify(['x'.repeat(41), 1])).toString('base64url')],
   ])('refuse %s with a 400', (_name, cursor) => {
-    expect(() => decodeCursor(cursor)).toThrowError(expect.objectContaining({ status: 400, code: 'BAD_CURSOR' }));
+    expect(() => decodeCursor(cursor)).toThrowError(
+      expect.objectContaining({ status: 400, code: 'BAD_CURSOR' }),
+    );
   });
 });
 

@@ -10,7 +10,11 @@ export interface RateLimiter {
   reset(key: string): void;
 }
 
-export function createRateLimiter(maxTries: number, windowMs: number, now: () => number = Date.now): RateLimiter {
+export function createRateLimiter(
+  maxTries: number,
+  windowMs: number,
+  now: () => number = Date.now,
+): RateLimiter {
   const tries = new Map<string, { count: number; first: number }>();
 
   function current(key: string) {

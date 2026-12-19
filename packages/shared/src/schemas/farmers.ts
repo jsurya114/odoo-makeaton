@@ -52,10 +52,10 @@ export const fieldCreateSchema = z
   })
   // Acres can be checked here; bigha is checked by the service after conversion,
   // because the factor depends on the district.
-  .refine(
-    (field) => field.enteredUnit !== 'acre' || Number(field.enteredArea) <= MAX_FIELD_ACRES,
-    { error: `A field can be at most ${MAX_FIELD_ACRES} acres`, path: ['enteredArea'] },
-  );
+  .refine((field) => field.enteredUnit !== 'acre' || Number(field.enteredArea) <= MAX_FIELD_ACRES, {
+    error: `A field can be at most ${MAX_FIELD_ACRES} acres`,
+    path: ['enteredArea'],
+  });
 
 // Search (q) matches name, phone and village. Sorting is whitelisted; the API adds id as a tie-breaker.
 export const FARMER_SORTS = ['name', 'newest'] as const;
@@ -103,7 +103,8 @@ export interface FarmerBookingItem {
   serviceName: string;
   status: string;
   preferredDate: string;
-  fieldLabel: string;
+  /** Null for a take-home tool booking, which has no field (booking.field_id is optional in the schema). */
+  fieldLabel: string | null;
 }
 
 export interface FarmerToolOut {

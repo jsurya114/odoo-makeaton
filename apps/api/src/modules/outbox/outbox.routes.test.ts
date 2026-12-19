@@ -33,7 +33,12 @@ function build() {
 const as = (userId: number) => `${AUTH_COOKIE}=${signSession(userId, secret)}`;
 
 describe('outbox routes', () => {
-  it.each([[undefined, 401], [3, 403], [1, 200], [2, 200]])('user %s gets %i', async (userId, status) => {
+  it.each([
+    [undefined, 401],
+    [3, 403],
+    [1, 200],
+    [2, 200],
+  ])('user %s gets %i', async (userId, status) => {
     const req = request(build().app).get('/api/outbox');
     expect((await (userId ? req.set('Cookie', as(userId)) : req)).status).toBe(status);
   });

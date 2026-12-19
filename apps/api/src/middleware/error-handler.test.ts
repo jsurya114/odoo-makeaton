@@ -66,20 +66,28 @@ describe('error handler', () => {
   });
 
   it('maps malformed JSON to 400 BAD_JSON, not 500', async () => {
-    const res = await request(createApp()).post('/api/health').set('Content-Type', 'application/json').send('{bad');
+    const res = await request(createApp())
+      .post('/api/health')
+      .set('Content-Type', 'application/json')
+      .send('{bad');
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('BAD_JSON');
   });
 
   it('maps an oversized body to 413 and applies the 100 KB limit', async () => {
     const body = JSON.stringify({ text: 'x'.repeat(150 * 1024) });
-    const res = await request(createApp()).post('/api/health').set('Content-Type', 'application/json').send(body);
+    const res = await request(createApp())
+      .post('/api/health')
+      .set('Content-Type', 'application/json')
+      .send(body);
     expect(res.status).toBe(413);
     expect(res.body.code).toBe('TOO_LARGE');
   });
 
   it('maps the meter checks from the database', async () => {
-    const res = await request(appThatThrows({ code: '23514', constraint: 'meter_within_elapsed_time', message: 'raw' })).get('/boom');
+    const res = await request(
+      appThatThrows({ code: '23514', constraint: 'meter_within_elapsed_time', message: 'raw' }),
+    ).get('/boom');
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('METER_IMPLAUSIBLE');
   });

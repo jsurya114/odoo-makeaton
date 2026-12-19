@@ -21,7 +21,13 @@ export function createUserFinder(db: Kysely<Database>): UserFinder {
       .where('phone', '=', phone)
       .executeTakeFirst();
     return row
-      ? { id: Number(row.id), fullName: row.full_name, role: String(row.role), isActive: row.is_active, passwordHash: row.password_hash }
+      ? {
+          id: Number(row.id),
+          fullName: row.full_name,
+          role: String(row.role),
+          isActive: row.is_active,
+          passwordHash: row.password_hash,
+        }
       : undefined;
   };
 }

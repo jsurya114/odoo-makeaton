@@ -11,6 +11,9 @@ import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
 import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
+import { createRateFinder } from './modules/billing/billing.queries.ts';
+import { createToolCheckoutQueries } from './modules/tools/tool-checkouts.queries.ts';
+import { createToolCheckoutService } from './modules/tools/tools.service.ts';
 import { createOutboxStore } from './modules/outbox/outbox.queries.ts';
 import { createOutboxService } from './modules/outbox/outbox.service.ts';
 import { createRequestsStore } from './modules/requests/requests.queries.ts';
@@ -20,9 +23,9 @@ const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
 const hub = createEventHub();
 startEventListener(config.DATABASE_URL, hub);
-
 // Every module announces its changes through the same function.
 const notify: Notifier = (event) => publish(db, event);
+const toolCheckouts = createToolCheckoutService(createToolCheckoutQueries(db), createRateFinder(db), notify);
 const farmers = createFarmersService(createFarmersStore(db), notify);
 
 const app = createApp({
@@ -33,6 +36,7 @@ const app = createApp({
   limiter: createRateLimiter(5, 15 * 60 * 1000),
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
+  toolCheckouts,
   farmers,
   outbox: createOutboxService(createOutboxStore(db), notify),
   requests: createRequestsService(createRequestsStore(db), farmers, notify),

@@ -10,8 +10,17 @@ const NOW = new Date('2026-12-19T10:00:00.000Z');
 
 function item(overrides: Partial<RequestItem> = {}): RequestItem {
   return {
-    id: 1, channel: 'missed_call', callerPhone: '9811111111', farmerId: null, farmerName: null, serviceName: null,
-    note: null, receivedAt: NOW.toISOString(), status: 'new', handledAt: null, ...overrides,
+    id: 1,
+    channel: 'missed_call',
+    callerPhone: '9811111111',
+    farmerId: null,
+    farmerName: null,
+    serviceName: null,
+    note: null,
+    receivedAt: NOW.toISOString(),
+    status: 'new',
+    handledAt: null,
+    ...overrides,
   };
 }
 
@@ -47,7 +56,11 @@ describe('logMissedCall', () => {
   it('keeps the time the call came in, not the time it was typed', async () => {
     const { store, logged } = fakeStore();
     await build(store).logMissedCall({ phone: '9811111111', calledAt: '2026-12-19T06:30:00+05:30' });
-    expect(logged[0]).toMatchObject({ channel: 'missed_call', callerPhone: '9811111111', receivedAt: new Date('2026-12-19T01:00:00.000Z') });
+    expect(logged[0]).toMatchObject({
+      channel: 'missed_call',
+      callerPhone: '9811111111',
+      receivedAt: new Date('2026-12-19T01:00:00.000Z'),
+    });
   });
 
   it('means now when no time is given', async () => {
@@ -57,17 +70,25 @@ describe('logMissedCall', () => {
   });
 
   it('allows a phone clock that is a few minutes ahead', async () => {
-    await expect(build(fakeStore().store).logMissedCall({ phone: '9811111111', calledAt: '2026-12-19T10:04:00.000Z' })).resolves.toBeDefined();
+    await expect(
+      build(fakeStore().store).logMissedCall({ phone: '9811111111', calledAt: '2026-12-19T10:04:00.000Z' }),
+    ).resolves.toBeDefined();
   });
 
   it('refuses a call time in the future, naming the field', async () => {
-    await expect(build(fakeStore().store).logMissedCall({ phone: '9811111111', calledAt: '2026-12-19T10:06:00.000Z' })).rejects.toMatchObject({
-      status: 400, code: 'BAD_CALL_TIME', fields: { calledAt: 'The call time is in the future' },
+    await expect(
+      build(fakeStore().store).logMissedCall({ phone: '9811111111', calledAt: '2026-12-19T10:06:00.000Z' }),
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'BAD_CALL_TIME',
+      fields: { calledAt: 'The call time is in the future' },
     });
   });
 
   it('refuses a call time more than a week old', async () => {
-    await expect(build(fakeStore().store).logMissedCall({ phone: '9811111111', calledAt: '2026-12-11T10:00:00.000Z' })).rejects.toMatchObject({ status: 400, code: 'BAD_CALL_TIME' });
+    await expect(
+      build(fakeStore().store).logMissedCall({ phone: '9811111111', calledAt: '2026-12-11T10:00:00.000Z' }),
+    ).rejects.toMatchObject({ status: 400, code: 'BAD_CALL_TIME' });
   });
 
   it('says whether the call joined an open request', async () => {
@@ -84,16 +105,30 @@ describe('logMissedCall', () => {
   });
 
   it('still returns the saved request when the announcement is lost', async () => {
-    const lost = async () => { throw new Error('connection lost'); };
-    expect((await build(fakeStore().store, fakeFarmers(), lost).logMissedCall({ phone: '9811111111' })).request.id).toBe(1);
+    const lost = async () => {
+      throw new Error('connection lost');
+    };
+    expect(
+      (await build(fakeStore().store, fakeFarmers(), lost).logMissedCall({ phone: '9811111111' })).request.id,
+    ).toBe(1);
   });
 });
 
 describe('log', () => {
   it('passes the channel, service and note to the store', async () => {
     const { store, logged } = fakeStore();
-    await build(store).log({ channel: 'walk_in', callerPhone: '9811111111', rentalServiceId: 2, note: 'Wants a seed drill' });
-    expect(logged[0]).toMatchObject({ channel: 'walk_in', rentalServiceId: 2, note: 'Wants a seed drill', receivedAt: NOW });
+    await build(store).log({
+      channel: 'walk_in',
+      callerPhone: '9811111111',
+      rentalServiceId: 2,
+      note: 'Wants a seed drill',
+    });
+    expect(logged[0]).toMatchObject({
+      channel: 'walk_in',
+      rentalServiceId: 2,
+      note: 'Wants a seed drill',
+      receivedAt: NOW,
+    });
   });
 });
 
@@ -109,14 +144,25 @@ describe('callBack', () => {
   it('creates the farmer from the caller’s number, name and village when the number is new', async () => {
     const farmers = fakeFarmers();
     const markCalledBack = vi.fn(async () => true);
-    await build(fakeStore({ markCalledBack }).store, farmers).callBack(1, 5, { fullName: 'Ramesh Patel', villageId: 4 });
-    expect(farmers.created).toHaveBeenCalledWith({ fullName: 'Ramesh Patel', phone: '9811111111', villageId: 4, preferredLanguage: 'hi' });
+    await build(fakeStore({ markCalledBack }).store, farmers).callBack(1, 5, {
+      fullName: 'Ramesh Patel',
+      villageId: 4,
+    });
+    expect(farmers.created).toHaveBeenCalledWith({
+      fullName: 'Ramesh Patel',
+      phone: '9811111111',
+      villageId: 4,
+      preferredLanguage: 'hi',
+    });
     expect(markCalledBack).toHaveBeenCalledWith(1, 5, 77);
   });
 
   it('asks for a name and village when the number is new and none was given', async () => {
     const farmers = fakeFarmers();
-    await expect(build(fakeStore().store, farmers).callBack(1, 5, {})).rejects.toMatchObject({ status: 400, code: 'FARMER_NEEDED' });
+    await expect(build(fakeStore().store, farmers).callBack(1, 5, {})).rejects.toMatchObject({
+      status: 400,
+      code: 'FARMER_NEEDED',
+    });
     expect(farmers.created).not.toHaveBeenCalled();
   });
 
@@ -126,18 +172,30 @@ describe('callBack', () => {
 
   it('answers 409 for a request that was already handled', async () => {
     const store = fakeStore({ find: async () => item({ status: 'called_back' }) }).store;
-    await expect(build(store).callBack(1, 5, {})).rejects.toMatchObject({ status: 409, code: 'REQUEST_HANDLED' });
+    await expect(build(store).callBack(1, 5, {})).rejects.toMatchObject({
+      status: 409,
+      code: 'REQUEST_HANDLED',
+    });
   });
 
   it('answers 409 when someone else handled it first', async () => {
     const store = fakeStore({ markCalledBack: async () => false }).store;
-    await expect(build(store, fakeFarmers(true)).callBack(1, 5, {})).rejects.toMatchObject({ status: 409, code: 'REQUEST_HANDLED' });
+    await expect(build(store, fakeFarmers(true)).callBack(1, 5, {})).rejects.toMatchObject({
+      status: 409,
+      code: 'REQUEST_HANDLED',
+    });
   });
 });
 
 describe('list', () => {
   it('describes the page with its total and number of pages', async () => {
     const store = fakeStore({ count: async () => 45 }).store;
-    expect(await build(store).list({ page: 2, pageSize: 20, status: 'new' })).toEqual({ items: [], total: 45, page: 2, pageSize: 20, pages: 3 });
+    expect(await build(store).list({ page: 2, pageSize: 20, status: 'new' })).toEqual({
+      items: [],
+      total: 45,
+      page: 2,
+      pageSize: 20,
+      pages: 3,
+    });
   });
 });

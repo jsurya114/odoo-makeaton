@@ -43,7 +43,12 @@ const toRow = (row: Record<string, unknown>): OutboxRow => ({
 export function createOutboxStore(db: Kysely<Database>): OutboxStore {
   return {
     async findTemplate(code, language) {
-      const row = await db.selectFrom('message_template').select('body').where('code', '=', code).where('language', '=', language).executeTakeFirst();
+      const row = await db
+        .selectFrom('message_template')
+        .select('body')
+        .where('code', '=', code)
+        .where('language', '=', language)
+        .executeTakeFirst();
       return row?.body;
     },
 
@@ -66,10 +71,22 @@ export function createOutboxStore(db: Kysely<Database>): OutboxStore {
     async list(status, limit, after) {
       const rows = await db
         .selectFrom('notification_outbox')
-        .select(['id', 'to_phone', 'template_code', 'language', 'body', 'status', 'created_at', 'sent_at', sql<string>`created_at::text`.as('cursor_at')])
+        .select([
+          'id',
+          'to_phone',
+          'template_code',
+          'language',
+          'body',
+          'status',
+          'created_at',
+          'sent_at',
+          sql<string>`created_at::text`.as('cursor_at'),
+        ])
         .where('status', '=', status)
         // Keyset: everything strictly older than the last row sent. id breaks ties between equal timestamps.
-        .$call((qb) => (after ? qb.where(sql<boolean>`(created_at, id) < (${after.at}::timestamptz, ${after.id})`) : qb))
+        .$call((qb) =>
+          after ? qb.where(sql<boolean>`(created_at, id) < (${after.at}::timestamptz, ${after.id})`) : qb,
+        )
         .orderBy('created_at', 'desc')
         .orderBy('id', 'desc')
         .limit(limit + 1)
@@ -89,7 +106,10 @@ export function createOutboxStore(db: Kysely<Database>): OutboxStore {
     },
 
     async exists(id) {
-      return (await db.selectFrom('notification_outbox').select('id').where('id', '=', id).executeTakeFirst()) !== undefined;
+      return (
+        (await db.selectFrom('notification_outbox').select('id').where('id', '=', id).executeTakeFirst()) !==
+        undefined
+      );
     },
   };
 }
