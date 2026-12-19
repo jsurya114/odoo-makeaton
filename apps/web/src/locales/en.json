@@ -31,7 +31,9 @@
     "signIn": "Sign in",
     "signingIn": "Signing in…",
     "signInError": "Unable to sign in. Check your details and try again.",
-    "roles": { "office": "Office", "owner": "Owner", "operator": "Operator", "mechanic": "Mechanic" }
+    "partnerPendingAccess": "Your account does not have workspace access yet. Contact your administrator.",
+    "roles": { "staff": "Staff", "owner": "Owner", "operator": "Operator", "partner": "Partner" },
+    "loginMethods": { "staff": "Staff or owner", "operator": "Operator" }
   },
   "navigation": {
     "home": "Overview",

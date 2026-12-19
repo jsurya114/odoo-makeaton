@@ -1,4 +1,4 @@
-// Responsive, role-aware navigation shared by office, owner, operator and mechanic screens.
+// Responsive, role-aware navigation shared by owner, staff and operator screens.
 import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -6,14 +6,14 @@ import { useCurrentUser, type UserRole } from '../../features/auth/auth.api';
 type MenuItem = { path: string; key: string; roles: UserRole[] };
 
 const MENU_ITEMS: MenuItem[] = [
-  { path: '/', key: 'home', roles: ['owner', 'office', 'operator', 'mechanic'] },
-  { path: '/requests', key: 'requests', roles: ['owner', 'office'] },
-  { path: '/farmers', key: 'farmers', roles: ['owner', 'office'] },
-  { path: '/bookings', key: 'bookings', roles: ['owner', 'office', 'operator'] },
-  { path: '/tools', key: 'tools', roles: ['owner', 'office'] },
-  { path: '/workshop', key: 'workshop', roles: ['owner', 'office', 'mechanic'] },
-  { path: '/billing', key: 'billing', roles: ['owner', 'office'] },
-  { path: '/outbox', key: 'outbox', roles: ['owner', 'office'] },
+  { path: '/', key: 'home', roles: ['owner', 'staff', 'operator'] },
+  { path: '/requests', key: 'requests', roles: ['owner', 'staff'] },
+  { path: '/farmers', key: 'farmers', roles: ['owner', 'staff'] },
+  { path: '/bookings', key: 'bookings', roles: ['owner', 'staff', 'operator'] },
+  { path: '/tools', key: 'tools', roles: ['owner', 'staff'] },
+  { path: '/workshop', key: 'workshop', roles: ['owner', 'staff'] },
+  { path: '/billing', key: 'billing', roles: ['owner', 'staff'] },
+  { path: '/outbox', key: 'outbox', roles: ['owner', 'staff'] },
 ];
 
 export function AppShell() {
@@ -41,6 +41,9 @@ export function AppShell() {
       </main>
     );
   const role = session.user.role;
+  if (role === 'partner') {
+    return <main className="mx-auto max-w-2xl p-6 text-sm text-muted">{t('auth.partnerPendingAccess')}</main>;
+  }
   const menuItems = MENU_ITEMS.filter((item) => item.roles.includes(role));
 
   function handleLanguageChange(language: string) {

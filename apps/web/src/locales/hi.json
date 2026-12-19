@@ -31,7 +31,9 @@
     "signIn": "साइन इन",
     "signingIn": "साइन इन हो रहा है…",
     "signInError": "साइन इन नहीं हो सका। विवरण जाँचकर फिर कोशिश करें।",
-    "roles": { "office": "कार्यालय", "owner": "मालिक", "operator": "ऑपरेटर", "mechanic": "मैकेनिक" }
+    "partnerPendingAccess": "आपके खाते को अभी कार्यक्षेत्र की अनुमति नहीं है। व्यवस्थापक से संपर्क करें।",
+    "roles": { "staff": "कर्मचारी", "owner": "मालिक", "operator": "ऑपरेटर", "partner": "साझेदार" },
+    "loginMethods": { "staff": "कर्मचारी या मालिक", "operator": "ऑपरेटर" }
   },
   "navigation": {
     "home": "अवलोकन",

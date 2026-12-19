@@ -32,6 +32,10 @@
 * {
   box-sizing: border-box;
 }
+.login-card {
+  width: min(100%, 28rem);
+  max-width: calc(100vw - 2rem);
+}
 body {
   min-width: 20rem;
   min-height: 100vh;

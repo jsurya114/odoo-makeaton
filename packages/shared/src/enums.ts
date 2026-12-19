@@ -9,6 +9,3 @@ export type AreaUnit = (typeof AREA_UNITS)[number];
 
 export const LANGUAGE_CODES = ['hi', 'en'] as const;
 export type LanguageCode = (typeof LANGUAGE_CODES)[number];
-
-export const USER_ROLES = ['owner', 'office', 'operator', 'mechanic'] as const;
-export type UserRole = (typeof USER_ROLES)[number];

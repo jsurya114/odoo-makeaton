@@ -4,15 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { authLoginSchema, type AuthLoginInput, type UserRole } from '@dharti/shared';
+import { authLoginSchema, type AuthLoginInput } from '@dharti/shared';
 import { FormField } from '../../../components/common/FormField';
 import { useLogin } from '../auth.api';
+
+type LoginMethod = 'staff' | 'operator';
 
 export function LoginPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const login = useLogin();
-  const [role, setRole] = useState<UserRole>('office');
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>('staff');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setSubmitting] = useState(false);
   const form = useForm<AuthLoginInput>({
@@ -21,10 +23,10 @@ export function LoginPage() {
   });
   const phoneField = form.register('phone');
   const { ref: phoneRef, ...phoneInput } = phoneField;
-  const credentialField = role === 'operator' ? form.register('pin') : form.register('password');
+  const credentialField = loginMethod === 'operator' ? form.register('pin') : form.register('password');
   const { ref: credentialRef, ...credentialInput } = credentialField;
   const hasCredentialError =
-    role === 'operator'
+    loginMethod === 'operator'
       ? 'pin' in form.formState.errors && Boolean(form.formState.errors.pin)
       : 'password' in form.formState.errors && Boolean(form.formState.errors.password);
 
@@ -46,8 +48,8 @@ export function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen place-items-center bg-canvas px-4 py-8">
-      <section className="w-full max-w-md rounded-card border border-line bg-surface p-6 shadow-sm sm:p-8">
+    <main className="flex min-h-screen w-full items-center justify-center bg-canvas px-4 py-8">
+      <section className="login-card min-w-0 rounded-card border border-line bg-surface p-6 shadow-sm sm:p-8">
         <div className="mb-8">
           <span
             aria-hidden="true"
@@ -65,18 +67,18 @@ export function LoginPage() {
             </label>
             <select
               id="role"
-              value={role}
+              value={loginMethod}
               onChange={(event) => {
-                const nextRole = event.target.value as UserRole;
+                const nextMethod = event.target.value as LoginMethod;
                 const phone = form.getValues('phone');
-                setRole(nextRole);
-                form.reset(nextRole === 'operator' ? { phone, pin: '' } : { phone, password: '' });
+                setLoginMethod(nextMethod);
+                form.reset(nextMethod === 'operator' ? { phone, pin: '' } : { phone, password: '' });
               }}
               className="min-h-12 rounded-lg border border-line bg-surface px-4 text-base"
             >
-              {(['office', 'owner', 'operator', 'mechanic'] as const).map((item) => (
+              {(['staff', 'operator'] as const).map((item) => (
                 <option key={item} value={item}>
-                  {t(`auth.roles.${item}`)}
+                  {t(`auth.loginMethods.${item}`)}
                 </option>
               ))}
             </select>
@@ -98,9 +100,11 @@ export function LoginPage() {
             type="password"
             autoComplete="current-password"
             required
-            label={t(role === 'operator' ? 'auth.pin' : 'auth.password')}
+            label={t(loginMethod === 'operator' ? 'auth.pin' : 'auth.password')}
             error={
-              hasCredentialError ? t(role === 'operator' ? 'auth.pinError' : 'auth.passwordError') : undefined
+              hasCredentialError
+                ? t(loginMethod === 'operator' ? 'auth.pinError' : 'auth.passwordError')
+                : undefined
             }
           />
           {error && (
