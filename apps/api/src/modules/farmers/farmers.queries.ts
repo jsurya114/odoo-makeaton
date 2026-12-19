@@ -15,6 +15,7 @@ import type {
 } from '@dharti/shared';
 import { getOffset } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
+import { dateText } from '../../lib/sql.ts';
 
 /** How many recent bookings and open tools a profile shows. The full lists have their own screens. */
 export const PROFILE_ROW_LIMIT = 10;
@@ -36,6 +37,7 @@ export interface FarmersStore {
   listFarmers(query: FarmerListQuery): Promise<FarmerListItem[]>;
   countFarmers(filters: ListFilters): Promise<number>;
   findFarmer(id: number): Promise<FarmerBase | undefined>;
+  findFarmerIdByPhone(phone: string): Promise<number | undefined>;
   countFields(farmerId: number): Promise<number>;
   findKhata(farmerId: number): Promise<FarmerProfile['khata']>;
   countBookings(farmerId: number): Promise<number>;
@@ -74,16 +76,11 @@ function matchesFilters(
   return eb.and(conditions);
 }
 
-// Money and calendar dates leave the database as text. A date read as a JavaScript Date would shift by a day in
-// IST when converted to UTC, and a numeric read as a float would lose its two decimals (standards section 4).
 /**
  * A khata total adds up many rows, so it can be larger than one numeric(12,2) money value. round() keeps two
  * decimals without narrowing the total the way a numeric(12,2) cast would.
  */
 const sumText = (column: string, alias: string) => sql<string>`round(${sql.ref(column)}, 2)::text`.as(alias);
-
-const dateText = <Value extends string | null>(column: string, alias: string) =>
-  sql<Value>`${sql.ref(column)}::text`.as(alias);
 
 const toFieldItem = (row: Record<string, unknown>): FieldItem => ({
   id: Number(row.id),
@@ -166,6 +163,11 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
         groupName: row.group_name,
         createdAt: new Date(row.created_at).toISOString(),
       };
+    },
+
+    async findFarmerIdByPhone(phone) {
+      const row = await db.selectFrom('farmer').select('id').where('phone', '=', phone).executeTakeFirst();
+      return row ? Number(row.id) : undefined;
     },
 
     async countFields(farmerId) {

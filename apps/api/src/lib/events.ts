@@ -9,6 +9,9 @@ import { logger } from './logger.ts';
 import type { EventHub, LiveEvent } from './sse.ts';
 
 export const EVENT_CHANNEL = 'dharti_events';
+
+/** What a service calls after it writes, so it never imports the database or the stream itself. */
+export type Notifier = (event: LiveEvent) => Promise<void>;
 // PostgreSQL limits a notification to 8000 bytes; keep payloads small and ids only.
 const MAX_PAYLOAD_BYTES = 7000;
 

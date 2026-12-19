@@ -17,6 +17,7 @@ function fakeService(): FarmersService {
   return {
     list: vi.fn(async () => page),
     profile: vi.fn(async (id: number) => ({ id }) as never),
+    findIdByPhone: vi.fn(async () => undefined),
     create: vi.fn(async () => ({ id: 1 }) as never),
     listFields: vi.fn(async () => page),
     addField: vi.fn(async () => ({ id: 1 }) as never),
