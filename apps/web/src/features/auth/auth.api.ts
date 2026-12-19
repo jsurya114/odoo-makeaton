@@ -39,6 +39,8 @@ export function useLogin() {
   return useMutation({
     mutationFn: createSession,
     onSuccess: async (session) => {
+      // Nothing from an earlier session (an expired one, or another person's) may show for this user.
+      queryClient.clear();
       queryClient.setQueryData(authKeys.currentUser(), session);
     },
   });
@@ -49,7 +51,8 @@ export function useLogout() {
   return useMutation({
     mutationFn: destroySession,
     onSuccess: async () => {
-      await queryClient.removeQueries({ queryKey: authKeys.all });
+      // Every cached answer goes, not only the sign-in: farmer names, phones and balances must not outlive the session.
+      queryClient.clear();
     },
   });
 }

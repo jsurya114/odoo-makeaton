@@ -3,15 +3,20 @@ import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../lib/api-client';
+import { useLiveUpdates } from '../../lib/sse';
 import { useCurrentUser, useLogout, type UserRole } from '../../features/auth/auth.api';
 type MenuItem = { path: string; key: string; roles: UserRole[] };
 
-const MENU_ITEMS: MenuItem[] = [{ path: '/', key: 'home', roles: ['owner', 'staff', 'operator'] }];
+const MENU_ITEMS: MenuItem[] = [
+  { path: '/', key: 'home', roles: ['owner', 'staff', 'operator'] },
+  { path: '/farmers', key: 'farmers', roles: ['owner', 'staff'] },
+];
 
 export function AppShell() {
   const { t, i18n } = useTranslation();
   const { data: session, isPending, error, refetch } = useCurrentUser();
   const [isMenuOpen, setMenuOpen] = useState(false);
+  useLiveUpdates(Boolean(session?.user));
   useEffect(() => {
     document.title = t('app.name');
   }, [t, i18n.resolvedLanguage]);

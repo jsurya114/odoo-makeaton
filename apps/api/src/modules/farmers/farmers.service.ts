@@ -8,7 +8,9 @@ import type {
   FarmerProfile,
   FieldCreateInput,
   FieldItem,
+  ListQuery,
   PageResult,
+  VillageItem,
 } from '@dharti/shared';
 import { MAX_FIELD_ACRES, createPageResult, toAcres } from '@dharti/shared';
 import { HttpError } from '../../lib/http-error.ts';
@@ -28,6 +30,7 @@ export interface FarmersService {
   create(input: FarmerCreateInput): Promise<FarmerProfile>;
   listFields(farmerId: number, page: PageParameters): Promise<PageResult<FieldItem>>;
   addField(farmerId: number, input: FieldCreateInput): Promise<FieldItem>;
+  listVillages(query: ListQuery): Promise<PageResult<VillageItem>>;
 }
 
 export function createFarmersService(store: FarmersStore, notify: Notifier): FarmersService {
@@ -61,6 +64,11 @@ export function createFarmersService(store: FarmersStore, notify: Notifier): Far
   return {
     async list(query) {
       const [items, total] = await Promise.all([store.listFarmers(query), store.countFarmers(query)]);
+      return createPageResult(items, total, query);
+    },
+
+    async listVillages(query) {
+      const [items, total] = await Promise.all([store.listVillages(query), store.countVillages(query.q)]);
       return createPageResult(items, total, query);
     },
 

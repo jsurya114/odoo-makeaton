@@ -1,5 +1,8 @@
 {
-  "app": { "name": "Dharti Agri Rentals", "tagline": "Equipment for every season" },
+  "app": {
+    "name": "Dharti Agri Rentals",
+    "tagline": "Equipment for every season"
+  },
   "common": {
     "loading": "Loading…",
     "empty": "Nothing to show yet.",
@@ -16,7 +19,8 @@
     "menu": "Open menu",
     "closeMenu": "Close menu",
     "signOut": "Sign out",
-    "retry": "Try again"
+    "retry": "Try again",
+    "saving": "Saving…"
   },
   "auth": {
     "title": "Welcome back",
@@ -32,8 +36,16 @@
     "signingIn": "Signing in…",
     "signInError": "Unable to sign in. Check your details and try again.",
     "partnerPendingAccess": "Your account does not have workspace access yet. Contact your administrator.",
-    "roles": { "staff": "Staff", "owner": "Owner", "operator": "Operator", "partner": "Partner" },
-    "loginMethods": { "staff": "Staff or owner", "operator": "Operator" }
+    "roles": {
+      "staff": "Staff",
+      "owner": "Owner",
+      "operator": "Operator",
+      "partner": "Partner"
+    },
+    "loginMethods": {
+      "staff": "Staff or owner",
+      "operator": "Operator"
+    }
   },
   "navigation": {
     "home": "Overview",
@@ -50,7 +62,11 @@
     "dashboardTitle": "Your work, in one place",
     "dashboardText": "Choose a section from the menu to get started."
   },
-  "table": { "loading": "Loading rows", "empty": "No records found.", "error": "Could not load records." },
+  "table": {
+    "loading": "Loading rows",
+    "empty": "No records found.",
+    "error": "Could not load records."
+  },
   "status": {
     "available": "Available",
     "due": "Due",
@@ -59,5 +75,72 @@
     "pending": "Pending",
     "canceled": "Canceled"
   },
-  "confirmDialog": { "title": "Please confirm", "description": "This action cannot be undone." }
+  "confirmDialog": {
+    "title": "Please confirm",
+    "description": "This action cannot be undone."
+  },
+  "farmers": {
+    "title": "Farmers",
+    "new": "Add farmer",
+    "count_one": "{{count}} farmer",
+    "count_other": "{{count}} farmers",
+    "search": "Search",
+    "searchHint": "Name, phone or village",
+    "fullName": "Name",
+    "phone": "Mobile number",
+    "village": "Village",
+    "language": "Language to talk in",
+    "save": "Save farmer",
+    "sort": "Sort by",
+    "sortName": "Name",
+    "sortNewest": "Newest first",
+    "empty": "No farmers match. Try another name or add a new farmer.",
+    "khata": "Khata",
+    "billed": "Billed",
+    "paid": "Paid",
+    "due": "Due",
+    "oldestDue": "Oldest due since",
+    "bookings": "Bookings ({{count}})",
+    "noBookings": "No bookings yet.",
+    "takeHome": "Take-home tool",
+    "toolsOut": "Tools out",
+    "noTools": "No tools out.",
+    "dueBack": "Due back",
+    "notFound": "Farmer not found",
+    "notFoundText": "This farmer does not exist or was removed."
+  },
+  "fields": {
+    "title": "Fields ({{count}})",
+    "add": "Add a field",
+    "label": "Field name",
+    "labelHint": "e.g. Near the canal",
+    "size": "Size",
+    "unit": "Unit",
+    "bighaHint": "We convert bigha to acres for this district.",
+    "village": "Village of the field",
+    "save": "Save field",
+    "area": "Area",
+    "entered": "Entered as",
+    "empty": "No fields saved yet. Add the first one.",
+    "units": {
+      "acre": "acre",
+      "bigha": "bigha"
+    }
+  },
+  "villages": {
+    "search": "Search villages",
+    "change": "Change",
+    "none": "No village matches."
+  },
+  "format": {
+    "acres_one": "{{value}} acre",
+    "acres_other": "{{value}} acres"
+  },
+  "bookingStatus": {
+    "queued": "Waiting",
+    "scheduled": "Scheduled",
+    "in_progress": "In progress",
+    "completed": "Completed",
+    "cancelled": "Cancelled"
+  }
 }
