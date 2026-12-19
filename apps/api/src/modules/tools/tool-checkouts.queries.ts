@@ -11,6 +11,7 @@ import { sql } from 'kysely';
 import type { Database } from '../../lib/db.ts';
 import { withTransaction } from '../../lib/db.ts';
 import { HttpError } from '../../lib/http-error.ts';
+import { assertToolUsable } from './tools.rules.ts';
 
 export interface ToolCheckoutTerms {
   toolId: number;
@@ -138,22 +139,33 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
       dailyRate: string,
       depositAmount: string,
     ) {
-      const row = await db
-        .insertInto('tool_checkout')
-        .values({
-          tool_id: input.toolId,
-          farmer_id: input.farmerId,
-          booking_id: input.bookingId ?? null,
-          due_back_at: input.dueBackAt,
-          daily_rate: dailyRate,
-          deposit_amount: depositAmount,
-          condition_out: input.conditionOut,
-          checked_out_by: checkedOutBy,
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow();
+      return withTransaction(db, async (transaction) => {
+        const row = await transaction
+          .insertInto('tool_checkout')
+          .values({
+            tool_id: input.toolId,
+            farmer_id: input.farmerId,
+            booking_id: input.bookingId ?? null,
+            due_back_at: input.dueBackAt,
+            daily_rate: dailyRate,
+            deposit_amount: depositAmount,
+            condition_out: input.conditionOut,
+            checked_out_by: checkedOutBy,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow();
 
-      return Number(row.id);
+        // The one-open-checkout index makes this insert wait for a return in progress, so only
+        // a read after it is sure to see the condition that return recorded.
+        const tool = await transaction
+          .selectFrom('tool')
+          .select('condition')
+          .where('id', '=', input.toolId)
+          .executeTakeFirstOrThrow();
+        assertToolUsable(tool.condition as ToolCondition);
+
+        return Number(row.id);
+      });
     },
 
     async listCheckouts(query: ToolCheckoutListQuery) {

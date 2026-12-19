@@ -1,16 +1,12 @@
 // Tool checkout workflow and business rules. Routes and database access call this service.
 
-import type {
-  ToolCondition,
-  ToolCheckoutCreateInput,
-  ToolCheckoutListQuery,
-  ToolCheckoutReturnInput,
-} from '@dharti/shared';
+import type { ToolCheckoutCreateInput, ToolCheckoutListQuery, ToolCheckoutReturnInput } from '@dharti/shared';
 import type { LiveEvent } from '../../lib/sse.ts';
 import { HttpError } from '../../lib/http-error.ts';
 import { getRate } from '../billing/billing.service.ts';
 import type { RateFinder } from '../billing/billing.queries.ts';
 import type { ToolCheckoutRecord, ToolCheckoutTerms } from './tool-checkouts.queries.ts';
+import { assertToolUsable } from './tools.rules.ts';
 
 export interface ToolCheckoutRepository {
   findCheckoutTerms(toolId: number, farmerId: number): Promise<ToolCheckoutTerms | undefined>;
@@ -31,9 +27,6 @@ export interface ToolCheckoutRepository {
   findSettlement(id: number): Promise<ToolCheckoutRecord | undefined>;
   returnCheckout(id: number, input: ToolCheckoutReturnInput, checkedInBy: number): Promise<void>;
 }
-
-// PS-16: a tool that came back broken, or never came back, cannot go to another farmer.
-const UNUSABLE_CONDITIONS: readonly ToolCondition[] = ['damaged', 'lost'];
 
 export type ToolCheckoutNotifier = (event: LiveEvent) => Promise<void>;
 
@@ -72,14 +65,7 @@ export function createToolCheckoutService(
         throw new HttpError(409, 'This tool is not available for checkout', undefined, 'TOOL_UNAVAILABLE');
       }
 
-      if (UNUSABLE_CONDITIONS.includes(terms.condition)) {
-        throw new HttpError(
-          409,
-          `This tool is ${terms.condition} and cannot be checked out`,
-          undefined,
-          'TOOL_UNAVAILABLE',
-        );
-      }
+      assertToolUsable(terms.condition);
 
       const dailyRate = await getRate(findRate, terms.rentalServiceId, terms.farmerGroupId);
       if (!dailyRate) {
