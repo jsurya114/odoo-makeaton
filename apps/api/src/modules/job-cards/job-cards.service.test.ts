@@ -58,6 +58,7 @@ function fakeStore(current: OwnedJobCard | undefined = card(), overrides: Partia
     listPhotos: vi.fn(async () => [{ id: 5, jobCardId: 1, takenAt: '2026-12-19T10:00:00.000Z' }]),
     countPhotos: async () => 1,
     findPhotoPath: async (_cardId, photoId) => (photoId === 5 ? 'job-cards/1-a.png' : undefined),
+    removePhoto: vi.fn(async () => ({ outcome: 'removed' as const, photoPath: 'job-cards/1-a.png' })),
     confirmCard: vi.fn(async () => true),
     disputeCard: vi.fn(async () => true),
     ...overrides,
@@ -327,6 +328,70 @@ describe('savePhoto', () => {
 
   it("does not let an operator add to another operator's card", async () => {
     await expect(build(fakeStore()).savePhoto(other, 1, png)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('removePhoto', () => {
+  it("removes the photo's row and then its file", async () => {
+    const storage = fakeStorage();
+    const store = fakeStore();
+    await build(store, storage).removePhoto(suresh, 1, 5);
+    expect(store.removePhoto).toHaveBeenCalledWith({ jobCardId: 1, photoId: 5, actor: suresh });
+    expect(storage.removed).toEqual(['job-cards/1-a.png']);
+  });
+
+  it('answers 404 for a photo the card does not have, and deletes no file', async () => {
+    const storage = fakeStorage();
+    const store = fakeStore(card(), { removePhoto: async () => ({ outcome: 'not_found' }) });
+    await expect(build(store, storage).removePhoto(suresh, 1, 99)).rejects.toMatchObject({ status: 404 });
+    expect(storage.removed).toHaveLength(0);
+  });
+
+  it('refuses once the farmer confirmed, before touching anything', async () => {
+    const store = fakeStore(card({ farmerConfirmedAt: '2026-12-19T09:30:00.000Z' }));
+    await expect(build(store).removePhoto(suresh, 1, 5)).rejects.toMatchObject({
+      status: 409,
+      code: 'JOB_CONFIRMED',
+    });
+    expect(store.removePhoto).not.toHaveBeenCalled();
+  });
+
+  it('refuses once the farmer disputed the job, so the evidence stays', async () => {
+    const storage = fakeStorage();
+    const store = fakeStore(card({ farmerDisputeNote: 'A corner was left' }));
+    await expect(build(store, storage).removePhoto(suresh, 1, 5)).rejects.toMatchObject({
+      status: 409,
+      code: 'JOB_DISPUTED',
+    });
+    expect(store.removePhoto).not.toHaveBeenCalled();
+    expect(storage.removed).toHaveLength(0);
+  });
+
+  it('refuses when the dispute came in after we looked, and keeps the file', async () => {
+    const storage = fakeStorage();
+    const store = fakeStore(card(), { removePhoto: async () => ({ outcome: 'disputed' }) });
+    await expect(build(store, storage).removePhoto(suresh, 1, 5)).rejects.toMatchObject({
+      code: 'JOB_DISPUTED',
+    });
+    expect(storage.removed).toHaveLength(0);
+  });
+
+  it('refuses when the card was confirmed after we looked, and keeps the file', async () => {
+    const storage = fakeStorage();
+    const store = fakeStore(card(), { removePhoto: async () => ({ outcome: 'confirmed' }) });
+    await expect(build(store, storage).removePhoto(suresh, 1, 5)).rejects.toMatchObject({ status: 409 });
+    expect(storage.removed).toHaveLength(0);
+  });
+
+  it("does not let an operator remove from another operator's card", async () => {
+    const store = fakeStore();
+    await expect(build(store).removePhoto(other, 1, 5)).rejects.toMatchObject({ status: 404 });
+    expect(store.removePhoto).not.toHaveBeenCalled();
+  });
+
+  it('still succeeds when the file cannot be deleted', async () => {
+    const storage = { ...fakeStorage(), remove: async () => Promise.reject(new Error('disk')) };
+    await expect(build(fakeStore(), storage).removePhoto(suresh, 1, 5)).resolves.toBeUndefined();
   });
 });
 
