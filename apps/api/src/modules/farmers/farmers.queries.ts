@@ -1,7 +1,7 @@
 // All SQL for farmers and their fields. Money comes from the farmer_balance view as decimal text,
 // so no amount is ever added up in JavaScript.
 
-import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
+import type { ExpressionBuilder, Kysely } from 'kysely';
 import type {
   AreaUnit,
   FarmerBookingItem,
@@ -15,6 +15,7 @@ import type {
 } from '@dharti/shared';
 import { getOffset } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
+import { dateText, moneyText } from '../../lib/sql.ts';
 
 /** How many recent bookings and open tools a profile shows. The full lists have their own screens. */
 export const PROFILE_ROW_LIMIT = 10;
@@ -71,11 +72,6 @@ function matchesFilters(eb: ExpressionBuilder<Database, 'farmer' | 'village'>, {
   }
   return eb.and(conditions);
 }
-
-// Money and calendar dates leave the database as text. A date read as a JavaScript Date would shift by a day in
-// IST when converted to UTC, and a numeric read as a float would lose its two decimals (standards section 4).
-const moneyText = (column: string, alias: string) => sql<string>`${sql.ref(column)}::numeric(12,2)::text`.as(alias);
-const dateText = <Value extends string | null>(column: string, alias: string) => sql<Value>`${sql.ref(column)}::text`.as(alias);
 
 const toFieldItem = (row: Record<string, unknown>): FieldItem => ({
   id: Number(row.id),

@@ -12,6 +12,7 @@ import type {
 } from '@dharti/shared';
 import { createPageResult } from '@dharti/shared';
 import { HttpError } from '../../lib/http-error.ts';
+import { resolveMoment } from '../../lib/moment.ts';
 import { logger } from '../../lib/logger.ts';
 import type { Notifier } from '../../lib/events.ts';
 import type { FarmersService } from '../farmers/farmers.service.ts';
@@ -19,12 +20,7 @@ import type { RequestsStore } from './requests.queries.ts';
 
 export const REQUEST_CHANGED = 'request.changed';
 
-/** A phone's clock can be a little ahead of ours; anything further ahead is a wrong time, not a late arrival. */
-export const MAX_FUTURE_MINUTES = 5;
-/** A missed call older than this is not "waiting to be called back" any more; staff should log it as a walk-in or new call. */
-export const MAX_AGE_DAYS = 7;
-const MINUTE_MS = 60_000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
+const CALL_TIME = { field: 'calledAt', code: 'BAD_CALL_TIME', subject: 'call' };
 
 export interface RequestsService {
   list(query: RequestListQuery): Promise<PageResult<RequestItem>>;
@@ -57,20 +53,6 @@ export function createRequestsService(
     return request;
   }
 
-  function checkCallTime(calledAt: string | undefined): Date {
-    const current = now();
-    if (calledAt === undefined) return current;
-    const time = new Date(calledAt);
-    if (time.getTime() > current.getTime() + MAX_FUTURE_MINUTES * MINUTE_MS) {
-      throw new HttpError(400, 'The call time is in the future', { calledAt: 'The call time is in the future' }, 'BAD_CALL_TIME');
-    }
-    if (time.getTime() < current.getTime() - MAX_AGE_DAYS * DAY_MS) {
-      const message = `The call time is more than ${MAX_AGE_DAYS} days ago`;
-      throw new HttpError(400, message, { calledAt: message }, 'BAD_CALL_TIME');
-    }
-    return time;
-  }
-
   async function logContact(contact: Parameters<RequestsStore['logOrMerge']>[0]): Promise<LoggedRequest> {
     const { id, merged } = await store.logOrMerge(contact);
     await announce(id);
@@ -84,7 +66,7 @@ export function createRequestsService(
     },
 
     // PS-1: the call keeps the time it came in, not the time staff typed it, so its place in the queue is fair.
-    logMissedCall: async (input) => logContact({ channel: 'missed_call', callerPhone: input.phone, receivedAt: checkCallTime(input.calledAt) }),
+    logMissedCall: async (input) => logContact({ channel: 'missed_call', callerPhone: input.phone, receivedAt: resolveMoment(input.calledAt, now(), CALL_TIME) }),
 
     log: (input) =>
       logContact({
