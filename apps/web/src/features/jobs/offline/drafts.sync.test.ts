@@ -16,31 +16,45 @@ const finish: FinishDraft = {
   areaCoveredAcres: '5.5',
   downtimeMinutes: 0,
 };
-const card = (id: number, hourMeterEnd: string | null = null) => ({ id, hourMeterEnd }) as JobCardItem;
+/** The card as the server holds it once the finish in `finish` was saved; `changes` give it other values. */
+const card = (id: number, changes: Partial<JobCardItem> = {}) =>
+  ({
+    id,
+    hourMeterEnd: '1204.50',
+    areaCoveredAcres: '5.50',
+    downtimeMinutes: 0,
+    downtimeReason: null,
+    endedAt: '2026-12-19T05:30:00+00:00',
+    ...changes,
+  }) as JobCardItem;
 
-function fakeStore(
-  drafts: JobDraft[],
-): DraftStore & { left: () => number[]; failed: () => Record<number, string> } {
-  const failedBy: Record<number, string> = {};
+type FakeStore = DraftStore & {
+  left: () => number[];
+  get: (id: number) => JobDraft | undefined;
+  save: (draft: JobDraft) => void;
+};
+
+/** Behaves like the phone's database: settle reads and replaces a draft in one step. */
+function fakeStore(initial: JobDraft[]): FakeStore {
+  const drafts = new Map(initial.map((draft) => [draft.bookingId, structuredClone(draft)]));
   return {
-    list: async () =>
-      drafts.map((draft) => ({ ...draft, failed: failedBy[draft.bookingId] ?? draft.failed })),
-    remove: async (id) =>
-      void drafts.splice(
-        drafts.findIndex((draft) => draft.bookingId === id),
-        1,
-      ),
-    markFailed: async (id, message) => void (failedBy[id] = message),
-    left: () => drafts.map((draft) => draft.bookingId),
-    failed: () => failedBy,
+    list: async () => [...drafts.values()].map((draft) => structuredClone(draft)),
+    settle: async (id, change) => {
+      const next = change(structuredClone(drafts.get(id)));
+      if (next === null) drafts.delete(id);
+      else if (next !== undefined) drafts.set(id, next);
+    },
+    left: () => [...drafts.keys()],
+    get: (id) => drafts.get(id),
+    save: (draft) => void drafts.set(draft.bookingId, structuredClone(draft)),
   };
 }
 
 function fakeApi(overrides: Partial<SyncApi> = {}): SyncApi {
   return {
     start: vi.fn(async (bookingId: number) => card(bookingId * 10)),
-    finish: vi.fn(async (id: number) => card(id, '1204.5')),
-    card: vi.fn(async (id: number) => card(id, '1204.5')),
+    finish: vi.fn(async (id: number) => card(id)),
+    card: vi.fn(async (id: number) => card(id)),
     ...overrides,
   };
 }
@@ -48,6 +62,7 @@ function fakeApi(overrides: Partial<SyncApi> = {}): SyncApi {
 const draft = (bookingId: number, extra: Partial<JobDraft> = {}): JobDraft => ({
   bookingId,
   savedAt: `2026-12-19T0${bookingId}:00:00Z`,
+  revision: 1,
   ...extra,
 });
 
@@ -101,7 +116,7 @@ describe('syncDrafts', () => {
       }),
     });
     expect(await syncDrafts(store, api)).toEqual({ sent: 1, failed: 1, interrupted: false });
-    expect(store.failed()).toEqual({ 1: 'This job already has a job card' });
+    expect(store.get(1)?.failed).toBe('This job already has a job card');
     expect(store.left()).toEqual([1]);
   });
 
@@ -122,9 +137,79 @@ describe('syncDrafts', () => {
     const store = fakeStore([draft(1, { start, finish })]);
     const api = fakeApi({
       finish: async () => Promise.reject(new ApiError(409, 'Already finished')),
-      card: async (id) => card(id, '1300.0'),
+      card: async (id) => card(id, { hourMeterEnd: '1300.0' }),
     });
     expect(await syncDrafts(store, api)).toMatchObject({ sent: 0, failed: 1 });
     expect(store.left()).toEqual([1]);
+  });
+
+  it('refuses a finish saved with the same end meter but another area, downtime or time', async () => {
+    const others: Partial<JobCardItem>[] = [
+      { areaCoveredAcres: '4.00' },
+      { downtimeMinutes: 20 },
+      { downtimeReason: 'stuck' },
+      { endedAt: '2026-12-19T06:30:00+00:00' },
+    ];
+    for (const other of others) {
+      const store = fakeStore([draft(1, { start, finish })]);
+      const api = fakeApi({
+        finish: async () => Promise.reject(new ApiError(409, 'Already finished')),
+        card: async (id) => card(id, other),
+      });
+      expect(await syncDrafts(store, api)).toMatchObject({ sent: 0, failed: 1 });
+      expect(store.get(1)?.finish).toEqual(finish);
+    }
+  });
+
+  it('keeps a finish saved while its start was being sent, and sends it on the next run', async () => {
+    const store = fakeStore([draft(1, { start })]);
+    const api = fakeApi({
+      start: vi.fn(async (bookingId: number) => {
+        // The operator taps Finish while the start is still on its way.
+        store.save({ ...draft(1, { start, finish }), revision: 2 });
+        return card(bookingId * 10);
+      }),
+    });
+    expect(await syncDrafts(store, api)).toMatchObject({ sent: 1 });
+    expect(store.get(1)).toMatchObject({ cardId: 10, start: undefined, finish, revision: 2 });
+    expect(api.finish).not.toHaveBeenCalled();
+
+    await syncDrafts(store, api);
+    expect(api.start).toHaveBeenCalledTimes(1);
+    expect(api.finish).toHaveBeenCalledWith(10, finish);
+    expect(store.left()).toEqual([]);
+  });
+
+  it('keeps a finish that was changed while the old one was being sent', async () => {
+    const newer: FinishDraft = { ...finish, areaCoveredAcres: '6.0' };
+    const store = fakeStore([draft(1, { cardId: 77, finish })]);
+    const api = fakeApi({
+      finish: vi.fn(async (id: number) => {
+        store.save({ ...draft(1, { cardId: 77, finish: newer }), revision: 2 });
+        return card(id);
+      }),
+    });
+    await syncDrafts(store, api);
+    expect(store.get(1)).toMatchObject({ cardId: 77, finish: newer });
+  });
+
+  it('does not mark a draft refused when it changed while it was being sent', async () => {
+    const store = fakeStore([draft(1, { start })]);
+    const api = fakeApi({
+      start: async () => {
+        store.save({ ...draft(1, { start, finish }), revision: 2 });
+        throw new ApiError(409, 'This job already has a job card');
+      },
+    });
+    expect(await syncDrafts(store, api)).toMatchObject({ failed: 1 });
+    expect(store.get(1)?.failed).toBeUndefined();
+  });
+
+  it('counts "1204.5" and "1204.50" as the same reading', async () => {
+    const store = fakeStore([
+      draft(1, { start, finish: { ...finish, hourMeterEnd: '1204.5', areaCoveredAcres: '5.5' } }),
+    ]);
+    const api = fakeApi({ finish: async () => Promise.reject(new ApiError(409, 'Already finished')) });
+    expect(await syncDrafts(store, api)).toMatchObject({ sent: 1, failed: 0 });
   });
 });

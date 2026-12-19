@@ -20,6 +20,8 @@ export type StartDraft = { clientUuid: string; hourMeterStart: string; startedAt
 export type JobDraft = {
   bookingId: number;
   savedAt: string;
+  /** Goes up on every save. The sender acknowledges only the revision it sent, so newer work is never deleted. */
+  revision: number;
   cardId?: number | undefined;
   start?: StartDraft | undefined;
   finish?: FinishDraft | undefined;
@@ -58,25 +60,43 @@ export const draftStore = {
   get: (bookingId: number) => db.drafts.get(bookingId),
 
   /** Saves or adds to the draft of one job. Starting and then finishing offline makes one draft with both. */
-  async save(bookingId: number, change: Partial<Omit<JobDraft, 'bookingId' | 'savedAt'>>): Promise<void> {
-    const existing = await db.drafts.get(bookingId);
-    await db.drafts.put({
-      ...existing,
-      ...change,
-      bookingId,
-      savedAt: existing?.savedAt ?? new Date().toISOString(),
-      failed: undefined,
+  async save(
+    bookingId: number,
+    change: Partial<Omit<JobDraft, 'bookingId' | 'savedAt' | 'revision'>>,
+  ): Promise<void> {
+    // One transaction, so a save that lands while a draft is being sent is not mixed up with the sender's update.
+    await db.transaction('rw', db.drafts, async () => {
+      const existing = await db.drafts.get(bookingId);
+      await db.drafts.put({
+        ...existing,
+        ...change,
+        bookingId,
+        savedAt: existing?.savedAt ?? new Date().toISOString(),
+        revision: (existing?.revision ?? 0) + 1,
+        failed: undefined,
+      });
+    });
+    notify();
+  },
+
+  /**
+   * Reads the draft and replaces it (or deletes it, when `change` gives null) in one transaction. The sender uses
+   * this to acknowledge what it sent while the operator may have changed the draft meanwhile.
+   */
+  async settle(
+    bookingId: number,
+    change: (current: JobDraft | undefined) => JobDraft | null | undefined,
+  ): Promise<void> {
+    await db.transaction('rw', db.drafts, async () => {
+      const next = change(await db.drafts.get(bookingId));
+      if (next === null) await db.drafts.delete(bookingId);
+      else if (next !== undefined) await db.drafts.put(next);
     });
     notify();
   },
 
   async remove(bookingId: number): Promise<void> {
     await db.drafts.delete(bookingId);
-    notify();
-  },
-
-  async markFailed(bookingId: number, message: string): Promise<void> {
-    await db.drafts.update(bookingId, { failed: message });
     notify();
   },
 };

@@ -6,8 +6,11 @@ import type { FinishDraft, JobDraft, StartDraft } from './offline.db';
 
 export interface DraftStore {
   list(): Promise<JobDraft[]>;
-  remove(bookingId: number): Promise<void>;
-  markFailed(bookingId: number, message: string): Promise<void>;
+  /** Reads and replaces one draft in a single step: return the new draft, null to delete it, undefined to leave it. */
+  settle(
+    bookingId: number,
+    change: (current: JobDraft | undefined) => JobDraft | null | undefined,
+  ): Promise<void>;
 }
 
 export interface SyncApi {
@@ -34,8 +37,9 @@ export async function syncDrafts(store: DraftStore, api: SyncApi): Promise<SyncR
   for (const draft of await store.list()) {
     if (draft.failed) continue;
     try {
-      await sendOne(draft, api);
-      await store.remove(draft.bookingId);
+      const cardId = await sendOne(draft, api);
+      // The operator may have saved more on this job while it was being sent: only what was sent is taken off.
+      await store.settle(draft.bookingId, (current) => afterSent(current, draft, cardId));
       result.sent += 1;
     } catch (error: unknown) {
       if (!isRefusal(error)) {
@@ -43,23 +47,72 @@ export async function syncDrafts(store: DraftStore, api: SyncApi): Promise<SyncR
         result.interrupted = true;
         return result;
       }
-      await store.markFailed(draft.bookingId, error.message);
+      // A draft changed since it was read has not been refused yet, so it is left to be tried again.
+      await store.settle(draft.bookingId, (current) =>
+        current?.revision === draft.revision ? { ...current, failed: error.message } : undefined,
+      );
       result.failed += 1;
     }
   }
   return result;
 }
 
-async function sendOne(draft: JobDraft, api: SyncApi): Promise<void> {
+/**
+ * What stays on the phone after `sent` (the draft as it was read) went to the server. Nothing, when the draft
+ * is unchanged. Otherwise the newer work: a start that went out is now a known card, and a finish that went
+ * out is dropped only if it is the one that was sent.
+ */
+export function afterSent(
+  current: JobDraft | undefined,
+  sent: JobDraft,
+  cardId: number | undefined,
+): JobDraft | null {
+  if (!current || current.revision === sent.revision) return null;
+  const finishSent = sent.finish !== undefined && sameValue(current.finish, sent.finish);
+  const finishLeft = finishSent ? undefined : current.finish;
+  const startSent = sameValue(current.start, sent.start);
+  if (finishLeft === undefined && startSent) return null;
+  return {
+    ...current,
+    cardId: cardId ?? current.cardId,
+    start: startSent ? undefined : current.start,
+    finish: finishLeft,
+  };
+}
+
+async function sendOne(draft: JobDraft, api: SyncApi): Promise<number | undefined> {
   // The same uuid makes a start that already reached the server (its answer was lost) return its card again.
   const cardId = draft.start ? (await api.start(draft.bookingId, draft.start)).id : draft.cardId;
-  if (cardId === undefined || !draft.finish) return;
+  if (cardId === undefined || !draft.finish) return cardId;
   try {
     await api.finish(cardId, draft.finish);
   } catch (error: unknown) {
     if (!(error instanceof ApiError) || error.status !== 409) throw error;
-    // Already finished. If it holds the readings in this draft, an earlier try got through and nothing is lost.
-    const card = await api.card(cardId);
-    if (card.hourMeterEnd !== draft.finish.hourMeterEnd) throw error;
+    // Already finished. Only if the saved card holds every value in this draft did an earlier try get through.
+    if (!sameFinish(await api.card(cardId), draft.finish)) throw error;
   }
+  return cardId;
+}
+
+/** Drafts come back from the database as new objects, so they are compared by what they hold. */
+function sameValue(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Decimal text without the zeros that do not change it: "1204.50" and "1204.5" are the same reading. */
+function normalizeDecimal(value: string | null): string {
+  if (value === null) return '';
+  const text = value.trim();
+  return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text;
+}
+
+function sameFinish(card: JobCardItem, finish: FinishDraft): boolean {
+  return (
+    normalizeDecimal(card.hourMeterEnd) === normalizeDecimal(finish.hourMeterEnd) &&
+    normalizeDecimal(card.areaCoveredAcres) === normalizeDecimal(finish.areaCoveredAcres) &&
+    card.downtimeMinutes === finish.downtimeMinutes &&
+    (card.downtimeReason ?? '') === (finish.downtimeReason ?? '') &&
+    card.endedAt !== null &&
+    new Date(card.endedAt).getTime() === new Date(finish.endedAt).getTime()
+  );
 }
