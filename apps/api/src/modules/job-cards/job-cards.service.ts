@@ -102,10 +102,13 @@ export function createJobCardsService(
         operatorId: actor.id,
         startedAt: resolveMoment(input.startedAt, now(), START_TIME),
         hourMeterStart: input.hourMeterStart,
+        ...(input.clientUuid ? { clientUuid: input.clientUuid } : {}),
       });
       // "Not assigned" covers a booking that does not exist, is not this operator's, or was cancelled or
       // reassigned a moment ago; none of them says anything about other people's jobs.
       if (result.outcome === 'not_assigned') throw new HttpError(404, 'Job not found');
+      if (result.outcome === 'uuid_taken')
+        throw handled('CLIENT_UUID_TAKEN', 'This offline id was already used for another job');
       if (result.outcome === 'already_started')
         throw handled('JOB_STARTED', 'This job has already been started');
       return reload(actor, result.id);

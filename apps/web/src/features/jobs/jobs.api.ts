@@ -13,8 +13,10 @@ import type {
   OperatorJob,
   PageResult,
 } from '@dharti/shared';
-import { getJson, postForm, postJson } from '../../lib/api-client';
+import { ApiError, getJson, postForm, postJson } from '../../lib/api-client';
 import { toQueryString } from '../../lib/query-string';
+import { todayInIndia } from '../../lib/today';
+import { dayStore } from './offline/offline.db';
 
 export const JOBS_PAGE_SIZE = 20;
 /** One operator has a handful of jobs a day, so the job screen reads the whole day in one request. */
@@ -28,12 +30,43 @@ export const jobKeys = {
   card: (id: number) => [...jobKeys.all, 'card', id] as const,
 };
 
+/** Cuts a saved day into the page that was asked for, in the same shape the API answers with. */
+function pageOf(jobs: OperatorJob[], { page, pageSize }: JobFilters): PageResult<OperatorJob> {
+  const start = (page - 1) * pageSize;
+  return {
+    items: jobs.slice(start, start + pageSize),
+    total: jobs.length,
+    page,
+    pageSize,
+    pages: Math.max(1, Math.ceil(jobs.length / pageSize)),
+  };
+}
+
+async function fetchJobs(filters: JobFilters): Promise<PageResult<OperatorJob>> {
+  const date = filters.date ?? todayInIndia();
+  try {
+    const result = await getJson<PageResult<OperatorJob>>(`/jobs${toQueryString(filters)}`);
+    // The whole day is kept on the phone so the list can still be read without signal.
+    if (filters.pageSize === WHOLE_DAY)
+      void dayStore.save({ date, jobs: result.items }).catch(() => undefined);
+    return result;
+  } catch (error: unknown) {
+    // An answer from the server, even an error, is shown as it is. Only a missing connection falls back.
+    if (error instanceof ApiError) throw error;
+    const saved = await dayStore.get(date);
+    if (!saved) throw error;
+    return pageOf(saved.jobs, filters);
+  }
+}
+
 /** One page of the operator's jobs for a day (today when no date is given), earliest first. */
 export function useJobs(filters: JobFilters) {
   return useQuery({
     queryKey: jobKeys.list(filters),
-    queryFn: () => getJson<PageResult<OperatorJob>>(`/jobs${toQueryString(filters)}`),
+    queryFn: () => fetchJobs(filters),
     placeholderData: keepPreviousData,
+    // Run even without signal, so the saved day can answer.
+    networkMode: 'always',
   });
 }
 
@@ -55,6 +88,8 @@ export function useStartJob() {
   return useMutation({
     mutationFn: (input: JobCardStartInput) => postJson<JobCardItem>('/job-cards', input),
     onSuccess: refresh,
+    // Run even without signal, so the screen can save the work on the phone instead of waiting.
+    networkMode: 'always',
   });
 }
 
@@ -63,6 +98,7 @@ export function useFinishJob(cardId: number) {
   return useMutation({
     mutationFn: (input: JobCardFinishInput) => postJson<JobCardItem>(`/job-cards/${cardId}/finish`, input),
     onSuccess: refresh,
+    networkMode: 'always',
   });
 }
 

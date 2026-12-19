@@ -28,6 +28,8 @@ export const jobCardStartSchema = z.object({
   hourMeterStart: meterReadingSchema,
   // When the operator really started. Left out, it means now. Needed when a draft written offline is sent later.
   startedAt: timeSchema.optional(),
+  // The id the phone gave this start while offline. Sending the same start twice, as a weak signal can, saves one card.
+  clientUuid: z.uuid({ error: 'The offline id is not valid' }).optional(),
 });
 
 export const jobCardFinishSchema = z

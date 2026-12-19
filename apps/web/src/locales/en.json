@@ -264,6 +264,17 @@
     "fuelCost": "Cost (₹)",
     "engineHoursAtFill": "Hour meter at the fill",
     "fuelSave": "Save diesel",
-    "fuelSaved": "Diesel saved."
+    "fuelSaved": "Diesel saved.",
+    "savedOnPhone": "Saved on this phone. It will be sent when you have signal.",
+    "waitingToSend": "Saved on this phone. It is sent when you have signal.",
+    "noSignal": "No signal. Jobs you start or finish are saved on this phone.",
+    "unsent_one": "{{count}} job not sent",
+    "unsent_other": "{{count}} jobs not sent",
+    "draftRefused": "The office could not accept this job: {{message}}",
+    "openJob": "Open job",
+    "discard": "Discard",
+    "signOutUnsent_one": "{{count}} job is not sent and will be lost if you sign out.",
+    "signOutUnsent_other": "{{count}} jobs are not sent and will be lost if you sign out.",
+    "signOutAnyway": "Sign out anyway"
   }
 }

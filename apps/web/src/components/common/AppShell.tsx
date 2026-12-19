@@ -4,6 +4,8 @@ import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../../lib/api-client';
 import { useLiveUpdates } from '../../lib/sse';
+import { useDrafts, useOfflineSync } from '../../features/jobs/offline/use-offline';
+import { ConfirmDialog } from './ConfirmDialog';
 import { useCurrentUser, useLogout, type UserRole } from '../../features/auth/auth.api';
 type MenuItem = { path: string; key: string; roles: UserRole[] };
 
@@ -20,6 +22,8 @@ export function AppShell() {
   const { data: session, isPending, error, refetch } = useCurrentUser();
   const [isMenuOpen, setMenuOpen] = useState(false);
   useLiveUpdates(Boolean(session?.user));
+  // Jobs an operator did without signal are sent from here, whichever screen is open.
+  useOfflineSync(session?.user.role === 'operator');
   useEffect(() => {
     document.title = t('app.name');
   }, [t, i18n.resolvedLanguage]);
@@ -111,14 +115,30 @@ function SignOutButton() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const logout = useLogout();
+  const unsent = useDrafts().length;
+  const [confirming, setConfirming] = useState(false);
+  const signOut = () => {
+    setConfirming(false);
+    logout.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) });
+  };
 
   return (
     <div className="grid justify-items-end gap-1">
+      <ConfirmDialog
+        open={confirming}
+        title={t('common.signOut')}
+        description={t('jobs.signOutUnsent', { count: unsent })}
+        confirmLabel={t('jobs.signOutAnyway')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={signOut}
+        onCancel={() => setConfirming(false)}
+      />
       <button
         type="button"
         className="min-h-11 rounded-lg border border-line px-3 text-sm font-medium text-ink hover:bg-canvas disabled:opacity-60"
         disabled={logout.isPending}
-        onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) })}
+        // Signing out clears what is saved on the phone, so unsent jobs are mentioned first.
+        onClick={() => (unsent > 0 ? setConfirming(true) : signOut())}
       >
         {t(logout.isPending ? 'common.loading' : 'common.signOut')}
       </button>

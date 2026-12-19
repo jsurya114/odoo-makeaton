@@ -8,6 +8,8 @@ import { FormField } from '../../../components/common/FormField';
 import { showServerErrors } from '../../../lib/form-errors';
 import { ApiError } from '../../../lib/api-client';
 import { useStartJob } from '../jobs.api';
+import { draftStore } from '../offline/offline.db';
+import { isNetworkError } from '../offline/use-offline';
 
 const meterOnly = jobCardStartSchema.pick({ hourMeterStart: true });
 /** What the form holds while typing (the shared schema reads text or numbers) and what it gives once valid. */
@@ -18,6 +20,9 @@ export function StartJobForm({ job }: { job: OperatorJob }) {
   const { t } = useTranslation();
   const start = useStartJob();
   const [formError, setFormError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  // One id for this start. If the answer is lost and the start is sent again later, the server saves one card.
+  const [clientUuid] = useState(() => crypto.randomUUID());
   const form = useForm<Values, unknown, Valid>({
     resolver: zodResolver(meterOnly),
     defaultValues: { hourMeterStart: '' },
@@ -25,13 +30,33 @@ export function StartJobForm({ job }: { job: OperatorJob }) {
 
   async function submit(values: Valid) {
     setFormError(null);
+    const startedAt = new Date().toISOString();
+    const saveOnPhone = async () => {
+      await draftStore.save(job.bookingId, {
+        start: { clientUuid, hourMeterStart: values.hourMeterStart, startedAt },
+      });
+      setSaved(true);
+    };
+    if (!navigator.onLine) return saveOnPhone();
     try {
-      await start.mutateAsync({ bookingId: job.bookingId, hourMeterStart: values.hourMeterStart });
+      await start.mutateAsync({
+        bookingId: job.bookingId,
+        hourMeterStart: values.hourMeterStart,
+        clientUuid,
+      });
     } catch (error: unknown) {
+      if (isNetworkError(error)) return saveOnPhone();
       if (!showServerErrors(form.setError, error, ['hourMeterStart']))
         setFormError(error instanceof ApiError ? error.message : t('common.error'));
     }
   }
+
+  if (saved)
+    return (
+      <p role="status" className="text-sm font-medium text-brand-700">
+        {t('jobs.savedOnPhone')}
+      </p>
+    );
 
   return (
     <form className="grid gap-4" noValidate onSubmit={form.handleSubmit(submit)}>

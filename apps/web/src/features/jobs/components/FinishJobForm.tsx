@@ -3,16 +3,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import {
-  jobCardFinishSchema,
-  type JobCardFinishInput,
-  type JobCardItem,
-  type OperatorJob,
-} from '@dharti/shared';
+import { jobCardFinishSchema, type JobCardFinishInput, type OperatorJob } from '@dharti/shared';
 import { FormField } from '../../../components/common/FormField';
 import { ApiError } from '../../../lib/api-client';
 import { showServerErrors } from '../../../lib/form-errors';
 import { useFinishJob } from '../jobs.api';
+import { draftStore } from '../offline/offline.db';
+import { isNetworkError } from '../offline/use-offline';
 
 type Values = {
   hourMeterEnd: unknown;
@@ -23,10 +20,18 @@ type Values = {
 };
 const FIELDS = ['hourMeterEnd', 'areaCoveredAcres', 'downtimeMinutes', 'downtimeReason'] as const;
 
-export function FinishJobForm({ job, card }: { job: OperatorJob; card: JobCardItem }) {
+type FinishJobFormProps = {
+  job: OperatorJob;
+  hourMeterStart: string;
+  /** The job card on the server, or null when the start is still waiting on the phone to be sent. */
+  cardId: number | null;
+};
+
+export function FinishJobForm({ job, hourMeterStart, cardId }: FinishJobFormProps) {
   const { t } = useTranslation();
-  const finish = useFinishJob(card.id);
+  const finish = useFinishJob(cardId ?? 0);
   const [formError, setFormError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const form = useForm<Values, unknown, JobCardFinishInput>({
     resolver: zodResolver(jobCardFinishSchema),
     defaultValues: { hourMeterEnd: '', areaCoveredAcres: '', downtimeMinutes: '0', downtimeReason: '' },
@@ -35,21 +40,42 @@ export function FinishJobForm({ job, card }: { job: OperatorJob; card: JobCardIt
 
   async function submit(values: JobCardFinishInput) {
     setFormError(null);
-    try {
-      await finish.mutateAsync({
-        ...values,
-        // A blank reason is "no reason", not an empty text the database would have to read.
-        ...(values.downtimeReason ? {} : { downtimeReason: undefined }),
+    // A blank reason is "no reason", not an empty text the database would have to read.
+    const reason = values.downtimeReason ? { downtimeReason: values.downtimeReason } : {};
+    const saveOnPhone = async () => {
+      // The time is the moment of the tap, so a finish sent later still records when the work ended.
+      await draftStore.save(job.bookingId, {
+        ...(cardId === null ? {} : { cardId }),
+        finish: {
+          hourMeterEnd: values.hourMeterEnd,
+          endedAt: new Date().toISOString(),
+          areaCoveredAcres: values.areaCoveredAcres,
+          downtimeMinutes: values.downtimeMinutes,
+          ...reason,
+        },
       });
+      setSaved(true);
+    };
+    if (cardId === null || !navigator.onLine) return saveOnPhone();
+    try {
+      await finish.mutateAsync({ ...values, ...reason });
     } catch (error: unknown) {
+      if (isNetworkError(error)) return saveOnPhone();
       if (!showServerErrors(form.setError, error, FIELDS))
         setFormError(error instanceof ApiError ? error.message : t('common.error'));
     }
   }
 
+  if (saved)
+    return (
+      <p role="status" className="text-sm font-medium text-brand-700">
+        {t('jobs.savedOnPhone')}
+      </p>
+    );
+
   return (
     <form className="grid gap-4" noValidate onSubmit={form.handleSubmit(submit)}>
-      <p className="text-sm text-muted">{t('jobs.startedAt', { reading: card.hourMeterStart })}</p>
+      <p className="text-sm text-muted">{t('jobs.startedAt', { reading: hourMeterStart })}</p>
       <FormField
         label={t('jobs.meterEnd')}
         inputMode="decimal"

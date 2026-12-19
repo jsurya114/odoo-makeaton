@@ -15,13 +15,19 @@ type PageParameters = Pick<JobListQuery, 'page' | 'pageSize'>;
 
 /** What starting a job can come to: a new card, or the reason there is none. */
 export type StartResult =
-  { outcome: 'started'; id: number } | { outcome: 'not_assigned' } | { outcome: 'already_started' };
+  | { outcome: 'started'; id: number }
+  | { outcome: 'not_assigned' }
+  | { outcome: 'already_started' }
+  /** The offline id was already used for a different job or operator. */
+  | { outcome: 'uuid_taken' };
 
 export interface NewJobCard {
   bookingId: number;
   operatorId: number;
   startedAt: Date;
   hourMeterStart: string;
+  /** Set when the phone started the job offline. The same id again returns the card it already made. */
+  clientUuid?: string;
 }
 
 export interface JobCardFinish {
@@ -195,6 +201,19 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
       return withTransaction(db, async (trx): Promise<StartResult> => {
         // Scheduling changes lock the same booking row, so this waits for a concurrent cancel or reschedule.
         await sql`SELECT id FROM booking WHERE id = ${card.bookingId} FOR UPDATE`.execute(trx);
+        // A phone that lost its signal sends the same start again. The booking is locked, so two copies of it
+        // arrive one after the other, and the second one finds the first one's card and returns it.
+        if (card.clientUuid) {
+          const same = await trx
+            .selectFrom('job_card')
+            .select(['id', 'booking_id', 'operator_id'])
+            .where('client_uuid', '=', card.clientUuid)
+            .executeTakeFirst();
+          if (same)
+            return Number(same.booking_id) === card.bookingId && Number(same.operator_id) === card.operatorId
+              ? { outcome: 'started', id: Number(same.id) }
+              : { outcome: 'uuid_taken' };
+        }
         const job = await trx
           .selectFrom('operator_job')
           .select(['machine_id', 'job_card_id'])
@@ -211,6 +230,7 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
             operator_id: card.operatorId,
             started_at: card.startedAt.toISOString(),
             hour_meter_start: card.hourMeterStart,
+            ...(card.clientUuid ? { client_uuid: card.clientUuid } : {}),
           })
           .returning('id')
           .executeTakeFirstOrThrow();

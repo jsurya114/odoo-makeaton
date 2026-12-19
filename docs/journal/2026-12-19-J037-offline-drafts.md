@@ -1,0 +1,16 @@
+# J-037: Offline drafts for the operator
+
+- Date: 19 December 2026
+- Contributor/agent: Jayasurya, with Claude (AI-assisted)
+- Branch / issue / PR: `feat/offline-drafts` → `develop`; issue #14 (stretch). Built on `feat/operator-web` (#53). Draft until #46 adds the `client_uuid` column on `job_card`.
+- Summary: An operator can start and finish a job with no signal. The work is saved on the phone (Dexie, in the browser's IndexedDB) and sent when signal returns: when the app opens, on the browser's `online` event, after each save, and every 30 seconds while something waits. A job started and finished offline is one draft and goes out as a start then a finish. The day's job list is also kept on the phone, so the list and each job still open. The screen shows "No signal", "N jobs not sent", and a notice on a job that is waiting.
+- Decisions:
+  - **Starts are safe to send twice.** The phone makes a UUID for each start and the API returns the same card if it sees that UUID again, so a lost answer cannot make two cards. The tap time (`startedAt`, `endedAt`) travels with the draft, so the record shows when the work happened, not when it was sent.
+  - **Only the start and finish work offline.** Photo, farmer confirmation, cash and diesel need the server and stay online; the farmer's confirmation should not be a draft.
+  - **A refusal is shown, never retried.** If the server answers 4xx (other than 401) the draft stays, marked, with the server's message and a Discard button; the rest still go out. No signal, a server error or a signed-out session stops sending and keeps everything, in order. A finish that was already saved with the same readings counts as sent.
+  - **Nothing of one person stays for the next.** Sign-out wipes the phone's data and signing in as a different person does too; signing back in as the same person keeps drafts. Sign-out with unsent jobs asks first.
+  - **Sending is plain code behind two small interfaces** (a store and an API), so it is tested with fakes in Vitest. Vitest is added to the web app for this.
+- Not done, on purpose: a service worker, so the app must already be open when signal is lost (a reload offline shows the browser's error page); the PWA work in the plan covers that. Cash and diesel drafts.
+- Database and migrations: none here. The API needs `job_card.client_uuid uuid` with a unique constraint, which PR #46 (issue #4) already contains; without the column a start sent with a `clientUuid` fails. Starts without a `clientUuid` work as before.
+- Checks and results: API 259 and shared 156 tests, web 9 sync tests, all pass. Tried in the browser at 375 px with the network switched off, using a scratch database with the column added by hand: a start saved offline and sent on return (one card, same UUID, original start time); a finish of an online-started job saved offline and sent on return; start plus finish as one draft; "No signal" and "1 job not sent" shown; the saved day list opens offline; sign-out clears the saved day. Not seen: the sign-out warning dialog open (its text and count were in the page, but a test click hit the wrong button).
+- Follow-ups: service worker for the app shell (#14 follow-up); a Dexie sync status in the menu; offline cash and diesel if operators ask.

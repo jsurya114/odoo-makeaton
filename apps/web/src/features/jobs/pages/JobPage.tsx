@@ -13,6 +13,8 @@ import { FuelForm } from '../components/FuelForm';
 import { JobStageBadge } from '../components/JobStageBadge';
 import { StartJobForm } from '../components/StartJobForm';
 import { WHOLE_DAY, useJobCard, useJobs } from '../jobs.api';
+import { draftStore } from '../offline/offline.db';
+import { useDrafts } from '../offline/use-offline';
 
 export function JobPage() {
   const { t, i18n } = useTranslation();
@@ -22,6 +24,7 @@ export function JobPage() {
   const jobs = useJobs({ date, page: 1, pageSize: WHOLE_DAY });
   const job = jobs.data?.items.find((item) => item.bookingId === bookingId);
   const card = useJobCard(job?.jobCardId ?? null);
+  const draft = useDrafts().find((item) => item.bookingId === bookingId);
   const back = { to: `/jobs${date ? `?date=${date}` : ''}`, label: t('jobs.title') };
 
   useEffect(() => {
@@ -44,6 +47,11 @@ export function JobPage() {
 
   const language = i18n.resolvedLanguage;
   const cardData = card.data;
+  // Work saved on the phone is shown as if it were already sent, with a note that it still has to go.
+  const waitingOnPhone = draft !== undefined && !draft.failed;
+  const startedOnPhone = waitingOnPhone && draft.start !== undefined && job.stage === 'not_started';
+  const finishedOnPhone = waitingOnPhone && draft.finish !== undefined;
+  const stage = job.stage;
   return (
     <section className="mx-auto grid max-w-2xl gap-6">
       <PageHeader title={job.farmerName} backTo={back} action={<JobStageBadge stage={job.stage} />} />
@@ -68,10 +76,41 @@ export function JobPage() {
         </div>
       </dl>
 
-      {job.stage === 'not_started' && (
+      {draft?.failed && (
+        <div role="alert" className="grid gap-3 rounded-card bg-status-danger-bg p-4 text-sm text-danger">
+          <p>{t('jobs.draftRefused', { message: draft.failed })}</p>
+          <button
+            type="button"
+            className="min-h-11 w-fit rounded-lg border border-danger px-4 font-medium"
+            onClick={() => void draftStore.remove(bookingId)}
+          >
+            {t('jobs.discard')}
+          </button>
+        </div>
+      )}
+      {waitingOnPhone && (
+        <p role="status" className="rounded-lg bg-status-warning-bg p-3 text-sm font-medium text-warning">
+          {t('jobs.waitingToSend')}
+        </p>
+      )}
+      {!draft?.failed && stage === 'not_started' && !startedOnPhone && (
         <div className="rounded-card border border-line bg-surface p-4">
           <StartJobForm job={job} />
         </div>
+      )}
+      {startedOnPhone && !finishedOnPhone && draft.start && (
+        <div className="rounded-card border border-line bg-surface p-4">
+          <FinishJobForm job={job} hourMeterStart={draft.start.hourMeterStart} cardId={null} />
+        </div>
+      )}
+      {finishedOnPhone && draft.finish && (
+        <dl className="grid gap-2 rounded-card border border-line bg-surface p-4 text-sm">
+          <Row label={t('jobs.meterEnd')} value={draft.finish.hourMeterEnd} />
+          <Row
+            label={t('jobs.areaCovered')}
+            value={t('jobs.acres', { acres: draft.finish.areaCoveredAcres })}
+          />
+        </dl>
       )}
       {job.jobCardId !== null && card.isPending && (
         <p role="status" className="text-sm text-muted">
@@ -83,12 +122,12 @@ export function JobPage() {
           {t('common.error')}
         </p>
       )}
-      {cardData && job.stage === 'working' && (
+      {cardData && !draft?.failed && stage === 'working' && !finishedOnPhone && (
         <div className="rounded-card border border-line bg-surface p-4">
-          <FinishJobForm job={job} card={cardData} />
+          <FinishJobForm job={job} hourMeterStart={cardData.hourMeterStart} cardId={cardData.id} />
         </div>
       )}
-      {cardData && job.stage === 'finished' && (
+      {cardData && stage === 'finished' && (
         <>
           <Summary card={cardData} />
           <div className="rounded-card border border-line bg-surface p-4">
@@ -96,7 +135,7 @@ export function JobPage() {
           </div>
         </>
       )}
-      {cardData && job.stage === 'confirmed' && (
+      {cardData && stage === 'confirmed' && (
         <>
           <Summary card={cardData} />
           <p role="status" className="rounded-lg bg-status-success-bg p-3 text-sm font-medium text-brand-700">
@@ -104,7 +143,7 @@ export function JobPage() {
           </p>
         </>
       )}
-      {cardData && job.stage !== 'not_started' && (
+      {cardData && stage !== 'not_started' && (
         <>
           <div className="rounded-card border border-line bg-surface p-4">
             <FieldCashForm card={cardData} />

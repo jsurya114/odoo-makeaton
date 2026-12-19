@@ -10,7 +10,8 @@ import { ApiError } from '../../../lib/api-client';
 import { localizedName } from '../../../lib/localized';
 import { todayInIndia } from '../../../lib/today';
 import { JobStageBadge } from '../components/JobStageBadge';
-import { JOBS_PAGE_SIZE, useJobs } from '../jobs.api';
+import { UnsentNotice } from '../components/UnsentNotice';
+import { JOBS_PAGE_SIZE, WHOLE_DAY, useJobs } from '../jobs.api';
 
 export function JobsPage() {
   const { t, i18n } = useTranslation();
@@ -18,6 +19,8 @@ export function JobsPage() {
   const date = params.get('date') ?? undefined;
   const page = Math.max(1, Number(params.get('page')) || 1);
   const jobs = useJobs({ date, page, pageSize: JOBS_PAGE_SIZE });
+  // Reads the whole day once, which also saves it on the phone so the list and each job open without signal.
+  useJobs({ date, page: 1, pageSize: WHOLE_DAY });
 
   useEffect(() => {
     document.title = `${t('jobs.title')} · ${t('app.name')}`;
@@ -40,6 +43,7 @@ export function JobsPage() {
         title={t('jobs.title')}
         description={result ? t('jobs.count', { count: result.total }) : undefined}
       />
+      <UnsentNotice />
       <div className="mb-4 grid gap-2">
         <label className="text-sm font-medium" htmlFor="jobs-date">
           {t('jobs.day')}
