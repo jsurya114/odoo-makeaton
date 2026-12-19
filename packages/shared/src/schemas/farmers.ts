@@ -9,10 +9,19 @@ export const MAX_FIELD_ACRES = 500;
 const MAX_ENTERED_AREA = 999_999.99;
 const AREA_PATTERN = /^\d{1,6}(\.\d{1,2})?$/;
 
-const idSchema = z.coerce
-  .number({ error: 'Choose a value from the list' })
-  .int({ error: 'Choose a value from the list' })
-  .positive({ error: 'Choose a value from the list' });
+const ID_TEXT_PATTERN = /^\d+$/;
+const CHOOSE_FROM_LIST = 'Choose a value from the list';
+
+// Forms and query strings send ids as text, so only digit-only text becomes a number.
+// Booleans, arrays, objects and text such as "1e2" are left as they are for z.number()
+// to refuse, so malformed input can never turn into a real village or group id.
+const idSchema = z.preprocess(
+  (value) => (typeof value === 'string' && ID_TEXT_PATTERN.test(value.trim()) ? Number(value.trim()) : value),
+  z
+    .number({ error: CHOOSE_FROM_LIST })
+    .int({ error: CHOOSE_FROM_LIST })
+    .positive({ error: CHOOSE_FROM_LIST }),
+);
 
 export const phoneSchema = z
   .string({ error: 'Enter a mobile number' })
@@ -40,12 +49,17 @@ export const fieldCreateSchema = z
       .min(1, { error: 'Give the field a name, e.g. “Near the canal”' })
       .max(60, { error: 'Keep the field name under 60 characters' }),
     // Kept as a decimal string so no precision is lost on the way to numeric(8,2).
-    enteredArea: z.coerce
-      .string({ error: 'Enter the field size' })
-      .trim()
-      .regex(AREA_PATTERN, { error: 'Enter the size as a number with up to 2 decimals' })
-      .refine((area) => Number(area) > 0, { error: 'The size must be more than 0' })
-      .refine((area) => Number(area) <= MAX_ENTERED_AREA, { error: 'The size is too large' }),
+    // Only a real number is turned into text; arrays, booleans and objects stay as they
+    // are and fail the string check.
+    enteredArea: z.preprocess(
+      (value) => (typeof value === 'number' ? String(value) : value),
+      z
+        .string({ error: 'Enter the field size' })
+        .trim()
+        .regex(AREA_PATTERN, { error: 'Enter the size as a number with up to 2 decimals' })
+        .refine((area) => Number(area) > 0, { error: 'The size must be more than 0' })
+        .refine((area) => Number(area) <= MAX_ENTERED_AREA, { error: 'The size is too large' }),
+    ),
     enteredUnit: z.enum(AREA_UNITS, { error: 'Choose acre or bigha' }),
   })
   // Acres can be checked here; bigha is checked by the service after conversion,

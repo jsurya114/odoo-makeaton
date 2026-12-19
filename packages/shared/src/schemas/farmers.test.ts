@@ -24,6 +24,49 @@ describe('farmerCreateSchema', () => {
     expect(farmerCreateSchema.parse({ ...ramesh, villageId: '4' }).villageId).toBe(4);
   });
 
+  it('accepts a village id as digit-only text with spaces around it', () => {
+    expect(farmerCreateSchema.parse({ ...ramesh, villageId: ' 4 ' }).villageId).toBe(4);
+  });
+
+  // Regression: coercion used to turn true into 1 and [4] into 4, which could attach
+  // a farmer to the wrong village or negotiated-rate group.
+  it.each([
+    ['a boolean', true],
+    ['an array', [4]],
+    ['an object', { id: 4 }],
+    ['scientific notation', '1e2'],
+    ['text with letters', '4abc'],
+    ['an empty string', ''],
+    ['zero', 0],
+    ['a negative number', '-1'],
+    ['a decimal', 4.5],
+  ])('refuses a village id that is %s', (_case, villageId) => {
+    const result = farmerCreateSchema.safeParse({ ...ramesh, villageId });
+    expect(result.error?.issues[0]).toMatchObject({
+      message: 'Choose a value from the list',
+      path: ['villageId'],
+    });
+  });
+
+  it('accepts a farmer group id as a number or digit-only text, and allows none', () => {
+    expect(farmerCreateSchema.parse({ ...ramesh, farmerGroupId: 7 }).farmerGroupId).toBe(7);
+    expect(farmerCreateSchema.parse({ ...ramesh, farmerGroupId: '7' }).farmerGroupId).toBe(7);
+    expect(farmerCreateSchema.parse({ ...ramesh, farmerGroupId: null }).farmerGroupId).toBeNull();
+    expect(farmerCreateSchema.parse(ramesh).farmerGroupId).toBeUndefined();
+  });
+
+  it.each([
+    ['a boolean', true],
+    ['an array', [4]],
+    ['an object', { id: 4 }],
+  ])('refuses a farmer group id that is %s', (_case, farmerGroupId) => {
+    const result = farmerCreateSchema.safeParse({ ...ramesh, farmerGroupId });
+    expect(result.error?.issues[0]).toMatchObject({
+      message: 'Choose a value from the list',
+      path: ['farmerGroupId'],
+    });
+  });
+
   it.each([
     ['too short', '900000001'],
     ['starts with 5', '5000000001'],
@@ -63,6 +106,37 @@ describe('fieldCreateSchema', () => {
   ])('refuses the area "%s"', (enteredArea, message) => {
     const result = fieldCreateSchema.safeParse({ ...nearTheCanal, enteredArea });
     expect(firstMessage(result)).toBe(message);
+  });
+
+  it.each([
+    ['a boolean', true],
+    ['an array', [4]],
+    ['an object', { id: 4 }],
+  ])('refuses a field village id that is %s', (_case, villageId) => {
+    const result = fieldCreateSchema.safeParse({ ...nearTheCanal, villageId });
+    expect(result.error?.issues[0]).toMatchObject({
+      message: 'Choose a value from the list',
+      path: ['villageId'],
+    });
+  });
+
+  // Regression: coercion used to turn [12] into the area "12".
+  it.each([
+    ['an array', [12]],
+    ['a boolean', true],
+    ['an object', { value: 12 }],
+    ['null', null],
+  ])('refuses an area that is %s', (_case, enteredArea) => {
+    const result = fieldCreateSchema.safeParse({ ...nearTheCanal, enteredArea });
+    expect(result.error?.issues[0]).toMatchObject({
+      message: 'Enter the field size',
+      path: ['enteredArea'],
+    });
+  });
+
+  it('refuses a number that has no clean decimal form', () => {
+    expect(fieldCreateSchema.safeParse({ ...nearTheCanal, enteredArea: 1e21 }).success).toBe(false);
+    expect(fieldCreateSchema.safeParse({ ...nearTheCanal, enteredArea: Number.NaN }).success).toBe(false);
   });
 
   it('refuses a field above 500 acres and points at the area', () => {
