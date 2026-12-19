@@ -14,7 +14,10 @@ export function FarmerProfilePage() {
   const { t, i18n } = useTranslation();
   const id = Number(useParams().id);
   const farmer = useFarmer(id);
-  const profile = farmer.data;
+  // A refused refetch (signed out, or not allowed) must not keep showing the profile that was cached before.
+  const refused =
+    farmer.error instanceof ApiError && (farmer.error.status === 401 || farmer.error.status === 403);
+  const profile = refused ? undefined : farmer.data;
 
   useEffect(() => {
     document.title = `${profile?.fullName ?? t('farmers.title')} · ${t('app.name')}`;
