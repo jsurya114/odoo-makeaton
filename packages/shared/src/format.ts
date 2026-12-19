@@ -103,6 +103,25 @@ export function formatInstantDate(instant: string): string {
   return formatDate(parts);
 }
 
+const INDIA_OFFSET_MINUTES = 330;
+
+/**
+ * A moment as the value a date-and-time input holds, in India time: "2026-12-19T10:42:00.000Z" is "2026-12-19T16:12".
+ * India has no daylight saving, so the zone is a fixed +05:30.
+ */
+export function instantToIndiaLocal(instant: string): string {
+  const time = new Date(instant);
+  if (Number.isNaN(time.getTime())) return '';
+  return new Date(time.getTime() + INDIA_OFFSET_MINUTES * 60_000).toISOString().slice(0, 16);
+}
+
+/** The other way: what staff typed in a date-and-time input, read as India time, becomes an ISO moment (UTC). */
+export function indiaLocalToInstant(local: string): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return undefined;
+  const time = new Date(`${local}:00+05:30`);
+  return Number.isNaN(time.getTime()) ? undefined : time.toISOString();
+}
+
 /** Formats a moment as the clock time in India: "2026-12-19T10:42:00.000Z" is "4:12 pm". */
 export function formatInstantTime(instant: string): string {
   const time = new Date(instant);
