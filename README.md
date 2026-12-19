@@ -65,7 +65,7 @@ The design rule is that **the database refuses what the business must never allo
 - A job is confirmed only with meter readings and a finished-field photo.
 - A tool is with one farmer at a time, and late fees and deposit settlement are calculated from the records.
 
-The schema has 34 tables, 11 views and a script that proves 42 rules against a real database. See the [data model and entity relationship diagram](docs/data-model.md#entity-relationship-diagram) and the [data dictionary](docs/data-dictionary.md) for every table and column.
+The schema has tables, views and a script that proves every hard rule against a real database. See the [data model and entity relationship diagram](docs/data-model.md#entity-relationship-diagram) and the [data dictionary](docs/data-dictionary.md) for every table and column.
 
 ## Technology
 
@@ -82,8 +82,8 @@ The reasons for each choice are in [Implementation plan §2](docs/implementation
 ## Repository layout
 
 ```text
-apps/api/           Express API (skeleton, error handling and role guard in place)
-apps/web/           React application (planned)
+apps/api/           Express API: sign-in, roles, live events and one module per feature area
+apps/web/           React application: sign-in, shell, and the feature screens built so far
 packages/shared/    Shared schemas, enums, pagination and formatting
 db/migrations/      Numbered SQL migrations, the source of truth for the schema
 db/seeds/           Reference data and assumptions
@@ -146,7 +146,7 @@ for f in db/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d agri_rental -f "$f";
 for f in db/seeds/*.sql; do psql -v ON_ERROR_STOP=1 -d agri_rental -f "$f"; done
 ```
 
-Prove the database rules (42 checks). Every line should say `PASS`:
+Prove the database rules. Every line should say `PASS` and none `FAIL`:
 
 ```bash
 psql -d agri_rental -f db/checks/check_constraints.sql
