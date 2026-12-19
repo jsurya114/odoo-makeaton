@@ -45,6 +45,7 @@ PostgreSQL is the core of the application. It enforces the rules that must never
 | Schema | Numbered SQL files in `db/migrations/`, run by `npm run db:migrate` | The schema stays readable SQL; no ORM can express our exclusion constraints |
 | Queries | Kysely + kysely-codegen | Typed SQL against our tables and views, and the real Postgres error codes reach our error handler |
 | API | Node 22, Express 5, TypeScript (strict) | Thin and familiar |
+| Dependency injection | Inversify (with `reflect-metadata`) | Approved by the lead for the final round: services get their `db`, notifier and other collaborators from one container per module, which keeps wiring in one place and lets tests bind fakes. See [§4](#4-coding-standard). |
 | Validation | Zod schemas in `packages/shared`, used by the API and the forms | One rule, one message, both sides |
 | Jobs | pg-boss | Reminders, overdue tools, service due and the outbox sender, with retries, inside Postgres |
 | Live updates | Postgres `LISTEN/NOTIFY` → Server-Sent Events | Every open booking board updates within a second; one-way, so no WebSocket server |
@@ -187,7 +188,13 @@ These five principles are how we read the structure above. Each row names the ru
 | **I**nterface segregation | Depend on as little as you use. A component or helper takes the few props it needs, not a whole record. Schemas are per action (`bookingCreateSchema`, not one schema for create, edit and filter). A service exports only what other modules call, and a query selects only the columns the screen needs ([§9](#9-database)). | Does the caller pass in or import more than it uses? |
 | **D**ependency inversion | Business rules depend on our helpers, not on libraries. Services use `db`, `withTransaction()`, `publish()`, `enqueue()` and `audit()` from `lib/`, and web modules call the API through `api-client.ts`. A module reaches another module only through its service ([§2](#2-repository-structure)). Replacing a library then changes one file. | Does a service or component import a third-party client directly? |
 
-SOLID does not mean more layers. [§15](#15-scope-no-overkill) still applies: no interfaces for their own sake, no factories and no dependency-injection container. A plain function with a parameter is enough.
+SOLID does not mean more layers. [§15](#15-scope-no-overkill) still applies: no interfaces for their own sake and no factories. We **do** use a dependency-injection container, **Inversify**, approved by the lead for the final round:
+
+- Each module has one composition root (`<module>.container.ts`) that binds its repository, service and the shared `db`, notifier and `audit()` helpers. Routes ask the container for the service; nothing else calls `container.get`.
+- Bind classes by a typed token defined next to the interface (`TYPES.PaymentRepository`), never by a bare string. Tests bind fakes in a fresh container, not by mocking modules.
+- Keep `reflect-metadata` imported once, at the top of `server.ts` and the test setup. Do not add decorators outside the injectable classes.
+- Modules already written as plain functions stay as they are. New code may use either style, but one module never mixes both.
+- A plain function with a parameter is still enough when a module has no collaborators to wire.
 
 ## 5. Comments
 
