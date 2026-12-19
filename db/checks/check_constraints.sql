@@ -27,9 +27,9 @@ END $$ LANGUAGE plpgsql;
 
 -- ---------- Test data (rolled back at the end) ----------
 INSERT INTO app_user (full_name, phone, role, password_hash, hourly_wage) VALUES
-    ('Office Test',   '9000000001', 'office',   'test-hash', NULL),
+    ('Staff Test',    '9000000001', 'staff',    'test-hash', NULL),
     ('Operator Test', '9000000002', 'operator', 'test-hash', 150),
-    ('Mechanic Test', '9000000003', 'mechanic', 'test-hash', NULL);
+    ('Other Staff',   '9000000003', 'staff',    'test-hash', NULL);
 
 INSERT INTO village (district_id, name, latitude, longitude)
 SELECT id, 'Test Village', 22.7196, 75.8577 FROM district WHERE name = 'Indore';
@@ -52,7 +52,6 @@ JOIN field fl ON fl.farmer_id = f.id
 JOIN rental_service rs ON rs.code = 'tractor_rotavator'
 JOIN season s ON s.name = 'Kharif 2026';
 
-\o /dev/null
 -- ---------- Scene 2: one machine, one farmer at a time ----------
 SELECT pg_temp.expect_ok('TR-01 booked 06:00-09:00 for Ramesh', $q$
     INSERT INTO machine_schedule (machine_id, kind, booking_id, starts_at, ends_at)
@@ -153,7 +152,6 @@ SELECT pg_temp.expect_ok('SPR-01 back 3 days late with a cracked tank', $q$
         checked_in_by = (SELECT id FROM app_user WHERE phone = '9000000001')
     WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$);
 
-\o
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='
