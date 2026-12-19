@@ -32,3 +32,7 @@
 - Regenerated `db-types.ts` from a database migrated by the runner through 0004, so it includes `job_card.counted_engine_hours` and the two ledger tables (46 tables and views in all).
 - The API's `Database` type is **back to loose**, as on `develop`. With the generated `DB`, ten queries in the billing and tools modules, written since the first version of this PR, do not type-check (a number passed for a bigint id, a SQL expression for a date). Moving them belongs in those modules' own PRs, so this PR ships the generated types and the `db:types` script and leaves `Database` alone. Each module can adopt `Kysely<DB>` when its queries are fixed; the switch in `db.ts` is one line once all pass.
 - Resolved the `package.json` conflict by keeping develop's lint, format and check scripts with this PR's `db:*` scripts and dev dependencies, and rebuilt the lockfile on develop's.
+
+## Update: types through migration 0005
+
+- Merged `develop` again (migration 0005 from #42 added the `field_cash` table and the `operator_job` view) and regenerated `db-types.ts` from a database built by `npm run db:reset`: 49 tables and views, including `FieldCash` and `OperatorJob`. `npm ci` resolves against the lockfile, and `npm run check` passes.

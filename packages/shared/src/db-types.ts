@@ -204,6 +204,19 @@ export interface Field {
   village_id: number;
 }
 
+export interface FieldCash {
+  amount: Numeric;
+  collected_at: Generated<Timestamp>;
+  collected_by: Int8;
+  handed_over_at: Timestamp | null;
+  /**
+   * The office user who received the cash from the operator
+   */
+  handed_over_to: Int8 | null;
+  id: Generated<Int8>;
+  job_card_id: Int8;
+}
+
 export interface FuelLog {
   amount: Numeric;
   engine_hours_at_fill: Numeric;
@@ -402,6 +415,30 @@ export interface OperatorHours {
   work_date: Timestamp | null;
 }
 
+export interface OperatorJob {
+  area_acres: Numeric | null;
+  billing_unit: BillingUnit | null;
+  booking_id: Int8 | null;
+  ends_at: Timestamp | null;
+  farmer_id: Int8 | null;
+  farmer_name: string | null;
+  farmer_phone: string | null;
+  field_label: string | null;
+  job_card_id: Int8 | null;
+  job_confirmed_at: Timestamp | null;
+  job_ended_at: Timestamp | null;
+  job_started_at: Timestamp | null;
+  machine_code: string | null;
+  machine_engine_hours: Numeric | null;
+  machine_id: number | null;
+  operator_id: Int8 | null;
+  service_name: string | null;
+  service_name_hi: string | null;
+  starts_at: Timestamp | null;
+  village_name: string | null;
+  village_name_hi: string | null;
+}
+
 export interface OperatorPayout {
   amount: Numeric;
   hours: Numeric;
@@ -477,6 +514,11 @@ export interface Season {
   id: Generated<number>;
   name: string;
   starts_on: Timestamp;
+}
+
+export interface SeedApplied {
+  applied_at: Generated<Timestamp>;
+  file: string;
 }
 
 export interface ServiceRequirement {
@@ -594,6 +636,7 @@ export interface DB {
   farmer_balance: FarmerBalance;
   farmer_group: FarmerGroup;
   field: Field;
+  field_cash: FieldCash;
   fuel_log: FuelLog;
   invoice: Invoice;
   invoice_line: InvoiceLine;
@@ -611,6 +654,7 @@ export interface DB {
   message_template: MessageTemplate;
   notification_outbox: NotificationOutbox;
   operator_hours: OperatorHours;
+  operator_job: OperatorJob;
   operator_payout: OperatorPayout;
   operator_schedule: OperatorSchedule;
   payment: Payment;
@@ -619,6 +663,7 @@ export interface DB {
   report_share: ReportShare;
   schema_migration: SchemaMigration;
   season: Season;
+  seed_applied: SeedApplied;
   service_requirement: ServiceRequirement;
   spare_part: SparePart;
   spare_part_movement: SparePartMovement;
