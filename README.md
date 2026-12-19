@@ -46,20 +46,20 @@ Every requirement has a stable ID (PS-1 onwards) in [docs/requirements.md](docs/
 
 ## The team
 
-| Member | Role |
-|---|---|
-| **Jasil Meledath** | Team Lead |
-| **Jayasoorya Suryadas** | Team Member |
-| **Manoj PN** | Team Member |
-| **Yadhu Krishna** | Team Member |
+| Member | Role | GitHub | Owns |
+|---|---|---|---|
+| **Jasil Meledath** | Team Lead | [@jasilmeledath](https://github.com/jasilmeledath) | API skeleton and auth, booking engine and fair queue, booking board, rescheduling |
+| **Jayasoorya Suryadas** | Team Member | [@jsurya114](https://github.com/jsurya114) | Farmers and fields, request inbox and outbox, operator phone screen, offline drafts, continuous integration |
+| **Manoj PN** | Team Member | [@manojpnarayanan](https://github.com/manojpnarayanan) | Database migrations and tooling, seed data, workshop, owner dashboard |
+| **Yadhu Krishna** | Team Member | [@Yadh-Krishna](https://github.com/Yadh-Krishna) | React shell and shared components, tools desk, billing and khata |
 
-The areas each of us owns are listed in [Implementation plan §4](docs/implementation-plan.md#4-who-does-what).
+The task list and checkpoints are in [issue #18](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/18).
 
 ## What we are building
 
-The design rule is that **the database refuses what the business must never allow**, so a bug in the application cannot double-book a machine or lose money.
+The design rule is that **the database refuses what the business must never allow**, so a bug in the application cannot double-book a machine or an operator, or break the evidence rules for a job. Money is calculated by the database from the confirmed job, not typed in.
 
-- One machine is never promised to two farmers at once, and a machine cannot be booked past its service interval.
+- One machine is never promised to two farmers at once, and machines due for service are flagged by engine hours.
 - One operator is never in two places at once, and leave blocks booking.
 - A booking can only use the farmer's own field, and a queue jump needs a written reason and a staff name.
 - A job is confirmed only with meter readings and a finished-field photo.
@@ -82,8 +82,8 @@ The reasons for each choice are in [Implementation plan §2](docs/implementation
 ## Repository layout
 
 ```text
-apps/api/           Express API (in progress)
-apps/web/           React application (in progress)
+apps/api/           Express API (planned)
+apps/web/           React application (planned)
 packages/shared/    Shared schemas, enums, pagination and formatting
 db/migrations/      Numbered SQL migrations, the source of truth for the schema
 db/seeds/           Reference data and assumptions
@@ -97,8 +97,8 @@ docs/               Requirements, plan, standards, data model, journal
 Requirements: Node.js 22.12 or later, npm and PostgreSQL 15.
 
 ```bash
-git clone https://github.com/jsurya114/odoo-makeaton.git
-cd odoo-makeaton
+git clone https://github.com/odoo-makeaton/agri-rental-mgmt.git
+cd agri-rental-mgmt
 git config core.hooksPath .githooks
 npm install
 ```
@@ -107,7 +107,31 @@ npm install
 npm run check
 ```
 
-`npm run check` type-checks and tests every workspace. To prepare the database, create an empty database, apply the files in `db/migrations/` in order, then the files in `db/seeds/`. [CONTRIBUTING.md §8](CONTRIBUTING.md) has the full setup, and `db/checks/check_constraints.sql` can be run afterwards to prove the rules.
+`npm run check` type-checks and tests every workspace.
+
+### Database
+
+Create an empty local database, then apply the migrations and the seeds in order:
+
+```bash
+createdb agri_rental
+```
+
+```bash
+for f in db/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -d agri_rental -f "$f"; done
+```
+
+```bash
+for f in db/seeds/*.sql; do psql -v ON_ERROR_STOP=1 -d agri_rental -f "$f"; done
+```
+
+Prove the database rules. Every line should say `PASS`:
+
+```bash
+psql -d agri_rental -f db/checks/check_constraints.sql
+```
+
+[CONTRIBUTING.md §8](CONTRIBUTING.md) covers the git hooks and commit template.
 
 ## How we work
 
