@@ -85,13 +85,13 @@ export interface RequestItem {
   handledAt: string | null;
 }
 
-/** Logging a contact either starts a request or joins the caller's open one. */
 /** The follow-up request of a harvest; created is false when the harvest already had one. */
 export interface StrawReaperOffer {
   request: RequestItem;
   created: boolean;
 }
 
+/** Logging a contact either starts a request or joins the caller's open one. */
 export interface LoggedRequest {
   request: RequestItem;
   merged: boolean;

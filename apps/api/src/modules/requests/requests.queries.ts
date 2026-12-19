@@ -28,7 +28,8 @@ export interface HarvestBooking {
   language: LanguageCode;
   isHarvest: boolean;
   isFinished: boolean;
-  strawReaperServiceId: number;
+  /** Null when no straw reaper service is set up, so the offer can be refused clearly. */
+  strawReaperServiceId: number | null;
 }
 
 export interface FollowUpToLog {
@@ -234,7 +235,8 @@ export function createRequestsStore(db: Kysely<Database>): RequestsStore {
         language: row.preferred_language as LanguageCode,
         isHarvest: row.service_code === HARVEST_SERVICE,
         isFinished: row.ended_at !== null,
-        strawReaperServiceId: Number(row.straw_reaper_service_id),
+        strawReaperServiceId:
+          row.straw_reaper_service_id === null ? null : Number(row.straw_reaper_service_id),
       };
     },
 
