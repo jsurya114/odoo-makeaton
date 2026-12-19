@@ -1,11 +1,15 @@
 // Centralizes same-origin API calls and the repository's error response shape.
 export class ApiError extends Error {
   readonly status: number;
+  readonly code: string | undefined;
+  readonly fields: Record<string, string>;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string, fields: Record<string, string> = {}) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
+    this.fields = fields;
   }
 }
 
@@ -29,22 +33,24 @@ export async function getJson<TResponse>(path: string): Promise<TResponse> {
 }
 
 async function readApiError(response: Response) {
-  if (!response.ok) {
-    let message = response.statusText;
-    try {
-      const payload: unknown = await response.json();
-      if (
-        typeof payload === 'object' &&
-        payload !== null &&
-        'error' in payload &&
-        typeof payload.error === 'string'
-      ) {
-        message = payload.error;
+  let message = response.statusText || 'Request failed';
+  let code: string | undefined;
+  let fields: Record<string, string> = {};
+  try {
+    const payload: unknown = await response.json();
+    if (typeof payload === 'object' && payload !== null) {
+      if ('error' in payload && typeof payload.error === 'string') message = payload.error;
+      if ('code' in payload && typeof payload.code === 'string') code = payload.code;
+      if ('fields' in payload && typeof payload.fields === 'object' && payload.fields !== null) {
+        fields = Object.fromEntries(
+          Object.entries(payload.fields).filter(
+            (entry): entry is [string, string] => typeof entry[1] === 'string',
+          ),
+        );
       }
-    } catch {
-      message = response.statusText || 'Request failed';
     }
-    return new ApiError(response.status, message);
+  } catch {
+    message = response.statusText || 'Request failed';
   }
-  return new ApiError(response.status, response.statusText);
+  return new ApiError(response.status, message, code, fields);
 }

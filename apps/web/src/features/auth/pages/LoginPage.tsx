@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { authLoginSchema, type AuthLoginInput } from '@dharti/shared';
 import { FormField } from '../../../components/common/FormField';
+import { ApiError } from '../../../lib/api-client';
 import { useLogin } from '../auth.api';
 
 type LoginMethod = 'staff' | 'operator';
@@ -15,7 +16,6 @@ export function LoginPage() {
   const navigate = useNavigate();
   const login = useLogin();
   const [loginMethod, setLoginMethod] = useState<LoginMethod>('staff');
-  const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setSubmitting] = useState(false);
   const form = useForm<AuthLoginInput>({
     resolver: zodResolver(authLoginSchema),
@@ -25,23 +25,35 @@ export function LoginPage() {
   const { ref: phoneRef, ...phoneInput } = phoneField;
   const credentialField = loginMethod === 'operator' ? form.register('pin') : form.register('password');
   const { ref: credentialRef, ...credentialInput } = credentialField;
-  const hasCredentialError =
+  const credentialError =
     loginMethod === 'operator'
-      ? 'pin' in form.formState.errors && Boolean(form.formState.errors.pin)
-      : 'password' in form.formState.errors && Boolean(form.formState.errors.password);
+      ? 'pin' in form.formState.errors
+        ? form.formState.errors.pin
+        : undefined
+      : 'password' in form.formState.errors
+        ? form.formState.errors.password
+        : undefined;
 
   useEffect(() => {
     document.title = `${t('auth.title')} · ${t('app.name')}`;
   }, [t, i18n.resolvedLanguage]);
 
   async function handleSubmit(credentials: AuthLoginInput) {
-    setError(null);
+    login.reset();
     setSubmitting(true);
     try {
       await login.mutateAsync(credentials);
       navigate('/', { replace: true });
-    } catch {
-      setError(t('auth.signInError'));
+    } catch (error: unknown) {
+      if (error instanceof ApiError) {
+        if (error.fields.phone) form.setError('phone', { type: 'server', message: error.fields.phone });
+        if (error.fields.password && loginMethod === 'staff') {
+          form.setError('password', { type: 'server', message: error.fields.password });
+        }
+        if (error.fields.pin && loginMethod === 'operator') {
+          form.setError('pin', { type: 'server', message: error.fields.pin });
+        }
+      }
     } finally {
       setSubmitting(false);
     }
@@ -51,6 +63,17 @@ export function LoginPage() {
     <main className="flex min-h-screen w-full items-center justify-center bg-canvas px-4 py-8">
       <section className="login-card min-w-0 rounded-card border border-line bg-surface p-6 shadow-sm sm:p-8">
         <div className="mb-8">
+          <label className="mb-5 flex w-fit items-center gap-2 text-sm text-muted">
+            {t('common.language')}
+            <select
+              value={i18n.resolvedLanguage ?? 'en'}
+              onChange={(event) => void i18n.changeLanguage(event.target.value)}
+              className="min-h-11 rounded-lg border border-line bg-surface px-3 text-sm text-ink"
+            >
+              <option value="en">{t('common.english')}</option>
+              <option value="hi">{t('common.hindi')}</option>
+            </select>
+          </label>
           <span
             aria-hidden="true"
             className="mb-4 grid size-12 place-items-center rounded-xl bg-brand-600 text-xl font-semibold text-white"
@@ -92,7 +115,9 @@ export function LoginPage() {
             required
             maxLength={10}
             label={t('auth.phone')}
-            error={form.formState.errors.phone && t('auth.phoneError')}
+            error={
+              form.formState.errors.phone?.message ?? (form.formState.errors.phone && t('auth.phoneError'))
+            }
           />
           <FormField
             {...credentialInput}
@@ -102,14 +127,15 @@ export function LoginPage() {
             required
             label={t(loginMethod === 'operator' ? 'auth.pin' : 'auth.password')}
             error={
-              hasCredentialError
-                ? t(loginMethod === 'operator' ? 'auth.pinError' : 'auth.passwordError')
+              credentialError
+                ? (credentialError.message ??
+                  t(loginMethod === 'operator' ? 'auth.pinError' : 'auth.passwordError'))
                 : undefined
             }
           />
-          {error && (
-            <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-danger">
-              {error}
+          {login.error && (
+            <p role="alert" className="rounded-lg bg-status-danger-bg p-3 text-sm text-danger">
+              {login.error instanceof ApiError ? login.error.message : t('auth.signInError')}
             </p>
           )}
           <button

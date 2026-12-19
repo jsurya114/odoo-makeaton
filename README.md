@@ -22,13 +22,20 @@ Run repository checks:
 npm run check
 ```
 
-Start the web application:
+Start the API in one terminal after setting up `apps/api/.env` from
+[`apps/api/.env.example`](apps/api/.env.example):
 
-```sh
+```bash
+npm run dev --workspace @dharti/api
+```
+
+Start the web app in another terminal:
+
+```bash
 npm run dev
 ```
 
-Open `http://localhost:5173`. The login screen uses the same-origin `/api/auth/login` and `/api/auth/me` endpoints; the API owner implements those contracts.
+Open `http://localhost:5173`. Vite proxies `/api` requests to the API at `http://localhost:4000`; the login screen uses `/api/auth/login` and `/api/auth/me`.
 
 ## Project structure
 

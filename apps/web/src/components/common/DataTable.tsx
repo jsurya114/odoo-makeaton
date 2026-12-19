@@ -33,9 +33,34 @@ export function DataTable<Row extends { id: string | number }>({
 }: DataTableProps<Row>) {
   if (isLoading)
     return (
-      <p role="status" className="rounded-card bg-surface p-6 text-sm text-muted">
-        {loadingLabel}
-      </p>
+      <div
+        role="status"
+        aria-label={loadingLabel}
+        className="overflow-x-auto rounded-card border border-line bg-surface"
+      >
+        <table aria-hidden="true" className="w-full min-w-max border-collapse">
+          <thead>
+            <tr>
+              {columns.map((column) => (
+                <th key={column.key} className="px-4 py-3">
+                  <span className="block h-3 animate-pulse rounded bg-brand-100" />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {['first', 'second', 'third'].map((row) => (
+              <tr key={row} className="border-t border-line">
+                {columns.map((column) => (
+                  <td key={column.key} className="px-4 py-4">
+                    <span className="block h-4 animate-pulse rounded bg-canvas" />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     );
   if (error)
     return (

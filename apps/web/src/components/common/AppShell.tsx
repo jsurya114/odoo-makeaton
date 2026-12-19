@@ -5,16 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useCurrentUser, type UserRole } from '../../features/auth/auth.api';
 type MenuItem = { path: string; key: string; roles: UserRole[] };
 
-const MENU_ITEMS: MenuItem[] = [
-  { path: '/', key: 'home', roles: ['owner', 'staff', 'operator'] },
-  { path: '/requests', key: 'requests', roles: ['owner', 'staff'] },
-  { path: '/farmers', key: 'farmers', roles: ['owner', 'staff'] },
-  { path: '/bookings', key: 'bookings', roles: ['owner', 'staff', 'operator'] },
-  { path: '/tools', key: 'tools', roles: ['owner', 'staff'] },
-  { path: '/workshop', key: 'workshop', roles: ['owner', 'staff'] },
-  { path: '/billing', key: 'billing', roles: ['owner', 'staff'] },
-  { path: '/outbox', key: 'outbox', roles: ['owner', 'staff'] },
-];
+const MENU_ITEMS: MenuItem[] = [{ path: '/', key: 'home', roles: ['owner', 'staff', 'operator'] }];
 
 export function AppShell() {
   const { t, i18n } = useTranslation();
@@ -83,6 +74,7 @@ export function AppShell() {
               language={i18n.resolvedLanguage ?? 'en'}
               onChange={handleLanguageChange}
               label={t('common.language')}
+              className="md:hidden"
             />
             <span className="hidden text-sm text-muted sm:inline">{t(`auth.roles.${role}`)}</span>
           </div>
@@ -144,14 +136,16 @@ function LanguageSelect({
   language,
   onChange,
   label,
+  className = '',
 }: {
   language: string;
   onChange: (language: string) => void;
   label: string;
+  className?: string;
 }) {
   const { t } = useTranslation();
   return (
-    <label className="flex items-center gap-2 text-sm text-muted">
+    <label className={`flex items-center gap-2 text-sm text-muted ${className}`}>
       {label}
       <select
         value={language}

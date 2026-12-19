@@ -9,6 +9,9 @@ export default typescript.config(
   eslint.configs.recommended,
   ...typescript.configs.recommended,
   {
+    rules: { '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }] },
+  },
+  {
     files: ['apps/web/src/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
     plugins: reactHooks.configs.flat.recommended.plugins,
