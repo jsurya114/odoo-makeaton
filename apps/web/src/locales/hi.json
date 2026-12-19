@@ -488,6 +488,7 @@
     "recordPayment": "भुगतान दर्ज करें",
     "amount": "दिया गया पैसा (₹)",
     "method": "भुगतान का तरीका",
+    "cash": "नकद",
     "upi": "UPI",
     "upiReference": "UPI संदर्भ नंबर",
     "savePayment": "भुगतान सहेजें",

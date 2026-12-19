@@ -488,6 +488,7 @@
     "recordPayment": "Record a payment",
     "amount": "Amount paid (₹)",
     "method": "Paid by",
+    "cash": "Cash",
     "upi": "UPI",
     "upiReference": "UPI reference",
     "savePayment": "Save payment",
