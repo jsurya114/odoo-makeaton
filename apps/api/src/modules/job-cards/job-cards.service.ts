@@ -185,6 +185,7 @@ export function createJobCardsService(
     async dispute(actor, id, input) {
       const card = await load(actor, id);
       if (card.farmerConfirmedAt) throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
+      if (!card.endedAt) throw handled('JOB_NOT_FINISHED', 'Finish the job before the farmer disputes it');
       if (!(await store.disputeCard(id, input.note)))
         throw handled('JOB_CONFIRMED', 'The farmer has already confirmed this job');
       return reload(actor, id);
