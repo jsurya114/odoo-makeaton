@@ -318,6 +318,30 @@ The owner's numbers for a period (PS-29). Only the owner may call these; every r
 
 **`GET /dashboard/dues?page=&pageSize=`** returns an offset page of villages that owe money, the largest amount first: `{ id, name, nameHi, farmersOwing, amountOwed }`.
 
+### Partners: sign-up, equipment and wallet
+
+Partners own machines and lend them through us (issue #73, migration `0010`). Every response sends `Cache-Control: no-store`: listings and wallets are personal data and money. Amounts are decimal strings calculated in SQL by the `partner_wallet_line` and `partner_wallet` views.
+
+**`POST /auth/register`** (no sign-in) with `{ fullName, phone, password, villageId?, upiId? }` creates a `partner` user, signs them in with the session cookie, and returns `201` with `{ id, fullName, role }`. The password has 8 to 72 characters; the UPI id looks like `name@bank`. A phone that already has an account gives `409 PHONE_TAKEN`. Five sign-ups per address per hour, then `429 TOO_MANY_TRIES` with `Retry-After`. The partner then signs in on `POST /auth/login` like everyone else.
+
+The `/partner/...` routes are for the signed-in partner only (others get `403`), and only ever show that partner's own rows:
+
+- **`GET /partner/machine-types`**: the machine types for the listing form, as `GET /machine-types` returns them.
+- **`GET /partner/equipment?status=&page=&pageSize=`**: an offset page of their listings, newest first: `{ id, partnerId, partnerName, machineTypeId, machineType, makeModel, quantity, purchaseYear, registrationNo, condition, engineHours, lastServiceOn, lastServiceEngineHours, notes, status, sharePercent, rejectReason, createdAt, reviewedAt, machineCodes }`. `machineCodes` are the machines an approved listing became.
+- **`POST /partner/equipment`** with `{ machineTypeId, makeModel, quantity, condition, purchaseYear?, registrationNo?, engineHours?, lastServiceOn?, lastServiceEngineHours?, notes? }` lists equipment as `pending` and returns `201`. `quantity` is 1 to 20; `condition` is `new`, `good`, `fair` or `needs_repair`. The meter and last service are for an engine only (`400 NO_ENGINE`); the last service cannot be past the meter or in the future. Sends `partner_equipment.changed`.
+- **`GET /partner/wallet`**: `{ earned, paidOut, balance }`.
+- **`GET /partner/wallet/lines?page=&pageSize=`**: an offset page of bill lines their machines earned from, newest first: `{ invoiceLineId, invoiceNo, issuedOn, machineCode, description, lineAmount, machines, sharePercent, partnerAmount }`. A job done by several machines splits its line evenly between them (`machines`); the partner earns `sharePercent` of their machine's part. A void bill earns nothing.
+- **`GET /partner/payouts?page=&pageSize=`**: an offset page of `{ id, amount, paidOn, method, reference }`, newest first.
+
+The office routes are for the owner and staff:
+
+- **`GET /partner-equipment?status=&page=&pageSize=`**: every partner's listings, the oldest first, in the shape above.
+- **`POST /partner-equipment/:id/approve`** with `{ sharePercent }` (a whole number, 1 to 100) approves a pending listing. In one transaction it adds one machine per unit with the next free codes of its type (`TR-09`, `TR-10`), starting at the listing's meter and last service, so the units can be booked at once; it also writes `audit_log`. Returns the listing with its `machineCodes`. Sends `partner_equipment.changed` and `machine.changed`.
+- **`POST /partner-equipment/:id/reject`** with `{ reason }` (3 to 300 characters) rejects a pending listing; the partner sees the reason. Writes `audit_log`.
+- Both answer `404` for an unknown listing and `409 ALREADY_REVIEWED` for one already approved or rejected; the database also refuses any later change (`equipment_review_is_final`).
+- **`GET /partners?q=&page=&pageSize=`**: an offset page of partners, the largest balance first: `{ id, fullName, phone, village, upiId, isActive, earned, paidOut, balance }`. `q` matches the name or phone.
+- **`POST /partners/:id/payouts`** with `{ amount, paidOn, method, reference? }` records money paid to the partner and returns `201` with the wallet after it. `method` is `cash`, `upi` or `bank_transfer`; anything but cash needs a reference. More than the balance gives `409 OVER_BALANCE`, checked with the partner locked so two payouts cannot overdraw. Writes `audit_log` and sends `partner_wallet.changed`.
+
 ## Errors from database rules
 
 The error handler (`apps/api/src/lib/db-errors.ts`) maps each constraint name to one message and code. `machine_within_service_hours` returns `409` with code `MACHINE_SERVICE_DUE` and the database's sentence, for example "TR-03 has 1 h left before its service; this job needs 3 h".
