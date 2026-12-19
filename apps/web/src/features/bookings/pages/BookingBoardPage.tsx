@@ -1,6 +1,7 @@
 // Booking board (issue #9): the day's machines on a grid, the waiting list below, live from the server events.
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { CalendarDays, ChevronLeft, ChevronRight, Hourglass, Plus } from 'lucide-react';
 import { todayInIst } from '@dharti/shared';
 import { Drawer } from '../../../components/common/Drawer';
@@ -30,10 +31,17 @@ export function BookingBoardPage() {
   const { t, i18n } = useTranslation();
   const [date, setDate] = useState(() => todayInIst());
   const [live, setLive] = useState(false);
-  const [booking, setBooking] = useState(false);
+  // "Book now" in the request inbox opens the form for that caller: /bookings?farmer=12&request=34.
+  const [params, setParams] = useSearchParams();
+  const farmerId = Number(params.get('farmer')) || 0;
+  const requestId = Number(params.get('request')) || 0;
+  const [booking, setBooking] = useState(farmerId > 0);
   const schedule = useSchedule(date);
   useLiveBoard(useCallback((connected: boolean) => setLive(connected), []));
-  const closeForm = useCallback(() => setBooking(false), []);
+  const closeForm = useCallback(() => {
+    setBooking(false);
+    setParams({}, { replace: true });
+  }, [setParams]);
   const isToday = date === todayInIst();
 
   return (
@@ -54,7 +62,12 @@ export function BookingBoardPage() {
         }
       />
       <Drawer open={booking} title={t('board.form.title')} onClose={closeForm}>
-        <BookingForm key={date} date={date} onDone={closeForm} />
+        <BookingForm
+          key={`${date}-${farmerId}`}
+          date={date}
+          from={farmerId ? { farmerId, ...(requestId ? { requestId } : {}) } : undefined}
+          onDone={closeForm}
+        />
       </Drawer>
 
       <section className="grid gap-4">

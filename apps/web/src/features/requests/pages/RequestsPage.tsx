@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ClipboardList } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { REQUEST_CHANNELS, REQUEST_STATUSES, type RequestItem } from '@dharti/shared';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
 import { InstantDateTimeText } from '../../../components/common/FormattedValue';
@@ -11,9 +11,10 @@ import { Pagination } from '../../../components/common/Pagination';
 import { SelectField } from '../../../components/common/SelectField';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { ApiError } from '../../../lib/api-client';
+import { ui } from '../../../lib/ui';
 import { CallBackDialog } from '../components/CallBackDialog';
 import { LogContactForm } from '../components/LogContactForm';
-import { useRequests, type RequestFilters } from '../requests.api';
+import { bookRequestPath, useRequests, type RequestFilters } from '../requests.api';
 
 export function RequestsPage() {
   const { t, i18n } = useTranslation();
@@ -80,6 +81,10 @@ export function RequestsPage() {
           >
             {t('requests.callBack')}
           </button>
+        ) : row.status === 'called_back' && row.farmerId !== null ? (
+          <Link className={ui.primary} to={bookRequestPath(row.farmerId, row.id)}>
+            {t('requests.bookNow')}
+          </Link>
         ) : (
           <StatusBadge label={t(`requests.statuses.${row.status}`)} tone="success" />
         ),

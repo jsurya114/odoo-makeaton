@@ -13,6 +13,7 @@ import { createApp } from '../../app.ts';
 import { createRateLimiter } from '../../lib/rate-limit.ts';
 import { createEventHub } from '../../lib/sse.ts';
 import { AUTH_COOKIE, createUserLoader, signSession } from '../../middleware/auth.ts';
+import { createJobCardsStore } from '../job-cards/job-cards.queries.ts';
 
 const url = process.env.API_TEST_DATABASE_URL;
 const secret = 'integration-secret-with-enough-length-32';
@@ -44,7 +45,9 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
       'operator_schedule',
       'machine_schedule',
       'maintenance_event',
+      'job_card',
       'booking',
+      'booking_request',
       'field',
     ]) {
       await sql.raw(`DELETE FROM ${table}`).execute(db);
@@ -393,8 +396,11 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
       ).n,
     ).toBe(2);
     const sms = await one(
-      sql`SELECT body, to_phone FROM notification_outbox WHERE dedupe_key LIKE ${`booking_confirmed:${made.body.id}:%`}`,
+      sql`SELECT body, to_phone, count(*) OVER ()::int AS n FROM notification_outbox
+          WHERE dedupe_key LIKE ${`booking_confirmed:${made.body.id}:%`} ORDER BY id DESC LIMIT 1`,
     );
+    // One text for the first slot and one for the new slot; the latest names the new time.
+    expect(sms.n).toBe(2);
     expect(String(sms.body)).toContain('Farmer 1');
     expect(String(sms.body)).toMatch(/2:00 pm|14:00/i);
     expect(String(sms.body)).not.toContain('{');
@@ -727,5 +733,101 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
       needsOperator: expect.any(Boolean),
     });
     expect((await request(app).get('/api/services')).status).toBe(401);
+  });
+
+  // ---------- Issue #79: request, booking and job stay in step ----------
+  const confirmations = async (bookingId: number) =>
+    Number(
+      (
+        await one(
+          sql`SELECT count(*)::int AS n FROM notification_outbox WHERE dedupe_key LIKE ${`booking_confirmed:${bookingId}:%`}`,
+        )
+      ).n,
+    );
+  const logRequest = async (farmerId: number | null, receivedAt = '2026-06-01T08:00:00+05:30') =>
+    Number(
+      (
+        await one(sql`
+          INSERT INTO booking_request (channel, caller_phone, farmer_id, received_at, status, handled_by, handled_at)
+          VALUES ('call', '9822222222', ${farmerId}, ${receivedAt}::timestamptz, 'called_back', ${ids.staff!}, now())
+          RETURNING id`)
+      ).id,
+    );
+
+  it('sends one confirmation when a slot is booked directly, and none for the waiting list', async () => {
+    const dd = '2026-07-10';
+    const booked = await book(ids.farmer0!, { preferredDate: dd, slot: { startsAt: at(6, dd), hours: 2 } });
+    expect(booked.status).toBe(201);
+    expect(await confirmations(booked.body.id)).toBe(1);
+    const waiting = await book(ids.farmer0!, { preferredDate: dd });
+    expect(await confirmations(waiting.body.id)).toBe(0);
+  });
+
+  it('links a booking to its request, keeps the time the farmer asked and marks the request booked', async () => {
+    const requestId = await logRequest(ids.farmer1!);
+    const made = await book(ids.farmer1!, { requestId });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const row = await one(
+      sql`SELECT b.booking_request_id, b.queued_at = r.received_at AS same_time, r.status
+          FROM booking b JOIN booking_request r ON r.id = b.booking_request_id WHERE b.id = ${made.body.id}`,
+    );
+    expect(Number(row.booking_request_id)).toBe(requestId);
+    expect(row).toMatchObject({ same_time: true, status: 'booked' });
+    const again = await book(ids.farmer1!, { requestId });
+    expect(again.status).toBe(409);
+    expect(again.body.code).toBe('REQUEST_HANDLED');
+  });
+
+  it('lets only one of two staff book the same request', async () => {
+    const requestId = await logRequest(ids.farmer2!);
+    const both = await Promise.all([book(ids.farmer2!, { requestId }), book(ids.farmer2!, { requestId })]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+  });
+
+  it("refuses another farmer's request, an unknown one, and leaves the request open when the booking is refused", async () => {
+    const requestId = await logRequest(ids.farmer3!);
+    const other = await book(ids.farmer4!, { requestId });
+    expect(other.body.code).toBe('REQUEST_OF_OTHER_FARMER');
+    expect((await book(ids.farmer3!, { requestId: 999999 })).status).toBe(404);
+    // A date with no rate refuses the booking, and the whole change rolls back.
+    const refused = await book(ids.farmer3!, { requestId, preferredDate: '2001-01-01' });
+    expect(refused.status).toBe(400);
+    expect((await one(sql`SELECT status FROM booking_request WHERE id = ${requestId}`)).status).toBe(
+      'called_back',
+    );
+  });
+
+  it('moves the booking to in progress when the operator starts, and to completed when they finish', async () => {
+    const dd = '2026-07-13';
+    const made = await book(ids.farmer5!, { preferredDate: dd, slot: { startsAt: at(6, dd), hours: 3 } });
+    const status = async () => (await one(sql`SELECT status FROM booking WHERE id = ${made.body.id}`)).status;
+    const store = createJobCardsStore(db);
+    const meter = Number(
+      (
+        await one(
+          sql`SELECT max(m.engine_hours)::float8 AS hours FROM machine_schedule ms JOIN machine m ON m.id = ms.machine_id WHERE ms.booking_id = ${made.body.id}`,
+        )
+      ).hours,
+    );
+    const started = await store.startCard({
+      bookingId: made.body.id,
+      operatorId: Number(made.body.operatorId),
+      startedAt: new Date(at(6, dd)),
+      hourMeterStart: meter.toFixed(1),
+    });
+    expect(started.outcome).toBe('started');
+    expect(await status()).toBe('in_progress');
+    const cardId = started.outcome === 'started' ? started.id : 0;
+    const finish = {
+      endedAt: new Date(at(9, dd)),
+      // The meter stays put: a card that added engine hours can never be deleted, so the next run could not clean up.
+      hourMeterEnd: meter.toFixed(1),
+      downtimeMinutes: 0,
+      downtimeReason: null,
+      areaCoveredAcres: '3',
+    };
+    expect(await store.finishCard(cardId, finish)).toBe(true);
+    expect(await status()).toBe('completed');
+    expect(await store.finishCard(cardId, finish)).toBe(false);
   });
 });

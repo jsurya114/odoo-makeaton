@@ -7,6 +7,7 @@ import type { BookingCreateInput } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
 import { HttpError } from '../../lib/http-error.ts';
 import { findAvailability, weekLoad } from './availability.service.ts';
+import { queueBookingConfirmed } from './notify.ts';
 
 interface Row {
   [column: string]: unknown;
@@ -97,12 +98,16 @@ export async function createBooking(
         'NO_SEASON',
       );
 
+    const request = input.requestId
+      ? await takeRequest(trx, input.requestId, input.farmerId, actor.id)
+      : undefined;
+
     const created = (
       await sql<Row>`
-        INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, crop, preferred_date, queued_at,
+        INSERT INTO booking (booking_request_id, farmer_id, field_id, rental_service_id, season_id, crop, preferred_date, queued_at,
                              quoted_rate, estimated_quantity, created_by)
-        VALUES (${input.farmerId}, ${input.fieldId}, ${input.serviceId}, ${Number(season.id)}, ${input.crop ?? null},
-                ${input.preferredDate}::date, now(), ${String(rate.rate)}::numeric, ${input.estimatedQuantity}, ${actor.id})
+        VALUES (${input.requestId ?? null}, ${input.farmerId}, ${input.fieldId}, ${input.serviceId}, ${Number(season.id)}, ${input.crop ?? null},
+                ${input.preferredDate}::date, COALESCE(${request?.receivedAt ?? null}::timestamptz, now()), ${String(rate.rate)}::numeric, ${input.estimatedQuantity}, ${actor.id})
         RETURNING id`.execute(trx)
     ).rows[0]!;
     const bookingId = Number(created.id);
@@ -131,6 +136,7 @@ export async function createBooking(
       result.operatorId = placement.operatorId;
       await sql`UPDATE booking SET status = 'scheduled' WHERE id = ${bookingId}`.execute(trx);
       result.status = 'scheduled';
+      await queueBookingConfirmed(trx, bookingId);
     } else {
       const position = (
         await sql<Row>`SELECT queue_position FROM booking_queue WHERE booking_id = ${bookingId}`.execute(trx)
@@ -139,6 +145,35 @@ export async function createBooking(
     }
     return result;
   });
+}
+
+/**
+ * Claims the request a booking answers and marks it booked. The row is locked, so two staff cannot book the same
+ * request twice. The booking keeps the time the farmer first asked, so waiting for a call back costs no place.
+ */
+async function takeRequest(
+  trx: Kysely<Database>,
+  requestId: number,
+  farmerId: number,
+  actorId: number,
+): Promise<{ receivedAt: Date }> {
+  const request = (
+    await sql<Row>`SELECT status, farmer_id, received_at FROM booking_request WHERE id = ${requestId} FOR UPDATE`.execute(
+      trx,
+    )
+  ).rows[0];
+  if (!request) throw new HttpError(404, 'That request does not exist', undefined, 'NOT_FOUND');
+  if (request.status === 'booked' || request.status === 'declined')
+    throw new HttpError(409, 'That request has already been handled', undefined, 'REQUEST_HANDLED');
+  if (request.farmer_id !== null && Number(request.farmer_id) !== farmerId) {
+    const message = 'That request came from another farmer';
+    throw new HttpError(409, message, { farmerId: message }, 'REQUEST_OF_OTHER_FARMER');
+  }
+  await sql`
+    UPDATE booking_request
+    SET status = 'booked', farmer_id = ${farmerId}, handled_by = ${actorId}, handled_at = now()
+    WHERE id = ${requestId}`.execute(trx);
+  return { receivedAt: new Date(request.received_at as string) };
 }
 
 export interface Placement {

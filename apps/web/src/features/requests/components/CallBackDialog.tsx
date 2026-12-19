@@ -5,8 +5,9 @@ import { Link } from 'react-router-dom';
 import type { RequestItem, VillageItem } from '@dharti/shared';
 import { FormField } from '../../../components/common/FormField';
 import { ApiError } from '../../../lib/api-client';
+import { ui } from '../../../lib/ui';
 import { VillagePicker } from '../../farmers/components/VillagePicker';
-import { useCallBack } from '../requests.api';
+import { bookRequestPath, useCallBack } from '../requests.api';
 
 type CallBackDialogProps = { request: RequestItem; onClose: () => void };
 
@@ -102,13 +103,12 @@ export function CallBackDialog({ request, onClose }: CallBackDialogProps) {
             >
               {t('requests.openFarmer')}
             </Link>
-            <button
-              type="button"
-              className="min-h-11 rounded-xl bg-brand-600 shadow-button transition hover:bg-brand-700 px-4 text-sm font-semibold text-white"
-              onClick={onClose}
-            >
+            <button type="button" className={ui.secondary} onClick={onClose}>
               {t('requests.done')}
             </button>
+            <Link className={ui.primary} to={bookRequestPath(farmerId, request.id)}>
+              {t('requests.bookNow')}
+            </Link>
           </div>
         </div>
       )}

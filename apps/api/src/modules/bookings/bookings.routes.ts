@@ -86,11 +86,14 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
   });
 
   router.post('/bookings', ...office, validate(bookingCreateSchema), async (req, res) => {
-    const booking = await createBooking(db, req.validated?.body as BookingCreateInput, { id: req.user!.id });
+    const input = req.validated?.body as BookingCreateInput;
+    const booking = await createBooking(db, input, { id: req.user!.id });
     await publish(db, {
       name: booking.status === 'scheduled' ? 'schedule.changed' : 'queue.changed',
       data: { bookingId: booking.id },
     });
+    if (booking.status === 'scheduled') await publish(db, { name: 'outbox.changed', data: {} });
+    if (input.requestId) await publish(db, { name: 'request.changed', data: { id: input.requestId } });
     res.status(201).json(booking);
   });
 
@@ -133,6 +136,7 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
       });
       await publish(db, { name: 'schedule.changed', data: { bookingId: id } });
       await publish(db, { name: 'queue.changed', data: { bookingId: id } });
+      await publish(db, { name: 'outbox.changed', data: {} });
       res.json(result);
     },
   );
