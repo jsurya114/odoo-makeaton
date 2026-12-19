@@ -1,0 +1,10 @@
+# J-002: Service-hours budget and travel time on the machine calendar
+
+- Date: 19 December 2026
+- Contributor/agent: Jasil M, with Claude (AI-assisted)
+- Branch / issue / PR: `feat/machine-service-budget` → `develop`; PR pending
+- Summary: Added migration 0002 so a machine cannot be booked past its service interval, counting hours already booked; put travel inside every calendar block; made job cards move the engine meter forward and logged services reset the budget; added engine hours per acre for per-acre services. Added 13 checks and documented the objects in `docs/data-model.md`.
+- Decisions: The budget is a trigger, not service code, because two simultaneous bookings would both pass a check in code. The trigger locks the machine row (`FOR UPDATE`) before summing, so a second booking waits and then sees the first. Planned engine time is the block's length minus travel; once a job card has an end reading, the meter counts instead. A job that overruns is never stopped: the overrun makes the machine due and blocks its next job. Errors use `23514` with constraint name `machine_within_service_hours`, so the API maps them like any check.
+- Database and migrations: New migration `0002_machine_service_budget.sql` (one check constraint, one column with two checks, three functions, one view, three triggers). New seed `0002_engine_hours_per_acre.sql` with assumed rates. No data migration needed: existing `travel_minutes` default 0 satisfies the new check.
+- Checks and results: Fresh database with both migrations and seeds: 30 of 30 checks pass (17 existing, 13 new). Concurrency test with two real sessions on TR-06 (5 h left, two 3 h jobs): the second session waited about 2 s for the lock, then was refused with "TR-06 has 2 h left before its service; this job needs 3 h". Scratch database dropped.
+- Follow-ups: The booking service writes the operator block with the machine block's departure time. The error handler maps `machine_within_service_hours` to a `409` naming the machine. The board shows `machine_service_budget.hours_left`. Confirm the hours-per-acre figures with the owner.
