@@ -115,6 +115,16 @@ const MESSAGES: Record<string, Mapped> = {
     message: 'A scheduled service needs a service block on the machine calendar',
     code: 'SERVICE_NEEDS_BLOCK',
   },
+  machine_code_key: {
+    message: 'A machine with this code already exists',
+    code: 'MACHINE_CODE_TAKEN',
+    field: 'code',
+  },
+  machine_interval_needs_engine: {
+    message: 'Only a machine with an engine has a service interval',
+    code: 'NO_ENGINE',
+    field: 'serviceIntervalHours',
+  },
   invoice_check: {
     message: 'The invoice due date cannot be before it was issued',
     code: 'BAD_DUE_DATE',

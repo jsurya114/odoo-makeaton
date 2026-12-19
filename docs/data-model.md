@@ -468,3 +468,16 @@ Update the diagram, relationship notes, and view list in the same change as each
 | `job_card.finished_field_photo_path` | Column (unchanged) | The card's first photo. `confirm_needs_evidence` still reads it, so a farmer cannot confirm a job with no photo.                                                                       |
 
 **Rule for the job-cards module:** a card holds at most 10 photos (`MAX_JOB_PHOTOS`). The API checks the count in the same transaction that inserts the row, with the card locked, so two uploads at once cannot pass the limit.
+
+## Migration 0009: a service interval for each machine
+
+[`0009_machine_service_interval.sql`](../db/migrations/0009_machine_service_interval.sql) belongs to the machinery module (PS-19).
+
+| Object                                          | Kind     | Rule it enforces                                                                                                                                                  |
+| ----------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `machine.service_interval_hours`                | Column   | Hours between services for this machine, more than 0. Empty means the machine type's interval, so every existing machine behaves as before.                       |
+| `machine_interval_needs_engine`                 | Trigger  | Only a machine whose type has an engine may have its own interval (`machine_interval_needs_engine`), the per-machine twin of `engine_needs_interval` on the type. |
+| `machine_service_due`, `machine_service_budget` | Views    | Now read `coalesce(machine.service_interval_hours, machine_type.service_interval_hours)`. Their columns did not change.                                           |
+| `check_machine_service_budget()`                | Function | The booking rule that refuses a job past the next service uses the same interval, so a machine with a shorter interval is refused sooner.                         |
+
+**Rule for the machines module:** a service is recorded as a `service` block on the machine calendar plus a resolved `scheduled_service` maintenance event, in one transaction, because `check_scheduled_service` requires both. The reading must lie between the last service and the meter.

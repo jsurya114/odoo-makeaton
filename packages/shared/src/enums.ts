@@ -26,3 +26,6 @@ export type RequestChannel = (typeof REQUEST_CHANNELS)[number];
 
 export const REQUEST_STATUSES = ['new', 'called_back', 'booked', 'declined'] as const;
 export type RequestStatus = (typeof REQUEST_STATUSES)[number];
+
+export const MACHINE_STATUSES = ['available', 'under_repair', 'retired'] as const;
+export type MachineStatus = (typeof MACHINE_STATUSES)[number];

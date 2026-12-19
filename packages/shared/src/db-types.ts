@@ -323,6 +323,7 @@ export interface Machine {
   make_model: string | null;
   purchase_cost: Numeric | null;
   purchased_on: Timestamp | null;
+  service_interval_hours: number | null;
   status: Generated<MachineStatus>;
 }
 
