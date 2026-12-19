@@ -12,6 +12,8 @@ import { eventsRouter } from './modules/events/events.routes.ts';
 import { farmersRouter } from './modules/farmers/farmers.routes.ts';
 import type { FarmersService } from './modules/farmers/farmers.service.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
+import { outboxRouter } from './modules/outbox/outbox.routes.ts';
+import type { OutboxService } from './modules/outbox/outbox.service.ts';
 
 export interface AppDeps {
   secret: string;
@@ -23,6 +25,7 @@ export interface AppDeps {
   hub: EventHub;
   /** Each feature module is optional here so its tests mount only what they need. */
   farmers?: FarmersService;
+  outbox?: OutboxService;
 }
 
 /** Without deps only /api/health is mounted, which is enough for tests of the error handling. */
@@ -40,6 +43,7 @@ export function createApp(deps?: AppDeps): Express {
     app.use('/api', eventsRouter(deps.hub, requireAuth(deps.loadUser, deps.secret)));
     const authenticate = requireAuth(deps.loadUser, deps.secret);
     if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
+    if (deps.outbox) app.use('/api', outboxRouter(deps.outbox, authenticate));
     // Feature modules are mounted here as they land.
   }
 

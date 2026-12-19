@@ -11,6 +11,8 @@ import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
 import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
+import { createOutboxStore } from './modules/outbox/outbox.queries.ts';
+import { createOutboxService } from './modules/outbox/outbox.service.ts';
 
 const config = loadConfig();
 const db = createDb(config.DATABASE_URL);
@@ -26,6 +28,7 @@ const app = createApp({
   accountLimiter: createRateLimiter(20, 15 * 60 * 1000),
   hub,
   farmers: createFarmersService(createFarmersStore(db), (event) => publish(db, event)),
+  outbox: createOutboxService(createOutboxStore(db), (event) => publish(db, event)),
 });
 
 app.listen(config.PORT, () => {
