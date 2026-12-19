@@ -91,8 +91,6 @@ INSERT INTO message_template (code, language, body) VALUES
     ('dues_reminder', 'en', 'Hello {farmer_name}, you owe Dharti Agri Rentals ₹{balance}. Please pay by cash or UPI after your crop is sold. Thank you.'),
     ('breakdown_delay', 'hi', 'माफ़ कीजिए {farmer_name} जी, {machine_name} खराब हो गई है। आपका काम {new_time} पर होगा। हम आपको बताते रहेंगे।'),
     ('breakdown_delay', 'en', 'Sorry {farmer_name}, {machine_name} has broken down. Your job is moved to {new_time}. We will keep you posted.'),
-    ('breakdown_wait', 'hi', 'माफ़ कीजिए {farmer_name} जी, {machine_name} खराब हो गई है, इसलिए आपके काम में देरी होगी। नया समय तय होते ही हम आपको बताएंगे। - धरती एग्री रेंटल्स'),
-    ('breakdown_wait', 'en', 'Sorry {farmer_name}, the {machine_name} has broken down, so your job will be late. We will tell you the new time as soon as it is fixed. - Dharti Agri Rentals'),
     ('breakdown_alert', 'hi', '{machine_name} {village_name} में खराब हुई: {description}। इंजन घंटे {engine_hours}। तुरंत देखें।'),
     ('breakdown_alert', 'en', '{machine_name} broke down in {village_name}: {description}. Engine hours {engine_hours}. Please attend now.'),
     ('tool_overdue', 'hi', '{farmer_name} जी, {tool_name} लौटाने की तारीख {due_date} थी। देरी पर ₹{daily_rate} प्रति दिन लगेगा। कृपया जल्द लौटाएं।'),

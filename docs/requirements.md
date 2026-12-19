@@ -43,11 +43,11 @@ existence alone does not mark a requirement done.
 
 | ID    | Requirement                                      | Acceptance outcome                                                                          | Owner | Status |
 | ----- | ------------------------------------------------ | ------------------------------------------------------------------------------------------- | ----- | ------ |
-| PS-11 | Record work from an operator's phone             | The assigned operator can enter start and end meter readings against their job              | B     | todo   |
-| PS-12 | Record actual area and finished-field evidence   | The job card includes area and a finished-field photo, with an explicit farmer confirmation | B     | todo   |
+| PS-11 | Record work from an operator's phone             | The assigned operator can enter start and end meter readings against their job              | B     | doing  |
+| PS-12 | Record actual area and finished-field evidence   | The job card includes area and a finished-field photo, with an explicit farmer confirmation | B     | doing  |
 | PS-13 | Bill from the recorded work                      | The billed hours or acres match the confirmed job and agreed rate                           | C     | todo   |
-| PS-14 | Exclude explained stuck time from hourly charges | A 4.5-hour meter difference with one hour stuck produces 3.5 billable hours                 | B, C  | todo   |
-| PS-15 | Track diesel fills for machines and jobs         | Each fill records the machine, job, quantity and cost, and is available for reporting       | B, A  | todo   |
+| PS-14 | Exclude explained stuck time from hourly charges | A 4.5-hour meter difference with one hour stuck produces 3.5 billable hours                 | B, C  | doing  |
+| PS-15 | Track diesel fills for machines and jobs         | Each fill records the machine, job, quantity and cost, and is available for reporting       | B, A  | doing  |
 
 ## 4. Whitefly in August
 
@@ -61,18 +61,18 @@ existence alone does not mark a requirement done.
 
 | ID    | Requirement                                                | Acceptance outcome                                                                           | Owner | Status |
 | ----- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----- | ------ |
-| PS-19 | Service machines by engine hours                           | Staff see machines due or overdue and cannot schedule work beyond the allowed service budget | A, D  | doing  |
-| PS-20 | Track spare parts and seasonal stock                       | Staff can find current stock, parts used and low-stock items before the season               | D     | doing  |
-| PS-21 | Report breakdowns and alert affected people                | A breakdown alerts staff or the owner and identifies waiting farmers who must be notified    | A, D  | doing  |
-| PS-22 | Follow every completed harvest with a straw reaper booking | Completing a harvest creates a traceable follow-up request for the farmer                    | D, B  | doing  |
+| PS-19 | Service machines by engine hours                           | Staff see machines due or overdue and cannot schedule work beyond the allowed service budget | A, D  | doing   |
+| PS-20 | Track spare parts and seasonal stock                       | Staff can find current stock, parts used and low-stock items before the season               | D     | doing   |
+| PS-21 | Report breakdowns and alert affected people                | A breakdown alerts staff or the owner and identifies waiting farmers who must be notified    | A, D  | todo   |
+| PS-22 | Follow every completed harvest with a straw reaper booking | Completing a harvest creates a traceable follow-up request for the farmer                    | D, B  | doing   |
 
 ## 6. The owner after the wheat is sold
 
 | ID    | Requirement                                            | Acceptance outcome                                                                                 | Owner | Status |
 | ----- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | ----- | ------ |
-| PS-23 | Give each farmer a clear, itemized bill and khata      | Bills show each job, hour or acre, charges and outstanding balance                                 | C     | todo   |
-| PS-24 | Record cash and UPI payments and remind unpaid farmers | Payments reduce the correct outstanding balance; unpaid amounts can trigger reminders              | C     | todo   |
-| PS-25 | Keep agricultural machine hire free of GST             | The bill clearly records that no GST is charged for machine hire                                   | C     | todo   |
+| PS-23 | Give each farmer a clear, itemized bill and khata      | Bills show each job, hour or acre, charges and outstanding balance                                 | C     | doing  |
+| PS-24 | Record cash and UPI payments and remind unpaid farmers | Payments reduce the correct outstanding balance; unpaid amounts can trigger reminders              | C     | doing  |
+| PS-25 | Keep agricultural machine hire free of GST             | The bill clearly records that no GST is charged for machine hire                                   | C     | doing  |
 | PS-26 | Pay operators for recorded hours                       | Staff can calculate each operator's eligible hours and record the payout                           | C, D  | todo   |
 | PS-27 | Track tractor loan EMIs                                | The owner can see amounts due and payments made against machine loans                              | C     | todo   |
 | PS-28 | Track a 40% harvester subsidy claim                    | The owner's claim tracker shows the amount, status and received payment if applicable              | C     | todo   |

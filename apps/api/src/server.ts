@@ -72,7 +72,7 @@ const app = createApp({
   farmers,
   outbox,
   requests,
-  maintenance: createMaintenanceService(createMaintenanceStore(db), notify),
+  maintenance: createMaintenanceService(createMaintenanceStore(db)),
   parts: createPartsService(createPartsStore(db), notify),
   jobCards,
   fieldCash: createFieldCashService(createFieldCashStore(db), jobCards, notify),

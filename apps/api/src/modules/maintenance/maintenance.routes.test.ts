@@ -1,4 +1,4 @@
-// Proves the machine routes guard and validate before any rule runs. The service is a fake.
+// Proves the service due route guards and validate before any rule runs. The service is a fake.
 
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
@@ -14,7 +14,6 @@ const roles: Record<number, string> = { 1: 'owner', 2: 'staff', 3: 'operator' };
 function build() {
   const service: MaintenanceService = {
     listServiceDue: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 20, pages: 0 })),
-    reportBreakdown: vi.fn(async () => ({ maintenanceEventId: 7 }) as never),
   };
   const app = createApp({
     secret,
@@ -29,7 +28,6 @@ function build() {
   return { app, service };
 }
 const as = (userId: number) => `${AUTH_COOKIE}=${signSession(userId, secret)}`;
-const breakdown = { description: 'Thresher belt snapped', expectedBackAt: '2026-12-20T18:00:00+05:30' };
 
 describe('who may use the workshop', () => {
   it.each([
@@ -53,34 +51,6 @@ describe('GET /machines/service-due', () => {
 
   it('refuses a dueOnly that is not true or false', async () => {
     const res = await request(build().app).get('/api/machines/service-due?dueOnly=yes').set('Cookie', as(2));
-    expect(res.status).toBe(400);
-  });
-});
-
-describe('POST /machines/:id/breakdowns', () => {
-  it('answers 201 and records who reported it from the sign-in', async () => {
-    const { app, service } = build();
-    const res = await request(app).post('/api/machines/9/breakdowns').set('Cookie', as(2)).send(breakdown);
-    expect(res.status).toBe(201);
-    expect(service.reportBreakdown).toHaveBeenCalledWith(9, breakdown, 2);
-  });
-
-  it('needs the mechanic’s name and phone together', async () => {
-    const { app, service } = build();
-    const res = await request(app)
-      .post('/api/machines/9/breakdowns')
-      .set('Cookie', as(2))
-      .send({ ...breakdown, mechanicName: 'Rafiq' });
-    expect(res.status).toBe(400);
-    expect(res.body.fields).toHaveProperty('mechanicPhone');
-    expect(service.reportBreakdown).not.toHaveBeenCalled();
-  });
-
-  it('needs a description', async () => {
-    const res = await request(build().app)
-      .post('/api/machines/9/breakdowns')
-      .set('Cookie', as(2))
-      .send({ expectedBackAt: breakdown.expectedBackAt });
     expect(res.status).toBe(400);
   });
 });
