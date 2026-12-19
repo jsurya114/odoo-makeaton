@@ -23,6 +23,12 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ JWT_SECRET: good, WEB_ORIGIN: 'not a url' })).toThrow();
   });
 
+  it('turns the map search on by default and lets an empty URL switch it off', () => {
+    expect(loadConfig({ JWT_SECRET: good }).PLACE_SEARCH_URL).toBe('https://photon.komoot.io/api/');
+    expect(loadConfig({ JWT_SECRET: good, PLACE_SEARCH_URL: '' }).PLACE_SEARCH_URL).toBe('');
+    expect(() => loadConfig({ JWT_SECRET: good, PLACE_SEARCH_URL: 'not a url' })).toThrow();
+  });
+
   it('refuses a missing secret', () => {
     expect(() => loadConfig({})).toThrow();
   });

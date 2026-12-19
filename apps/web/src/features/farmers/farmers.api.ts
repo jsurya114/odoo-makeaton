@@ -7,6 +7,8 @@ import type {
   FieldCreateInput,
   FieldItem,
   PageResult,
+  PlaceLookupResult,
+  VillageCreateInput,
   VillageItem,
 } from '@dharti/shared';
 import { getJson, postJson } from '../../lib/api-client';
@@ -29,6 +31,7 @@ export const farmerKeys = {
 export const villageKeys = {
   all: ['villages'] as const,
   search: (q: string) => [...villageKeys.all, q] as const,
+  lookup: (q: string) => [...villageKeys.all, 'lookup', q] as const,
 };
 
 /** One page of farmers; the previous page stays on screen while the next one loads. */
@@ -69,6 +72,29 @@ export function useVillages(q: string) {
       getJson<PageResult<VillageItem>>(`/villages${toQueryString({ q, pageSize: VILLAGE_CHOICES })}`),
     staleTime: THIRTY_MINUTES,
     placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * Villages found on OpenStreetMap through our API. The API already falls back when the map fails, so a
+ * failed request is not retried, and an answer is kept for 30 minutes like other reference data.
+ */
+export function usePlaceLookup(q: string) {
+  return useQuery({
+    queryKey: villageKeys.lookup(q),
+    queryFn: () => getJson<PlaceLookupResult>(`/villages/lookup${toQueryString({ q })}`),
+    enabled: q.length > 0,
+    staleTime: THIRTY_MINUTES,
+    retry: false,
+  });
+}
+
+/** Saves a village picked from the map (or gets the one already saved), then refreshes the village lists. */
+export function useAddVillage() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: VillageCreateInput) => postJson<VillageItem>('/villages', input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: villageKeys.all }),
   });
 }
 

@@ -1,6 +1,7 @@
 // Profit and use per machine for the period, the best earners first, with a switch to see only idle machines.
 import { useTranslation } from 'react-i18next';
 import type { DashboardMachine } from '@dharti/shared';
+import { CheckboxField } from '../../../components/common/CheckboxField';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
 import { MoneyText } from '../../../components/common/FormattedValue';
 import { Pagination } from '../../../components/common/Pagination';
@@ -80,15 +81,7 @@ export function MachineTable({ filter, idleOnly, page, onIdleOnlyChange, onPageC
         <h2 id="machines-title" className="text-lg font-semibold">
           {t('dashboard.machines')}
         </h2>
-        <label className="inline-flex min-h-11 items-center gap-2 text-sm font-medium">
-          <input
-            type="checkbox"
-            className="size-5 accent-brand-600"
-            checked={idleOnly}
-            onChange={(event) => onIdleOnlyChange(event.target.checked)}
-          />
-          {t('dashboard.idleOnly')}
-        </label>
+        <CheckboxField label={t('dashboard.idleOnly')} checked={idleOnly} onChange={onIdleOnlyChange} />
       </div>
       <DataTable
         columns={columns}

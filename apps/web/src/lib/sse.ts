@@ -6,20 +6,24 @@ import { farmerKeys } from '../features/farmers/farmers.api';
 import { jobKeys } from '../features/jobs/jobs.api';
 import { outboxKeys } from '../features/outbox/outbox.api';
 import { requestKeys } from '../features/requests/requests.api';
+import { workshopKeys } from '../features/workshop/workshop.api';
 
 /** Each live event and the query keys it makes stale. A module adds its own events here as it lands. */
 const EVENT_KEYS: Record<string, QueryKey[]> = {
   'farmer.changed': [farmerKeys.all],
-  // The operator's day, and the job card behind it, change when a job is started, finished or confirmed.
-  'job-card.changed': [jobKeys.all, dashboardKeys.all],
+  // The operator's day, and the job card behind it, change when a job is started, finished or confirmed. Finishing
+  // one also moves the engine's meter closer to its service.
+  'job-card.changed': [jobKeys.all, dashboardKeys.all, workshopKeys.serviceDue()],
   'request.changed': [requestKeys.all],
   'outbox.changed': [outboxKeys.all],
   // A bill or a payment changes a farmer's khata, which an open profile and the owner's dues show.
   'invoice.created': [farmerKeys.all, dashboardKeys.all],
   'payment.recorded': [farmerKeys.all, dashboardKeys.all],
-  // A booking, a diesel fill or a workshop change moves the owner's use and cost numbers.
-  'schedule.changed': [dashboardKeys.all],
+  // A booking, a diesel fill or a workshop change moves the owner's use and cost numbers. Booked hours also count
+  // against the hours an engine has left before its service.
+  'schedule.changed': [dashboardKeys.all, workshopKeys.serviceDue()],
   'fuel.changed': [dashboardKeys.all],
+  'parts.changed': [workshopKeys.parts()],
 };
 
 export function useLiveUpdates(enabled: boolean): void {

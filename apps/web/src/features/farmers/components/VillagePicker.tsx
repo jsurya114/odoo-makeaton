@@ -5,6 +5,7 @@ import type { VillageItem } from '@dharti/shared';
 import { localizedName } from '../../../lib/localized';
 import { useDebouncedValue } from '../../../lib/use-debounced-value';
 import { useVillages } from '../farmers.api';
+import { PlaceSuggestions } from './PlaceSuggestions';
 
 /**
  * Keyboard use without a mouse: ArrowDown from the box goes to the first result, Arrow keys move between results,
@@ -33,9 +34,11 @@ type VillagePickerProps = {
   value: Pick<VillageItem, 'id' | 'name' | 'nameHi'> | null;
   onChange: (village: VillageItem | null) => void;
   error?: string | undefined;
+  /** Also offer villages from OpenStreetMap that are not saved yet (the farmer form). */
+  searchMap?: boolean;
 };
 
-export function VillagePicker({ label, value, onChange, error }: VillagePickerProps) {
+export function VillagePicker({ label, value, onChange, error, searchMap = false }: VillagePickerProps) {
   const { t, i18n } = useTranslation();
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
@@ -112,6 +115,7 @@ export function VillagePicker({ label, value, onChange, error }: VillagePickerPr
                 </button>
               </li>
             ))}
+            {searchMap && search && <PlaceSuggestions search={search} onPick={onChange} />}
           </ul>
         )}
       </div>

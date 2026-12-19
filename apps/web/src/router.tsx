@@ -15,6 +15,8 @@ import { ReviewListPage } from './features/jobs/pages/ReviewListPage';
 import { OutboxPage } from './features/outbox/pages/OutboxPage';
 import { RequestsPage } from './features/requests/pages/RequestsPage';
 import { OverviewPage } from './features/home/pages/OverviewPage';
+import { ServiceDuePage } from './features/workshop/pages/ServiceDuePage';
+import { SparePartsPage } from './features/workshop/pages/SparePartsPage';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -57,6 +59,13 @@ export const router = createBrowserRouter([
           { path: 'farmers', element: <FarmersPage /> },
           { path: 'farmers/new', element: <FarmerNewPage /> },
           { path: 'farmers/:id', element: <FarmerProfilePage /> },
+        ],
+      },
+      {
+        element: <RequireScreen screen="workshop" />,
+        children: [
+          { path: 'workshop', element: <ServiceDuePage /> },
+          { path: 'workshop/parts', element: <SparePartsPage /> },
         ],
       },
       { path: '*', element: <Navigate to="/" replace /> },

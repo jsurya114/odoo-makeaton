@@ -96,6 +96,7 @@ export function FarmerNewPage() {
           value={village}
           onChange={chooseVillage}
           error={errors.villageId?.message}
+          searchMap
         />
         <SelectField
           label={t('farmers.language')}
