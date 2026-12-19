@@ -2,12 +2,12 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.6 |
+| Version | 0.7 |
 | Owner | Database owner (Jasil M) |
-| Last updated | 19 December 2026 |
+| Last updated | 20 December 2026 |
 | Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), and [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql): 35 tables and 12 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 68 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql), and [`0007_dashboard_periods.sql`](../db/migrations/0007_dashboard_periods.sql): 35 tables and 12 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 69 check cases.
 
 This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
 
@@ -429,6 +429,21 @@ Views calculate values from the tables above and do not introduce foreign-key re
 **A missing reason is now refused, not only a blank one.** The `0001` rules `override_is_explained`, `cancel_is_explained`, `downtime_is_explained`, `damage_is_explained`, `void_is_explained` and `upi_has_reference` were written as `x = 0 OR length(trim(reason)) > 0`. With no reason at all, that is `NULL`, and a `CHECK` accepts `NULL`. `0005` re-creates them, with the same names, as `x = 0 OR (reason IS NOT NULL AND length(trim(reason)) > 0)`. Write new rules the same way.
 
 **Rule for the job-cards module:** keep `farmer_dispute_note` when the farmer confirms a disputed card; the note is the dispute's history and `dispute_is_explained` needs it.
+
+## Migration 0007: the owner dashboard by period
+
+`machine_profit` adds up all time. The owner asks about today, the last 7 days and a season, so `machine_profit_between(from_on, until_on)` gives the same columns between two calendar days in India (both included), plus `booked_hours` and `jobs` from the machine calendar. It is a function, not a view, because the days are its input; nothing is stored.
+
+| Amount | Falls on |
+|---|---|
+| Income | The day the billed job ended, so a week shows the work done that week even when it was billed later. Void bills are left out. |
+| Diesel | When it was filled |
+| Repairs | When the breakdown or service was reported, with the parts it used |
+| Other costs | The expense's date |
+| Meter hours | When the job ended |
+| Booked hours and jobs | When the job block starts, travel left out (`schedule_work_hours()`) |
+
+Booked hours cover implements too: a rotavator or a seed drill has no meter, so a machine is idle in a period when it has no job on the calendar and no meter hours. Over all days the money and meter hours equal `machine_profit`, and two adjacent ranges add up to the range they cover; `check_constraints.sql` proves both. The bill line that tops a small job up to its minimum charge carries its `job_card_id`, so it counts as that machine's income.
 
 ## Keeping this model current
 

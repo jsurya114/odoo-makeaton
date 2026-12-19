@@ -4,6 +4,7 @@ import { AppShell } from './components/common/AppShell';
 import { RequireScreen } from './components/common/RequireScreen';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { BookingBoardPage } from './features/bookings/pages/BookingBoardPage';
+import { DashboardPage } from './features/dashboard/pages/DashboardPage';
 import { FarmerNewPage } from './features/farmers/pages/FarmerNewPage';
 import { FarmerProfilePage } from './features/farmers/pages/FarmerProfilePage';
 import { FarmersPage } from './features/farmers/pages/FarmersPage';
@@ -21,6 +22,10 @@ export const router = createBrowserRouter([
     children: [
       // Each group opens only to the roles its API routes allow (SCREEN_ROLES in @dharti/shared).
       { element: <RequireScreen screen="home" />, children: [{ index: true, element: <OverviewPage /> }] },
+      {
+        element: <RequireScreen screen="dashboard" />,
+        children: [{ path: 'dashboard', element: <DashboardPage /> }],
+      },
       {
         element: <RequireScreen screen="bookings" />,
         children: [{ path: 'bookings', element: <BookingBoardPage /> }],

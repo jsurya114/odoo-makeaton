@@ -62,6 +62,7 @@
   },
   "navigation": {
     "home": "अवलोकन",
+    "dashboard": "डैशबोर्ड",
     "requests": "अनुरोध",
     "farmers": "किसान",
     "bookings": "बुकिंग",
@@ -383,5 +384,38 @@
     "seed_drill": "सीड ड्रिल",
     "combine_harvester": "कंबाइन हार्वेस्टर",
     "straw_reaper": "स्ट्रॉ रीपर"
+  },
+  "dashboard": {
+    "title": "मालिक का डैशबोर्ड",
+    "period": "समय",
+    "season": "सीज़न",
+    "periods": {
+      "today": "आज",
+      "week": "पिछले 7 दिन",
+      "season": "सीज़न"
+    },
+    "income": "कमाई",
+    "runningCost": "चलाने का खर्च",
+    "profit": "मुनाफ़ा",
+    "bookedHours": "मशीनों का काम",
+    "hoursInJobs_one": "{{count}} काम में {{hours}} घंटे",
+    "hoursInJobs_other": "{{count}} कामों में {{hours}} घंटे",
+    "idleMachines": "खाली मशीनें",
+    "idleOf": "{{total}} में से {{idle}}",
+    "amountOwed": "बकाया",
+    "duesNote": "बकाया आज के खाते से है, चुने गए समय से नहीं: {{villages}} गाँवों के {{farmers}} किसानों पर पैसा बाकी है।",
+    "machines": "हर मशीन का मुनाफ़ा और काम",
+    "machine": "मशीन",
+    "diesel": "डीज़ल",
+    "repairs": "मरम्मत",
+    "otherCost": "दूसरे खर्च",
+    "use": "काम",
+    "idle": "खाली",
+    "inRepair": "मरम्मत में",
+    "idleOnly": "सिर्फ़ खाली मशीनें",
+    "noIdle": "इस समय में कोई मशीन खाली नहीं रही।",
+    "duesByVillage": "गाँव के हिसाब से बकाया",
+    "farmersOwing": "बकायेदार किसान",
+    "noDues": "किसी किसान पर बकाया नहीं है।"
   }
 }

@@ -2,9 +2,11 @@
 // screen calls, so a role never lands on a page whose data the server will refuse with 403.
 import type { UserRole } from './enums.ts';
 
-/** Office screens call owner and staff routes; the job screens call operator routes. Partners have none yet. */
+/** Office screens call owner and staff routes, the dashboard owner routes and the job screens operator routes.
+ * Partners have none yet. */
 export const SCREEN_ROLES = {
   home: ['owner', 'staff'],
+  dashboard: ['owner'],
   bookings: ['owner', 'staff'],
   farmers: ['owner', 'staff'],
   requests: ['owner', 'staff'],

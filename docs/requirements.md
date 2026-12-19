@@ -63,7 +63,7 @@ existence alone does not mark a requirement done.
 | ----- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ----- | ------ |
 | PS-19 | Service machines by engine hours                           | Staff see machines due or overdue and cannot schedule work beyond the allowed service budget | A, D  | todo   |
 | PS-20 | Track spare parts and seasonal stock                       | Staff can find current stock, parts used and low-stock items before the season               | D     | todo   |
-| PS-21 | Report breakdowns and alert affected people                | A breakdown alerts staff or the owner and identifies waiting farmers who must be notified    | A, D  | todo   |
+| PS-21 | Report breakdowns and alert affected people                | A breakdown alerts staff or the owner and identifies waiting farmers who must be notified    | A, D  | doing   |
 | PS-22 | Follow every completed harvest with a straw reaper booking | Completing a harvest creates a traceable follow-up request for the farmer                    | D, B  | todo   |
 
 ## 6. The owner after the wheat is sold
@@ -76,7 +76,7 @@ existence alone does not mark a requirement done.
 | PS-26 | Pay operators for recorded hours                       | Staff can calculate each operator's eligible hours and record the payout                           | C, D  | todo   |
 | PS-27 | Track tractor loan EMIs                                | The owner can see amounts due and payments made against machine loans                              | C     | todo   |
 | PS-28 | Track a 40% harvester subsidy claim                    | The owner's claim tracker shows the amount, status and received payment if applicable              | C     | todo   |
-| PS-29 | Report performance today, this week and this season    | The owner can compare income, running cost, utilisation and idle machines, and see dues by village | A, D  | todo   |
+| PS-29 | Report performance today, this week and this season    | The owner can compare income, running cost, utilisation and idle machines, and see dues by village | A, D  | doing  |
 | PS-30 | Share the owner's performance numbers                  | The owner can produce a read-only report for another person when needed                            | A, D  | todo   |
 
 ## Verification

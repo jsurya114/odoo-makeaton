@@ -7,6 +7,7 @@ import { useCurrentUser } from '../../features/auth/auth.api';
 /** Where each screen lives, so nav links and redirects agree. */
 export const SCREEN_PATHS: Record<Screen, string> = {
   home: '/',
+  dashboard: '/dashboard',
   bookings: '/bookings',
   farmers: '/farmers',
   requests: '/requests',

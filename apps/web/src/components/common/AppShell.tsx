@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   Briefcase,
   CalendarDays,
+  ChartColumn,
   ClipboardList,
   LayoutDashboard,
   LogOut,
@@ -28,6 +29,7 @@ type MenuItem = { screen: Screen; icon: LucideIcon };
 // Each item shows only to the roles that may open its screen (SCREEN_ROLES in @dharti/shared).
 const MENU_ITEMS: MenuItem[] = [
   { screen: 'home', icon: LayoutDashboard },
+  { screen: 'dashboard', icon: ChartColumn },
   { screen: 'bookings', icon: CalendarDays },
   { screen: 'farmers', icon: UsersRound },
   { screen: 'requests', icon: ClipboardList },

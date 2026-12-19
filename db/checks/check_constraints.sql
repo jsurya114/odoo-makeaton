@@ -467,6 +467,29 @@ SELECT pg_temp.expect_error('A UPI payment with no reference at all is refused',
     SELECT id, 500, 'upi', (SELECT id FROM app_user WHERE phone = '9000000001')
     FROM farmer WHERE phone = '9000000010' $q$, '23514');
 
+-- ---------- Owner dashboard by period (migration 0007) ----------
+INSERT INTO check_result
+SELECT 'Over all days, profit by period matches machine_profit', count(*) = 0, count(*) || ' machines differ'
+FROM machine_profit p
+JOIN machine_profit_between('-infinity', 'infinity') b USING (machine_id)
+WHERE (p.income, p.diesel_cost, p.repair_cost, p.other_cost, p.profit, p.hours_worked)
+      IS DISTINCT FROM (b.income, b.diesel_cost, b.repair_cost, b.other_cost, b.profit, b.hours_worked);
+
+INSERT INTO check_result
+SELECT 'Two halves of a season add up to the whole season', count(*) = 0, count(*) || ' machines differ'
+FROM machine_profit_between('2026-06-01', '2026-10-31') whole
+JOIN machine_profit_between('2026-06-01', '2026-08-15') first_half USING (machine_id)
+JOIN machine_profit_between('2026-08-16', '2026-10-31') second_half USING (machine_id)
+WHERE (whole.income, whole.profit, whole.hours_worked, whole.booked_hours, whole.jobs)
+      IS DISTINCT FROM (first_half.income + second_half.income, first_half.profit + second_half.profit,
+                        first_half.hours_worked + second_half.hours_worked,
+                        first_half.booked_hours + second_half.booked_hours, first_half.jobs + second_half.jobs);
+
+INSERT INTO check_result
+SELECT 'A month with no work shows every machine idle at zero', bool_and(income = 0 AND profit = 0 AND jobs = 0),
+       count(*) || ' machines'
+FROM machine_profit_between('2000-01-01', '2000-01-31');
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='

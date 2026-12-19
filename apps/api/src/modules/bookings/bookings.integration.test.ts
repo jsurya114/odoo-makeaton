@@ -527,6 +527,19 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
     );
     expect(String(sms.body)).toContain(String(tractor.code));
     expect(String(sms.body)).not.toContain('{');
+    // The owner and staff are alerted once each, in English, with what broke.
+    const alerts = await db
+      .selectFrom('notification_outbox')
+      .select(['to_phone', 'body', 'language'])
+      .where('dedupe_key', 'like', `breakdown:${res.body.maintenanceEventId}:alert:%`)
+      .execute();
+    expect(alerts.length).toBe(res.body.alerted);
+    expect(alerts.length).toBeGreaterThan(0);
+    for (const alert of alerts) {
+      expect(alert.language).toBe('en');
+      expect(String(alert.body)).toContain(`${String(tractor.code)} broke down in`);
+      expect(String(alert.body)).toContain('Gearbox failed');
+    }
     expect(
       (
         await one(

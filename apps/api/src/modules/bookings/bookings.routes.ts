@@ -162,6 +162,7 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
       });
       await publish(db, { name: 'schedule.changed', data: { machineId: id } });
       await publish(db, { name: 'queue.changed', data: { machineId: id } });
+      await publish(db, { name: 'outbox.changed', data: {} });
       res.status(201).json(result);
     },
   );

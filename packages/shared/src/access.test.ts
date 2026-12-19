@@ -13,6 +13,12 @@ describe('screen access', () => {
     }
   });
 
+  it('opens the dashboard to the owner only, as its API routes allow', () => {
+    expect(canOpenScreen('owner', 'dashboard')).toBe(true);
+    expect(canOpenScreen('staff', 'dashboard')).toBe(false);
+    expect(canOpenScreen('operator', 'dashboard')).toBe(false);
+  });
+
   it('opens the job screens to operators only, because starting and finishing a job is operator-only', () => {
     expect(canOpenScreen('operator', 'jobs')).toBe(true);
     expect(canOpenScreen('owner', 'jobs')).toBe(false);
