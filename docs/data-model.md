@@ -2,12 +2,12 @@
 
 | Field | Value |
 |---|---|
-| Version | 0.3 |
+| Version | 0.4 |
 | Owner | Database owner (Jasil M) |
 | Last updated | 19 December 2026 |
 | Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql) and [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql) and [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql): 34 tables and 11 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 42 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql) and [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql) and [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql) and [`0005_booking_edge_cases.sql`](../db/migrations/0005_booking_edge_cases.sql): 34 tables and 11 views. Reference data is in [`db/seeds/`](../db/seeds); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 60 check cases.
 
 This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
 
@@ -31,7 +31,7 @@ flowchart LR
 
 ## Entity relationship diagram
 
-This diagram describes migrations `0001` to `0003`. Migration `0003` adds no tables or foreign keys; see [Migration 0003](#migration-0003-service-hours-and-travel). The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included. The remaining changes in [issue #4](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/4) require later migrations.
+This diagram describes migrations `0001` to `0005`. Migrations `0003` to `0005` add no tables or foreign keys; see [Migration 0003](#migration-0003-service-hours-and-travel) and [Migration 0005](#migration-0005-edge-cases-from-the-field). The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included.
 
 All 34 tables and all 62 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migrations for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
 
@@ -163,6 +163,7 @@ erDiagram
         integer machine_id FK
         bigint operator_id FK
         user_role operator_role FK
+        uuid client_uuid UK
     }
     fuel_log {
         bigint id PK
@@ -362,7 +363,7 @@ Views calculate values from the tables above and do not introduce foreign-key re
 | View | Source tables | Purpose |
 |---|---|---|
 | `booking_queue` | `booking`, `farmer` | Queue position by service, priority, request time, and booking ID |
-| `job_card_billable` | `job_card`, `booking`, `rental_service` | Confirmed work quantity with downtime deducted from hourly jobs |
+| `job_card_billable` | `job_card`, `booking`, `rental_service` | Confirmed work quantity with downtime deducted from hourly jobs, and the amount to bill: quantity × quoted rate, never below the booking's minimum charge (migration `0005`) |
 | `farmer_balance` | `farmer`, `invoice`, `invoice_line`, `payment` | Non-void billed total minus payments |
 | `dues_by_village` | `village`, through `farmer_balance` | Farmers owing money and positive balances by village |
 | `tool_checkout_settlement` | `tool_checkout` | Late days, fees, damage, deposit refund, and shortfall |
@@ -395,6 +396,25 @@ Views calculate values from the tables above and do not introduce foreign-key re
 **Booked hours are planned, not actual.** A booking's blocks on a machine count their work time, unrounded, added up, minus the hours already counted from that booking's job card on that machine (taken off once for the booking, never below zero); the meter counts those hours instead (migration `0004`). Travel to the field is in the block but is not engine work.
 
 **Rule for the booking service:** write the operator's job block with the same `starts_at` (departure) and `ends_at` as the machine block.
+
+## Migration 0005: edge cases from the field
+
+[`0005_booking_edge_cases.sql`](../db/migrations/0005_booking_edge_cases.sql) covers [issue #4](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/4). The mechanic role was already removed in `0002`; cash collected by operators is the job-cards module's `field_cash` table.
+
+| Object | Kind | Rule it enforces |
+|---|---|---|
+| `rental_service.minimum_charge` | Column | The smallest bill for one job of the service, for tiny fields; `0` means none. Values are in [`0005_minimum_charge.sql`](../db/seeds/0005_minimum_charge.sql). |
+| `booking_takes_minimum_charge` | `BEFORE INSERT` trigger on `booking` | Copies the service's minimum into `booking.minimum_charge`, whatever the caller sends, so later changes to the service do not move old bills |
+| `job_card_billable.billable_amount` | View column | `greatest(round(billable_quantity × quoted_rate, 2), minimum_charge)`. A 0.3-hour job at ₹1,000 an hour bills ₹1,000. |
+| `booking.booked_by_name`, `booked_by_phone` | Columns | Who booked for the farmer (sarpanch, son, neighbour). `booked_by_is_named`: a phone needs a name. The phone must be a valid mobile. |
+| `job_card.farmer_disputed_at` | Column | When the farmer refused to confirm. A disputed card is not billed until the farmer confirms; the dispute and its note stay on the card. |
+| `dispute_is_explained`, `dispute_needs_finished_job`, `confirm_after_dispute` | Checks on `job_card` | A dispute needs the farmer's reason and a finished job; a confirmation can only come after the dispute |
+| `job_card_open_dispute_idx` | Partial index | Open disputes (disputed, not confirmed), oldest first, for the office list |
+| `job_card.client_uuid` | Unique column | The id the operator's phone gave the card offline. A second sync of the same card is refused (`23505`), so the app saves it once. |
+
+**A missing reason is now refused, not only a blank one.** The `0001` rules `override_is_explained`, `cancel_is_explained`, `downtime_is_explained`, `damage_is_explained`, `void_is_explained` and `upi_has_reference` were written as `x = 0 OR length(trim(reason)) > 0`. With no reason at all, that is `NULL`, and a `CHECK` accepts `NULL`. `0005` re-creates them, with the same names, as `x = 0 OR (reason IS NOT NULL AND length(trim(reason)) > 0)`. Write new rules the same way.
+
+**Rule for the job-cards module:** keep `farmer_dispute_note` when the farmer confirms a disputed card; the note is the dispute's history and `dispute_is_explained` needs it.
 
 ## Keeping this model current
 

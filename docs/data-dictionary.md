@@ -276,16 +276,22 @@ A farmer's confirmed place in the queue for one service, with the rate quoted at
 | `cancel_reason` | `text` | null |  |  |
 | `created_by` | `bigint` | NOT NULL |  | FK → app_user.id |
 | `created_at` | `timestamp with time zone` | NOT NULL | `now()` |  |
+| `minimum_charge` | `numeric(10,2)` | NOT NULL | `0` |  |
+| `booked_by_name` | `text` | null |  |  |
+| `booked_by_phone` | `text` | null |  |  |
 
 **Rules**
 
 | Name | Kind | Definition |
 |---|---|---|
+| `booked_by_is_named` | Check | `CHECK ((((booked_by_name IS NULL) AND (booked_by_phone IS NULL)) OR ((booked_by_name IS NOT NULL) AND (length(TRIM(BOTH FROM booked_by_name)) > 0))))` |
+| `booking_booked_by_phone_check` | Check | `CHECK ((booked_by_phone ~ '^[6-9][0-9]{9}$'::text))` |
 | `booking_estimated_quantity_check` | Check | `CHECK ((estimated_quantity > (0)::numeric))` |
+| `booking_minimum_charge_check` | Check | `CHECK ((minimum_charge >= (0)::numeric))` |
 | `booking_queue_priority_check` | Check | `CHECK (((queue_priority >= 0) AND (queue_priority <= 9)))` |
 | `booking_quoted_rate_check` | Check | `CHECK ((quoted_rate > (0)::numeric))` |
-| `cancel_is_explained` | Check | `CHECK (((status <> 'cancelled'::booking_status) OR (length(TRIM(BOTH FROM cancel_reason)) > 0)))` |
-| `override_is_explained` | Check | `CHECK ((((queue_priority = 0) AND (queue_override_reason IS NULL) AND (queue_override_by IS NULL)) OR ((queue_priority > 0) AND (length(TRIM(BOTH FROM queue_override_reason)) > 0) AND (queue_override_by IS NOT NULL))))` |
+| `cancel_is_explained` | Check | `CHECK (((status <> 'cancelled'::booking_status) OR ((cancel_reason IS NOT NULL) AND (length(TRIM(BOTH FROM cancel_reason)) > 0))))` |
+| `override_is_explained` | Check | `CHECK ((((queue_priority = 0) AND (queue_override_reason IS NULL) AND (queue_override_by IS NULL)) OR ((queue_priority > 0) AND (queue_override_reason IS NOT NULL) AND (length(TRIM(BOTH FROM queue_override_reason)) > 0) AND (queue_override_by IS NOT NULL))))` |
 | `booking_field_of_farmer_fkey` | Foreign key | `FOREIGN KEY (field_id, farmer_id) REFERENCES field(id, farmer_id)` |
 
 **Indexes**
@@ -299,6 +305,7 @@ A farmer's confirmed place in the queue for one service, with the rate quoted at
 
 | Name | Fires |
 |---|---|
+| `booking_takes_minimum_charge` | `BEFORE INSERT ON booking FOR EACH ROW EXECUTE FUNCTION copy_minimum_charge_to_booking()` |
 | `cancelled_booking_releases_calendar` | `AFTER UPDATE OF status ON booking FOR EACH ROW WHEN (((new.status = 'cancelled'::booking_status) AND (old.status <> 'cancelled'::booking_status))) EXECUTE FUNCTION release_calendar_of_cancelled_booking()` |
 
 ## Fleet, services and rates
@@ -364,6 +371,7 @@ Something a farmer can rent: its billing unit (hour, acre, day), whether it need
 | `is_take_home` | `boolean` | NOT NULL | `false` |  |
 | `deposit_amount` | `numeric(10,2)` | NOT NULL | `0` |  |
 | `engine_hours_per_acre` | `numeric(4,2)` | null |  |  |
+| `minimum_charge` | `numeric(10,2)` | NOT NULL | `0` |  |
 
 **Rules**
 
@@ -372,6 +380,7 @@ Something a farmer can rent: its billing unit (hour, acre, day), whether it need
 | `hours_per_acre_only_for_acre_billing` | Check | `CHECK (((engine_hours_per_acre IS NULL) OR (billing_unit = 'acre'::billing_unit)))` |
 | `rental_service_deposit_amount_check` | Check | `CHECK ((deposit_amount >= (0)::numeric))` |
 | `rental_service_engine_hours_per_acre_check` | Check | `CHECK ((engine_hours_per_acre > (0)::numeric))` |
+| `rental_service_minimum_charge_check` | Check | `CHECK ((minimum_charge >= (0)::numeric))` |
 | `take_home_has_no_operator` | Check | `CHECK ((NOT (is_take_home AND needs_operator)))` |
 
 ### service_requirement
@@ -511,13 +520,18 @@ The operator's record of one job: start and end meter readings, stuck time, area
 | `farmer_confirmed_at` | `timestamp with time zone` | null |  |  |
 | `farmer_dispute_note` | `text` | null |  |  |
 | `counted_engine_hours` | `numeric(9,1)` | NOT NULL | `0` |  |
+| `farmer_disputed_at` | `timestamp with time zone` | null |  |  |
+| `client_uuid` | `uuid` | null |  | Unique |
 
 **Rules**
 
 | Name | Kind | Definition |
 |---|---|---|
+| `confirm_after_dispute` | Check | `CHECK (((farmer_disputed_at IS NULL) OR (farmer_confirmed_at IS NULL) OR (farmer_confirmed_at > farmer_disputed_at)))` |
 | `confirm_needs_evidence` | Check | `CHECK (((farmer_confirmed_at IS NULL) OR ((ended_at IS NOT NULL) AND (hour_meter_end IS NOT NULL) AND (finished_field_photo_path IS NOT NULL))))` |
-| `downtime_is_explained` | Check | `CHECK (((downtime_minutes = 0) OR (length(TRIM(BOTH FROM downtime_reason)) > 0)))` |
+| `dispute_is_explained` | Check | `CHECK (((farmer_disputed_at IS NULL) OR ((farmer_dispute_note IS NOT NULL) AND (length(TRIM(BOTH FROM farmer_dispute_note)) > 0))))` |
+| `dispute_needs_finished_job` | Check | `CHECK (((farmer_disputed_at IS NULL) OR (ended_at IS NOT NULL)))` |
+| `downtime_is_explained` | Check | `CHECK (((downtime_minutes = 0) OR ((downtime_reason IS NOT NULL) AND (length(TRIM(BOTH FROM downtime_reason)) > 0))))` |
 | `downtime_within_meter` | Check | `CHECK (((hour_meter_end IS NULL) OR ((downtime_minutes)::numeric <= ((hour_meter_end - hour_meter_start) * (60)::numeric))))` |
 | `job_card_area_covered_acres_check` | Check | `CHECK ((area_covered_acres > (0)::numeric))` |
 | `job_card_check` | Check | `CHECK (((ended_at IS NULL) OR (ended_at > started_at)))` |
@@ -533,6 +547,7 @@ The operator's record of one job: start and end meter readings, stuck time, area
 
 | Name | Definition |
 |---|---|
+| `job_card_open_dispute_idx` | `USING btree (farmer_disputed_at) WHERE ((farmer_disputed_at IS NOT NULL) AND (farmer_confirmed_at IS NULL))` |
 | `job_card_operator_idx` | `USING btree (operator_id, started_at)` |
 
 **Triggers**
@@ -615,7 +630,7 @@ One loan of a tool: condition out and back, due date, deposit and the late and d
 
 | Name | Kind | Definition |
 |---|---|---|
-| `damage_is_explained` | Check | `CHECK (((damage_charge = (0)::numeric) OR (length(TRIM(BOTH FROM damage_note)) > 0)))` |
+| `damage_is_explained` | Check | `CHECK (((damage_charge = (0)::numeric) OR ((damage_note IS NOT NULL) AND (length(TRIM(BOTH FROM damage_note)) > 0))))` |
 | `refund_within_deposit` | Check | `CHECK (((deposit_refunded IS NULL) OR ((deposit_refunded >= (0)::numeric) AND (deposit_refunded <= deposit_amount))))` |
 | `return_is_complete` | Check | `CHECK ((((returned_at IS NULL) AND (condition_in IS NULL) AND (checked_in_by IS NULL) AND (deposit_refunded IS NULL)) OR ((returned_at IS NOT NULL) AND (condition_in IS NOT NULL) AND (checked_in_by IS NOT NULL) AND (deposit_refunded IS NOT NULL))))` |
 | `tool_checkout_check` | Check | `CHECK ((due_back_at > checked_out_at))` |
@@ -752,7 +767,7 @@ A bill for one farmer. Can be voided, with a reason.
 | Name | Kind | Definition |
 |---|---|---|
 | `invoice_check` | Check | `CHECK ((due_on >= issued_on))` |
-| `void_is_explained` | Check | `CHECK (((NOT is_void) OR (length(TRIM(BOTH FROM void_reason)) > 0)))` |
+| `void_is_explained` | Check | `CHECK (((NOT is_void) OR ((void_reason IS NOT NULL) AND (length(TRIM(BOTH FROM void_reason)) > 0))))` |
 
 **Indexes**
 
@@ -810,7 +825,7 @@ Money received from a farmer by cash, UPI or bank transfer. UPI needs a referenc
 | Name | Kind | Definition |
 |---|---|---|
 | `payment_amount_check` | Check | `CHECK ((amount > (0)::numeric))` |
-| `upi_has_reference` | Check | `CHECK (((method <> 'upi'::payment_method) OR (length(TRIM(BOTH FROM reference)) > 0)))` |
+| `upi_has_reference` | Check | `CHECK (((method <> 'upi'::payment_method) OR ((reference IS NOT NULL) AND (length(TRIM(BOTH FROM reference)) > 0))))` |
 
 **Indexes**
 
@@ -1015,7 +1030,7 @@ Views calculate values from the tables, so balances, stock and profit are never 
 | `booking_queue` | Queue position per service: priority first, then the time the farmer first asked. | `booking_id`, `rental_service_id`, `queue_position`, `farmer_id`, `village_id`, `preferred_date`, `queued_at`, `queue_priority`, `queue_override_reason` |
 | `dues_by_village` | Farmers who owe money, summed by village. | `village_id`, `village_name`, `farmers_owing`, `amount_owed` |
 | `farmer_balance` | Billed total minus payments for each farmer. Voided invoices are ignored. | `farmer_id`, `full_name`, `phone`, `village_id`, `total_billed`, `total_paid`, `balance_due`, `oldest_due_on` |
-| `job_card_billable` | The quantity to bill for each confirmed job. Stuck time is taken off hourly jobs. | `job_card_id`, `booking_id`, `farmer_id`, `billing_unit`, `quoted_rate`, `meter_hours`, `downtime_hours`, `billable_quantity` |
+| `job_card_billable` | The quantity and amount to bill for each confirmed job. Stuck time is taken off hourly jobs; the amount is never below the booking's minimum charge. | `job_card_id`, `booking_id`, `farmer_id`, `billing_unit`, `quoted_rate`, `meter_hours`, `downtime_hours`, `billable_quantity`, `minimum_charge`, `billable_amount` |
 | `machine_diesel_check` | Weekly diesel per machine against meter hours, to spot unusual consumption. | `machine_id`, `code`, `week_starting`, `litres_filled`, `engine_hours_between_fills`, `litres_per_hour` |
 | `machine_profit` | Income, running costs, profit and meter hours for each machine. | `machine_id`, `code`, `income`, `diesel_cost`, `repair_cost`, `other_cost`, `profit`, `hours_worked` |
 | `machine_service_budget` | Engine hours left before service for each engine machine, counting hours already booked (migration 0003). | `machine_id`, `code`, `service_interval_hours`, `hours_since_service`, `planned_hours`, `hours_left` |
@@ -1062,6 +1077,7 @@ Rules that a plain constraint cannot express live in functions and triggers, so 
 | `cash_dist` | `money, money` | `money` |
 | `check_machine_service_budget` |  | `trigger` |
 | `check_scheduled_service` |  | `trigger` |
+| `copy_minimum_charge_to_booking` |  | `trigger` |
 | `date_dist` | `date, date` | `integer` |
 | `float4_dist` | `real, real` | `real` |
 | `float8_dist` | `double precision, double precision` | `double precision` |
