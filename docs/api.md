@@ -55,6 +55,12 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | POST   | `/requests`                           | owner, staff           | PS-1         |
 | POST   | `/requests/:id/call-back`             | owner, staff           | PS-1, PS-2   |
 | POST   | `/requests/straw-reaper-offer`        | owner, staff           | PS-22        |
+| GET    | `/machine-types`                      | owner, staff           | PS-19        |
+| GET    | `/machines`                           | owner, staff           | PS-19        |
+| POST   | `/machines`                           | owner, staff           | PS-19        |
+| GET    | `/machines/:id`                       | owner, staff           | PS-19        |
+| PATCH  | `/machines/:id`                       | owner, staff           | PS-19        |
+| POST   | `/machines/:id/service`               | owner, staff           | PS-19        |
 | GET    | `/machines/service-due`               | owner, staff           | PS-19        |
 | GET    | `/spare-parts`                        | owner, staff           | PS-20        |
 | POST   | `/spare-parts/:id/purchases`          | owner, staff           | PS-20        |
@@ -271,6 +277,22 @@ Calls, missed calls, voice notes and walk-ins wait here until staff call the far
 **`POST /requests/straw-reaper-offer`** with `{ bookingId }` follows a finished harvest (PS-22). It starts a `system_followup` request for the straw reaper, linked to the harvest by `parent_booking_id`, and queues the `straw_reaper_offer` message in the farmer's language. It answers `201 { request, created: true }`, or `200` with `created: false` when the harvest already has its follow-up; nothing is sent twice. A booking that is not a combine harvester job gives `409 NOT_A_HARVEST`, a harvest whose job card has no end time `409 HARVEST_NOT_FINISHED`, a database with no `straw_reaper` service `409 NO_STRAW_REAPER`, an unknown booking `404`. The job-cards module calls the same service method when a harvest job finishes.
 
 Every change sends the live event `request.changed` with `{ id }`.
+
+### Machinery: the fleet and its service
+
+Every response sends `Cache-Control: no-store`: meters and service hours change as jobs finish. Owner and staff only; an operator gets `403`.
+
+**`GET /machine-types`** returns every kind of machine for the picker: `{ id, code, name, hasEngine, serviceIntervalHours }`. `serviceIntervalHours` is the usual interval for the type and is `null` for an implement.
+
+**`GET /machines?q=&machineTypeId=&status=&page=&pageSize=`** returns an offset page of machines, those due for a service first, then by code: `{ id, code, machineTypeId, machineType, hasEngine, makeModel, purchasedOn, purchaseCost, status, engineHours, serviceIntervalHours, hasOwnInterval, hoursSinceService, hoursLeft, isDue }`. `q` matches the code or make and model. For an implement, `engineHours`, `serviceIntervalHours` and `hoursSinceService` are `null`. `serviceIntervalHours` is the interval that applies (the machine's own, else its type's); `hasOwnInterval` says which. `hoursLeft` counts hours already booked.
+
+**`POST /machines`** adds a machine and returns `201` with it. Body: `{ code, machineTypeId, makeModel?, purchasedOn?, purchaseCost?, engineHours?, lastServiceEngineHours?, serviceIntervalHours? }`. The code is upper-cased, 2 to 20 letters, digits or dashes, and unique (`409 MACHINE_CODE_TAKEN`). Left out, `engineHours` is 0 and `lastServiceEngineHours` is the meter now, so a new machine starts freshly serviced; the last service cannot be after the meter. `serviceIntervalHours` (1 to 5000) left out means the machine type's interval. An implement may not have `engineHours`, `lastServiceEngineHours` or `serviceIntervalHours` (`400 NO_ENGINE`). An unknown machine type gives `400 BAD_MACHINE_TYPE`. Sends `machine.changed` with `{ id }`.
+
+**`GET /machines/:id`** returns one machine, or `404`.
+
+**`PATCH /machines/:id`** changes only the fields sent: `makeModel`, `purchasedOn`, `purchaseCost`, `serviceIntervalHours`. `null` or an empty box clears a field; clearing `serviceIntervalHours` puts the machine back on its type's interval. The code, type and meter are not changed here (the meter moves with job cards). Sends `machine.changed`.
+
+**`POST /machines/:id/service`** with `{ engineHours?, note? }` records a service that has just been done and returns `201` with the machine. `engineHours` is the meter at the service (left out: the meter now); it must be between the last service and the meter (`400 SERVICE_READING`). In one transaction it adds a `service` block to the machine calendar for the hour before and a finished `scheduled_service` maintenance event by the signed-in user, which moves the machine's last service up, so `hoursSinceService` starts again from the meter. An implement gives `409 NO_ENGINE`, a retired machine `409 MACHINE_RETIRED`, an unknown machine `404`. Sends `machine.changed`.
 
 ### Workshop: service due
 

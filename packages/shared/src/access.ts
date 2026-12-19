@@ -11,6 +11,8 @@ export const SCREEN_ROLES = {
   farmers: ['owner', 'staff'],
   requests: ['owner', 'staff'],
   outbox: ['owner', 'staff'],
+  // Adding a machine, setting its service interval and recording a service are owner and staff routes.
+  machines: ['owner', 'staff'],
   workshop: ['owner', 'staff'],
   // Confirming for the farmer, billing and payments are owner and staff routes.
   review: ['owner', 'staff'],

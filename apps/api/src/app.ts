@@ -37,6 +37,8 @@ import { outboxRouter } from './modules/outbox/outbox.routes.ts';
 import type { OutboxService } from './modules/outbox/outbox.service.ts';
 import { requestsRouter } from './modules/requests/requests.routes.ts';
 import type { RequestsService } from './modules/requests/requests.service.ts';
+import { machinesRouter } from './modules/machines/machines.routes.ts';
+import type { MachinesService } from './modules/machines/machines.service.ts';
 import { maintenanceRouter } from './modules/maintenance/maintenance.routes.ts';
 import type { MaintenanceService } from './modules/maintenance/maintenance.service.ts';
 import { partsRouter } from './modules/parts/parts.routes.ts';
@@ -66,6 +68,7 @@ export interface AppDeps {
   jobCards?: JobCardsService;
   fieldCash?: FieldCashService;
   fuel?: FuelService;
+  machines?: MachinesService;
   maintenance?: MaintenanceService;
   parts?: PartsService;
   dashboard?: DashboardService;
@@ -108,6 +111,7 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.jobCards) app.use('/api', jobCardsRouter(deps.jobCards, authenticate));
     if (deps.fieldCash) app.use('/api', fieldCashRouter(deps.fieldCash, authenticate));
     if (deps.fuel) app.use('/api', fuelRouter(deps.fuel, authenticate));
+    if (deps.machines) app.use('/api', machinesRouter(deps.machines, authenticate));
     if (deps.maintenance) app.use('/api', maintenanceRouter(deps.maintenance, authenticate));
     if (deps.parts) app.use('/api', partsRouter(deps.parts, authenticate));
     if (deps.dashboard) app.use('/api', dashboardRouter(deps.dashboard, authenticate));

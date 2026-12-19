@@ -42,7 +42,8 @@ const AREAS = [
     'What can be rented and for how much.',
     {
       machine_type: 'A kind of machine. Says whether it has an engine and how often it must be serviced.',
-      machine: 'One physical machine with its engine-hour meter and the reading at its last service.',
+      machine:
+        'One physical machine with its engine-hour meter, the reading at its last service and, if set, its own service interval.',
       rental_service:
         'Something a farmer can rent: its billing unit (hour, acre, day), whether it needs an operator, any deposit and, for per-acre services, engine hours per acre.',
       service_requirement:

@@ -13,9 +13,22 @@ export class ApiError extends Error {
   }
 }
 
-export async function postJson<TResponse>(path: string, body: unknown): Promise<TResponse> {
+export function postJson<TResponse>(path: string, body: unknown): Promise<TResponse> {
+  return sendJson('POST', path, body);
+}
+
+/** Changes part of a record: only the fields in the body. */
+export function patchJson<TResponse>(path: string, body: unknown): Promise<TResponse> {
+  return sendJson('PATCH', path, body);
+}
+
+async function sendJson<TResponse>(
+  method: 'POST' | 'PATCH',
+  path: string,
+  body: unknown,
+): Promise<TResponse> {
   const response = await fetch(`/api${path}`, {
-    method: 'POST',
+    method,
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

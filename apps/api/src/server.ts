@@ -12,6 +12,8 @@ import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
 import { createFarmersStore } from './modules/farmers/farmers.queries.ts';
 import { createFarmersService } from './modules/farmers/farmers.service.ts';
+import { createMachinesStore } from './modules/machines/machines.queries.ts';
+import { createMachinesService } from './modules/machines/machines.service.ts';
 import { createMaintenanceStore } from './modules/maintenance/maintenance.queries.ts';
 import { createMaintenanceService } from './modules/maintenance/maintenance.service.ts';
 import { createPartsStore } from './modules/parts/parts.queries.ts';
@@ -85,6 +87,7 @@ const app = createApp({
   villages,
   outbox,
   requests,
+  machines: createMachinesService(createMachinesStore(db), notify),
   maintenance: createMaintenanceService(createMaintenanceStore(db)),
   parts: createPartsService(createPartsStore(db), notify),
   jobCards,
