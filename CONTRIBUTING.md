@@ -2,7 +2,7 @@
 
 | Field | Value |
 |---|---|
-| Version | 1.1 |
+| Version | 1.2 |
 | Owner | Team lead (Jasil M) |
 | Last updated | 19 December 2026 |
 | Applies to | Every commit, branch and pull request in this repository, by every team member and every AI assistant |
@@ -41,6 +41,13 @@ Work moves in one direction: **feature branch → `develop` → `main`**.
 | `main` | The finished code the evaluator reads | Changes only through a pull request **from `develop`**. No direct commits or pushes, and no pull requests from any other branch. |
 | `develop` | Where the team's finished work comes together | Changes only through pull requests from feature branches. No direct commits or pushes. |
 | `<type>/<short-description>` | One piece of work | Branch from `develop` and open the pull request back into `develop`. Merge it **within 60 minutes**, then **delete it**. |
+
+GitHub enforces this as well as the hooks:
+
+- `develop` takes only pull requests with one approval. The rule binds everyone, admins included, so nobody merges their own work unreviewed.
+- Only Jayasurya (`jsurya114`) and Jasil (`jasilmeledath`) can push or merge into `main`. The `pre-push` hook still refuses a direct push to `main` in every clone, so the normal way is a pull request from `develop`.
+- Neither branch accepts force-pushes or deletion.
+- Pull requests merge with **Create a merge commit**. Squash and rebase are switched off.
 
 **Branch names** use a commit type, a slash and a short kebab-case description: `feat/booking-board`, `fix/deposit-refund-rounding`, `docs/api-bookings`. Only lowercase letters, digits and single hyphens. The `pre-push` hook refuses any other name.
 
