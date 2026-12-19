@@ -8,3 +8,7 @@
 - Database and migrations: None.
 - Checks and results: `npm run check` passes. `docs/api.md` now says the client sends no role.
 - Follow-ups: None.
+
+## Update: merged with develop after the UI redesign
+
+- J-047 replaced the dropdown with a two-button "Staff or owner / Operator" picker on the new login page. Removed that picker too, with the operator-only numeric keyboard it switched on, so the redesigned page also has one form for every role.

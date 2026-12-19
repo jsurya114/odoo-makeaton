@@ -17,7 +17,7 @@ export function SelectField({ label, options, error, id, ...selectProps }: Selec
 
   return (
     <div className="grid gap-2">
-      <label className="text-sm font-medium" htmlFor={fieldId}>
+      <label className="text-sm font-semibold text-ink" htmlFor={fieldId}>
         {label}
       </label>
       <select
@@ -25,7 +25,7 @@ export function SelectField({ label, options, error, id, ...selectProps }: Selec
         id={fieldId}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? messageId : undefined}
-        className="min-h-12 w-full rounded-lg border border-line bg-surface px-4 text-base text-ink aria-[invalid=true]:border-danger"
+        className="min-h-12 w-full rounded-xl border border-line bg-surface px-4 text-base text-ink transition hover:border-brand-200 focus:border-brand-600 focus:outline-none focus:ring-4 focus:ring-brand-100 aria-[invalid=true]:border-danger"
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

@@ -13,8 +13,20 @@ export function QueueTable() {
   const [page, setPage] = useState(1);
   const queue = useQueue(page);
   const columns: DataColumn<QueueRow>[] = [
-    { key: 'position', header: t('board.queue.position'), render: (row) => row.position },
-    { key: 'farmer', header: t('board.queue.farmer'), render: (row) => row.farmerName },
+    {
+      key: 'position',
+      header: t('board.queue.position'),
+      render: (row) => (
+        <span className="grid size-8 place-items-center rounded-full bg-canvas text-sm font-bold tabular-nums">
+          {row.position}
+        </span>
+      ),
+    },
+    {
+      key: 'farmer',
+      header: t('board.queue.farmer'),
+      render: (row) => <span className="font-semibold">{row.farmerName}</span>,
+    },
     { key: 'village', header: t('board.queue.village'), render: (row) => row.villageName },
     { key: 'service', header: t('board.queue.service'), render: (row) => row.serviceName },
     { key: 'date', header: t('board.queue.preferredDate'), render: (row) => row.preferredDate },
@@ -23,7 +35,7 @@ export function QueueTable() {
       header: t('board.queue.priority'),
       render: (row) =>
         row.priority > 0 ? (
-          <StatusBadge tone="warning" label={row.overrideReason ?? t('board.queue.jumped')} />
+          <StatusBadge tone="accent" dot label={row.overrideReason ?? t('board.queue.jumped')} />
         ) : (
           <StatusBadge label={t('board.queue.normal')} />
         ),
