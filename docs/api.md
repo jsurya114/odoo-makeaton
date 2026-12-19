@@ -56,6 +56,9 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | GET    | `/machines/service-due`          | owner, staff           | PS-19        |
 | GET    | `/spare-parts`                   | owner, staff           | PS-20        |
 | POST   | `/spare-parts/:id/purchases`     | owner, staff           | PS-20        |
+| GET    | `/dashboard`                     | owner                  | PS-29        |
+| GET    | `/dashboard/machines`            | owner                  | PS-29        |
+| GET    | `/dashboard/dues`                | owner                  | PS-29        |
 | GET    | `/jobs`                          | owner, staff, operator | PS-11        |
 | POST   | `/job-cards`                     | operator               | PS-11        |
 | GET    | `/job-cards/:id`                 | owner, staff, operator | PS-11        |
@@ -154,9 +157,9 @@ Body: `{ from, to, note?, reassign? }`. Puts leave on the operator's calendar, s
 
 ### POST /machines/:id/breakdown
 
-Body: `{ description, startsAt?, hours? }` (starts now, 24 hours by default, at most 240). Records a breakdown in the workshop log and blocks the machine's calendar. Every booked job in that time moves to a free machine of the same type for the same hours (and the farmer gets the breakdown text in the outbox); a job with no replacement goes back in the queue at its original place and is listed in `backInQueue` with the farmer's name and phone so staff can call. Returns `201 { maintenanceEventId, machine, from, to, moved, backInQueue }`. `409 JOB_IN_PROGRESS` if the machine is in the middle of a job.
+Body: `{ description, startsAt?, hours? }` (starts now, 24 hours by default, at most 240). Records a breakdown in the workshop log and blocks the machine's calendar. Every booked job in that time moves to a free machine of the same type for the same hours (and the farmer gets the breakdown text in the outbox); a job with no replacement goes back in the queue at its original place and is listed in `backInQueue` with the farmer's name and phone so staff can call. Every active owner and staff member gets the `breakdown_alert` text in English, naming the machine, the village of its last job that day (or the yard), what broke and the engine hours, once per breakdown. Returns `201 { maintenanceEventId, machine, from, to, moved, backInQueue, alerted }`, where `alerted` counts those alerts. `409 JOB_IN_PROGRESS` if the machine is in the middle of a job.
 
-Messages are queued in `notification_outbox`; sending them is issue #12. Cancel and reschedule send `schedule.changed` and `queue.changed`, leave and breakdown send the same, on `GET /events`.
+Messages are queued in `notification_outbox`; sending them is issue #12. Cancel and reschedule send `schedule.changed` and `queue.changed`, leave and breakdown send the same (breakdown also sends `outbox.changed`), on `GET /events`.
 
 Creating a booking sends `schedule.changed` (scheduled) or `queue.changed` (queued), and a queue jump sends `queue.changed`, on `GET /events`.
 
@@ -185,7 +188,7 @@ An operator only ever sees and changes their own jobs: for another operator's jo
 **`POST /job-cards`** with `{ bookingId, hourMeterStart, startedAt? }` starts the job on the machine of its schedule and returns `201` and the job card. `startedAt` is when the operator really started (an ISO time with a zone; now when left out); a time more than 5 minutes ahead or 7 days ago gives `400 BAD_START_TIME`. A job already started gives `409 JOB_STARTED`.
 **`POST /job-cards/:id/finish`** with `{ hourMeterEnd, endedAt?, downtimeMinutes?, downtimeReason?, areaCoveredAcres }` finishes the job once. Stuck time needs a reason (on `downtimeReason`). The database refuses an end reading that is impossible for the time worked (`400 METER_IMPLAUSIBLE`) or stuck time longer than the meter hours (`400 DOWNTIME_TOO_LONG`); an end reading below the start gives `400 METER_ORDER`. A finished or confirmed job gives `409`.
 **`POST /job-cards/:id/photo`** takes `multipart/form-data` with one file in the part `photo` (JPEG, PNG or WebP, at most 5 MB) and keeps it as the finished-field photo. The type comes from the file's first bytes, not its name: anything else gives `400 BAD_PHOTO`, and a larger file `413 TOO_LARGE`. A new photo replaces the old one until the farmer confirms. **`GET /job-cards/:id/photo`** returns the image.
-**`POST /job-cards/:id/confirm`** records the farmer's confirmation on the operator's phone. It needs end readings and a photo first (`400 EVIDENCE_MISSING`). **`POST /job-cards/:id/dispute`** with `{ note }` records what the farmer disagrees with, and the job stays unconfirmed.
+**`POST /job-cards/:id/confirm`** records the farmer's confirmation on the operator's phone. It needs end readings and a photo first (`400 EVIDENCE_MISSING`). **`POST /job-cards/:id/dispute`** with `{ note }` records what the farmer disagrees with, and the job stays unconfirmed. A job that is not finished gets `409 JOB_NOT_FINISHED`.
 A job card is `{ id, bookingId, machineId, machineCode, operatorId, startedAt, endedAt, hourMeterStart, hourMeterEnd, downtimeMinutes, downtimeReason, areaCoveredAcres, hasPhoto, farmerConfirmedAt, farmerDisputeNote, billableQuantity, billingUnit, quotedRate }`. A dispute note stays on the card after the farmer later confirms. `billableQuantity` appears once the farmer has confirmed, from the `job_card_billable` view: a 4.5-hour meter difference with 60 minutes stuck gives `"3.50"` hours at `"1000.00"`.
 **`POST /field-cash`** with `{ jobCardId, amount }` records cash the operator took from the farmer on site. **`GET /field-cash`** lists cash still with operators, oldest first, and **`POST /field-cash/:id/handover`** marks it handed over to the signed-in office user (`409 CASH_HANDED_OVER` if it already was). This is not a payment and does not change khata.
 **`POST /fuel`** with `{ machineId, jobCardId?, litres, amount, engineHoursAtFill }` logs a diesel fill. An operator must give their own job card, and its machine must match (`400 WRONG_MACHINE`); staff may log any fill. **`GET /fuel?machineId=&page=&pageSize=`** lists fills, newest first, for staff and the owner.
@@ -273,6 +276,18 @@ The response sends `Cache-Control: no-store`: service hours change as jobs finis
 **`GET /spare-parts?reorderOnly=&q=&page=&pageSize=`** returns an offset page, parts to reorder first, then by part number: `{ id, partNo, name, machineType, onHand, reorderLevel, needsReorder, unitCost }`. Stock is the sum of movements (the `spare_part_stock` view). `q` matches the part number or name; `reorderOnly=true` lists only parts at or below their reorder level.
 
 **`POST /spare-parts/:id/purchases`** with `{ quantity, unitCost }` records parts that arrived (a `purchase` movement, by the signed-in user) and returns `201` with the part and its new stock. `quantity` is a whole number from 1 to 1000; `unitCost` has up to 2 decimals. An unknown part gives `404`. Sends `parts.changed` with `{ id }`.
+
+### Owner dashboard
+
+The owner's numbers for a period (PS-29). Only the owner may call these; every response sends `Cache-Control: no-store`, because it is money. Amounts and hours are decimal strings, calculated in SQL by `machine_profit_between` (migration `0007`) and `dues_by_village`.
+
+`period` is `today` (the default), `week` (the last 7 days, today included) or `season`. A season without `seasonId` is the season running today, or the latest one that has started. Days are calendar days in India. An unknown `seasonId`, or a season period before any season has started, gives `404 SEASON_NOT_FOUND`.
+
+**`GET /dashboard?period=&seasonId=`** returns `{ range, seasons, income, runningCost, profit, bookedHours, jobs, machines, idleMachines, amountOwed, farmersOwing, villagesOwing }`. `range` is `{ period, from, until, season }`; `seasons` lists the six latest seasons that have started, for the picker. `runningCost` is diesel, repairs and other machine costs. A machine is idle when it has no job on the calendar and no meter hours in the period; retired machines are left out of `machines` and `idleMachines`. The dues are today's khata, whatever the period.
+
+**`GET /dashboard/machines?period=&seasonId=&idleOnly=&page=&pageSize=`** returns an offset page of `{ id, code, machineType, status, income, dieselCost, repairCost, otherCost, profit, hoursWorked, bookedHours, jobs }`, the highest profit first. `hoursWorked` is engine meter hours (0 for an implement); `bookedHours` is job time on the calendar, travel left out. `idleOnly=true` lists only idle machines.
+
+**`GET /dashboard/dues?page=&pageSize=`** returns an offset page of villages that owe money, the largest amount first: `{ id, name, nameHi, farmersOwing, amountOwed }`.
 
 ## Errors from database rules
 

@@ -18,6 +18,8 @@ import { createPartsStore } from './modules/parts/parts.queries.ts';
 import { createPartsService } from './modules/parts/parts.service.ts';
 import { createFieldCashStore } from './modules/field-cash/field-cash.queries.ts';
 import { createFieldCashService } from './modules/field-cash/field-cash.service.ts';
+import { createDashboardStore } from './modules/dashboard/dashboard.queries.ts';
+import { createDashboardService } from './modules/dashboard/dashboard.service.ts';
 import { createFuelStore } from './modules/fuel/fuel.queries.ts';
 import { createFuelService } from './modules/fuel/fuel.service.ts';
 import { createJobCardsStore } from './modules/job-cards/job-cards.queries.ts';
@@ -77,6 +79,7 @@ const app = createApp({
   jobCards,
   fieldCash: createFieldCashService(createFieldCashStore(db), jobCards, notify),
   fuel: createFuelService(createFuelStore(db), jobCards, notify),
+  dashboard: createDashboardService(createDashboardStore(db)),
 });
 
 app.listen(config.PORT, () => {

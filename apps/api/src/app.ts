@@ -23,6 +23,8 @@ import { farmersRouter } from './modules/farmers/farmers.routes.ts';
 import type { FarmersService } from './modules/farmers/farmers.service.ts';
 import { fieldCashRouter } from './modules/field-cash/field-cash.routes.ts';
 import type { FieldCashService } from './modules/field-cash/field-cash.service.ts';
+import { dashboardRouter } from './modules/dashboard/dashboard.routes.ts';
+import type { DashboardService } from './modules/dashboard/dashboard.service.ts';
 import { fuelRouter } from './modules/fuel/fuel.routes.ts';
 import type { FuelService } from './modules/fuel/fuel.service.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
@@ -63,6 +65,7 @@ export interface AppDeps {
   fuel?: FuelService;
   maintenance?: MaintenanceService;
   parts?: PartsService;
+  dashboard?: DashboardService;
 }
 
 /** Without deps only /api/health is mounted, which is enough for tests of the error handling. */
@@ -103,6 +106,7 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.fuel) app.use('/api', fuelRouter(deps.fuel, authenticate));
     if (deps.maintenance) app.use('/api', maintenanceRouter(deps.maintenance, authenticate));
     if (deps.parts) app.use('/api', partsRouter(deps.parts, authenticate));
+    if (deps.dashboard) app.use('/api', dashboardRouter(deps.dashboard, authenticate));
     // Feature modules are mounted here as they land.
   }
 

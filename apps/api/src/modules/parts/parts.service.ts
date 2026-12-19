@@ -2,9 +2,8 @@
 
 import type { PageResult, SparePartItem, SparePartListQuery, SparePartPurchaseInput } from '@dharti/shared';
 import { createPageResult } from '@dharti/shared';
-import type { Notifier } from '../../lib/events.ts';
+import { announce, type Notifier } from '../../lib/announce.ts';
 import { HttpError } from '../../lib/http-error.ts';
-import { logger } from '../../lib/logger.ts';
 import type { PartsStore } from './parts.queries.ts';
 
 export const PARTS_CHANGED = 'parts.changed';
@@ -15,15 +14,6 @@ export interface PartsService {
 }
 
 export function createPartsService(store: PartsStore, notify: Notifier): PartsService {
-  // The purchase is already saved when we announce it, so a failed announcement is logged, not returned.
-  async function announce(id: number): Promise<void> {
-    try {
-      await notify({ name: PARTS_CHANGED, data: { id } });
-    } catch (error) {
-      logger.warn('Could not announce a spare part change', { id, error: String(error) });
-    }
-  }
-
   return {
     async list(query) {
       const [items, total] = await Promise.all([store.list(query), store.count(query)]);
@@ -32,7 +22,8 @@ export function createPartsService(store: PartsStore, notify: Notifier): PartsSe
 
     async recordPurchase(id, input, movedBy) {
       if (!(await store.addPurchase(id, input, movedBy))) throw new HttpError(404, 'Spare part not found');
-      await announce(id);
+      // The purchase is saved; a failed announcement is logged, not returned.
+      await announce(notify, { name: PARTS_CHANGED, data: { id } });
       const part = await store.find(id);
       if (!part) throw new HttpError(404, 'Spare part not found');
       return part;

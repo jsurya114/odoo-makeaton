@@ -62,6 +62,7 @@
   },
   "navigation": {
     "home": "Overview",
+    "dashboard": "Dashboard",
     "requests": "Requests",
     "farmers": "Farmers",
     "bookings": "Bookings",
@@ -383,5 +384,38 @@
     "seed_drill": "Seed drill",
     "combine_harvester": "Combine harvester",
     "straw_reaper": "Straw reaper"
+  },
+  "dashboard": {
+    "title": "Owner dashboard",
+    "period": "Period",
+    "season": "Season",
+    "periods": {
+      "today": "Today",
+      "week": "Last 7 days",
+      "season": "Season"
+    },
+    "income": "Income",
+    "runningCost": "Running cost",
+    "profit": "Profit",
+    "bookedHours": "Machine use",
+    "hoursInJobs_one": "{{hours}} h in {{count}} job",
+    "hoursInJobs_other": "{{hours}} h in {{count}} jobs",
+    "idleMachines": "Idle machines",
+    "idleOf": "{{idle}} of {{total}}",
+    "amountOwed": "Dues",
+    "duesNote": "Dues are today's khata, whatever the period: {{farmers}} farmers in {{villages}} villages owe money.",
+    "machines": "Profit and use per machine",
+    "machine": "Machine",
+    "diesel": "Diesel",
+    "repairs": "Repairs",
+    "otherCost": "Other costs",
+    "use": "Use",
+    "idle": "Idle",
+    "inRepair": "In repair",
+    "idleOnly": "Only idle machines",
+    "noIdle": "No machine was idle in this period.",
+    "duesByVillage": "Dues by village",
+    "farmersOwing": "Farmers owing",
+    "noDues": "No farmer owes money."
   }
 }
