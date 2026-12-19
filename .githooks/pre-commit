@@ -1,0 +1,13 @@
+#!/bin/sh
+# Refuse commits made directly on main or develop (CONTRIBUTING.md §1).
+branch="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
+case "$branch" in
+  main|develop)
+    # Let git finish a merge it started; the push hook still guards the remote.
+    if [ -f "$(git rev-parse --git-dir)/MERGE_HEAD" ]; then exit 0; fi
+    printf '\n%s\n%s\n\n' \
+      "✖ Direct commits on '$branch' are not allowed (CONTRIBUTING.md §1)." \
+      "  Create a branch first: git switch -c feat/<short-description>" >&2
+    exit 1 ;;
+esac
+exit 0
