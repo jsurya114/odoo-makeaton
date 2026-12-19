@@ -103,11 +103,21 @@ jobs:
       PGUSER: postgres
       PGPASSWORD: postgres # throwaway database that exists only for this job
       PGDATABASE: agri_rental
+      # The npm database commands read these; the tests make and drop their own databases.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/agri_rental
+      DB_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: scripts/ci/check-database.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Migration runner, reset guards and checks, and committed types match the migrations.
+      - run: npm run test:db
 
   deliver:
     name: Deliver the build
