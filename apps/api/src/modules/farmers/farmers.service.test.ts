@@ -18,6 +18,7 @@ function fakeStore(overrides: Partial<FarmersStore> = {}): FarmersStore {
     listFarmers: async () => [],
     countFarmers: async () => 0,
     findFarmer: async (id) => (id === ramesh.id ? ramesh : undefined),
+    findFarmerIdByPhone: async (phone) => (phone === ramesh.phone ? ramesh.id : undefined),
     countFields: async () => 2,
     findKhata: async () => ({ totalBilled: '3500.00', totalPaid: '1500.00', balanceDue: '2000.00', oldestDueOn: '2026-12-31' }),
     countBookings: async () => 2,
@@ -97,6 +98,14 @@ describe('profile', () => {
 
   it('answers 404 for an unknown farmer', async () => {
     await expect(createFarmersService(fakeStore(), async () => {}).profile(99)).rejects.toBeInstanceOf(HttpError);
+  });
+});
+
+describe('findIdByPhone', () => {
+  it('finds the farmer who owns a number, and nobody for another', async () => {
+    const service = createFarmersService(fakeStore(), async () => {});
+    expect(await service.findIdByPhone('9811111111')).toBe(ramesh.id);
+    expect(await service.findIdByPhone('9822222222')).toBeUndefined();
   });
 });
 

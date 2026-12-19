@@ -36,6 +36,7 @@ export interface FarmersStore {
   listFarmers(query: FarmerListQuery): Promise<FarmerListItem[]>;
   countFarmers(filters: ListFilters): Promise<number>;
   findFarmer(id: number): Promise<FarmerBase | undefined>;
+  findFarmerIdByPhone(phone: string): Promise<number | undefined>;
   countFields(farmerId: number): Promise<number>;
   findKhata(farmerId: number): Promise<FarmerProfile['khata']>;
   countBookings(farmerId: number): Promise<number>;
@@ -140,6 +141,11 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
         groupName: row.group_name,
         createdAt: new Date(row.created_at).toISOString(),
       };
+    },
+
+    async findFarmerIdByPhone(phone) {
+      const row = await db.selectFrom('farmer').select('id').where('phone', '=', phone).executeTakeFirst();
+      return row ? Number(row.id) : undefined;
     },
 
     async countFields(farmerId) {
