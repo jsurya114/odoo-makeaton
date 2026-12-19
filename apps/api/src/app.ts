@@ -15,7 +15,10 @@ import type { KhataService } from './modules/khata/khata.service.ts';
 import { paymentsRouter } from './modules/payments/payments.routes.ts';
 import type { PaymentService } from './modules/payments/payments.service.ts';
 import { eventsRouter } from './modules/events/events.routes.ts';
+import { farmersRouter } from './modules/farmers/farmers.routes.ts';
+import type { FarmersService } from './modules/farmers/farmers.service.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
+import { toolsRouter, type ToolCheckoutService } from './modules/tools/tools.routes.ts';
 
 export interface AppDeps {
   secret: string;
@@ -28,6 +31,9 @@ export interface AppDeps {
   payments?: PaymentService;
   khata?: KhataService;
   hub: EventHub;
+  /** Each feature module is optional here so its tests mount only what they need. */
+  farmers?: FarmersService;
+  toolCheckouts?: ToolCheckoutService;
 }
 
 /** Without deps only /api/health is mounted, which is enough for tests of the error handling. */
@@ -55,6 +61,9 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.khata)
       app.use('/api', khataRouter({ service: deps.khata, loadUser: deps.loadUser, secret: deps.secret }));
     app.use('/api', eventsRouter(deps.hub, requireAuth(deps.loadUser, deps.secret)));
+    const authenticate = requireAuth(deps.loadUser, deps.secret);
+    if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
+    if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));
     // Feature modules are mounted here as they land, for example app.use('/api', farmersRouter(db)).
   }
 

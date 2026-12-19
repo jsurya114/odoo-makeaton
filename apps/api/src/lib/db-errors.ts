@@ -101,6 +101,36 @@ const MESSAGES: Record<string, Mapped> = {
     code: 'UNKNOWN_FARMER',
     field: 'farmerId',
   },
+  farmer_phone_key: {
+    message: 'A farmer with this phone number already exists',
+    code: 'PHONE_TAKEN',
+    field: 'phone',
+  },
+  farmer_village_id_fkey: {
+    message: 'Choose a village from the list',
+    code: 'BAD_VILLAGE',
+    field: 'villageId',
+  },
+  farmer_farmer_group_id_fkey: {
+    message: 'Choose a group from the list',
+    code: 'BAD_GROUP',
+    field: 'farmerGroupId',
+  },
+  field_village_id_fkey: {
+    message: 'Choose a village from the list',
+    code: 'BAD_VILLAGE',
+    field: 'villageId',
+  },
+  field_farmer_id_label_key: {
+    message: 'This farmer already has a field with that name',
+    code: 'FIELD_NAME_TAKEN',
+    field: 'label',
+  },
+  field_area_acres_check: {
+    message: 'A field can be at most 500 acres',
+    code: 'BAD_AREA',
+    field: 'enteredArea',
+  },
 };
 
 const FALLBACK: Record<string, { status: number; message: string; code: string }> = {
