@@ -13,14 +13,14 @@ import {
 import { FormField } from '../../../components/common/FormField';
 import { SelectField } from '../../../components/common/SelectField';
 import { ApiError } from '../../../lib/api-client';
-import { useAddField } from '../farmers.api';
+import { useAddField, type FarmerScope } from '../farmers.api';
 import { VillagePicker } from './VillagePicker';
 
 /** What the form holds while it is filled in. Ids and sizes are typed text until the shared schema reads them. */
 type FieldFormValues = { villageId: unknown; label: string; enteredArea: unknown; enteredUnit: AreaUnit };
 
 /** Props: the farmer, and the village the form starts with (their own). */
-type FieldFormProps = { farmerId: number; defaultVillage: Pick<VillageItem, 'id' | 'name' | 'nameHi'> };
+type FieldFormProps = { farmerId: FarmerScope; defaultVillage: Pick<VillageItem, 'id' | 'name' | 'nameHi'> };
 
 export function FieldForm({ farmerId, defaultVillage }: FieldFormProps) {
   const { t } = useTranslation();

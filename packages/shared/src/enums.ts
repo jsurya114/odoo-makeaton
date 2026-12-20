@@ -1,7 +1,7 @@
 // Enum values shared by the API and the web app. Each list mirrors a
 // current PostgreSQL enum in db/migrations/ exactly.
 
-export const USER_ROLES = ['owner', 'staff', 'operator', 'partner'] as const;
+export const USER_ROLES = ['owner', 'staff', 'operator', 'partner', 'farmer'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export const AREA_UNITS = ['acre', 'bigha'] as const;

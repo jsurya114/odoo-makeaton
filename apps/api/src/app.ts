@@ -19,6 +19,10 @@ import { paymentsRouter } from './modules/payments/payments.routes.ts';
 import type { PaymentService } from './modules/payments/payments.service.ts';
 import { eventsRouter } from './modules/events/events.routes.ts';
 import { bookingsRouter } from './modules/bookings/bookings.routes.ts';
+import {
+  farmerPortalRouter,
+  type FarmerPortalRouterOptions,
+} from './modules/farmer-portal/farmer-portal.routes.ts';
 import { farmersRouter } from './modules/farmers/farmers.routes.ts';
 import type { FarmersService } from './modules/farmers/farmers.service.ts';
 import { villagesRouter } from './modules/farmers/villages.routes.ts';
@@ -43,6 +47,8 @@ import { machinesRouter } from './modules/machines/machines.routes.ts';
 import type { MachinesService } from './modules/machines/machines.service.ts';
 import { maintenanceRouter } from './modules/maintenance/maintenance.routes.ts';
 import type { MaintenanceService } from './modules/maintenance/maintenance.service.ts';
+import { paymentClaimsRouter } from './modules/payment-claims/payment-claims.routes.ts';
+import type { PaymentClaimsService } from './modules/payment-claims/payment-claims.service.ts';
 import { partnersRouter, type PartnersRouterOptions } from './modules/partners/partners.routes.ts';
 import { partsRouter } from './modules/parts/parts.routes.ts';
 import type { PartsService } from './modules/parts/parts.service.ts';
@@ -59,11 +65,13 @@ export interface AppDeps {
   invoices?: InvoiceService;
   payments?: PaymentService;
   khata?: KhataService;
+  paymentClaims?: PaymentClaimsService;
   hub: EventHub;
   /** Mounts the booking routes; leave out in tests that do not need them. */
   db?: Kysely<Database>;
   /** Each feature module is optional here so its tests mount only what they need. */
   farmers?: FarmersService;
+  farmerPortal?: Pick<FarmerPortalRouterOptions, 'service' | 'signupLimiter'>;
   villages?: VillagesService;
   toolCheckouts?: ToolCheckoutService;
   outbox?: OutboxService;
@@ -109,6 +117,15 @@ export function createApp(deps?: AppDeps): Express {
     const authenticate = requireAuth(deps.loadUser, deps.secret);
     if (deps.villages) app.use('/api', villagesRouter(deps.villages, authenticate));
     if (deps.farmers) app.use('/api', farmersRouter(deps.farmers, authenticate));
+    if (deps.farmerPortal)
+      app.use(
+        '/api',
+        farmerPortalRouter({
+          ...deps.farmerPortal,
+          authenticate,
+        }),
+      );
+    if (deps.paymentClaims) app.use('/api', paymentClaimsRouter(deps.paymentClaims, authenticate));
     if (deps.db) app.use('/api', bookingsRouter(deps.db, authenticate));
     if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));
     if (deps.outbox) app.use('/api', outboxRouter(deps.outbox, authenticate));

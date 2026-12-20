@@ -1,9 +1,10 @@
-// Responsive, role-aware navigation shared by owner, staff, operator and partner screens.
+// Responsive, role-aware navigation shared by the screens of every role.
 import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Briefcase,
+  BadgeIndianRupee,
   CalendarDays,
   ChartColumn,
   ClipboardCheck,
@@ -12,6 +13,7 @@ import {
   LayoutDashboard,
   LogOut,
   Mail,
+  MapPinned,
   SprayCan,
   Menu,
   Tractor,
@@ -43,11 +45,15 @@ const MENU_ITEMS: MenuItem[] = [
   { screen: 'workshop', icon: Wrench },
   { screen: 'tools', icon: SprayCan },
   { screen: 'review', icon: ClipboardCheck },
+  { screen: 'payments', icon: BadgeIndianRupee },
   { screen: 'partners', icon: Handshake },
   { screen: 'jobs', icon: Briefcase },
   { screen: 'outbox', icon: Mail },
   { screen: 'equipment', icon: Tractor },
   { screen: 'wallet', icon: Wallet },
+  { screen: 'myBookings', icon: CalendarDays },
+  { screen: 'myFields', icon: MapPinned },
+  { screen: 'myPayments', icon: BadgeIndianRupee },
 ];
 
 export function AppShell() {
@@ -55,7 +61,8 @@ export function AppShell() {
   const { data: session, isPending, error, refetch } = useCurrentUser();
   const [isMenuOpen, setMenuOpen] = useState(false);
   // The API refuses the live stream to partners (it carries the business's own activity).
-  useLiveUpdates(Boolean(session?.user) && session?.user.role !== 'partner');
+  const role = session?.user.role;
+  useLiveUpdates(role === 'owner' || role === 'staff' || role === 'operator');
   useEffect(() => {
     document.title = t('app.name');
   }, [t, i18n.resolvedLanguage]);
@@ -205,7 +212,7 @@ function Navigation({ items, onNavigate }: { items: MenuItem[]; onNavigate: () =
           <li key={item.screen}>
             <NavLink
               to={SCREEN_PATHS[item.screen]}
-              end={item.screen === 'home'}
+              end={item.screen === 'home' || item.screen === 'myBookings'}
               onClick={onNavigate}
               className={({ isActive }) =>
                 `group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.95rem] font-medium no-underline transition ${

@@ -7,7 +7,7 @@
 | Last updated      | 20 December 2026                                                                                                                                                                                                                |
 | Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql), [`0007_dashboard_periods.sql`](../db/migrations/0007_dashboard_periods.sql), [`0008_job_card_photos.sql`](../db/migrations/0008_job_card_photos.sql), [`0009_machine_service_interval.sql`](../db/migrations/0009_machine_service_interval.sql), and [`0010_partner_equipment.sql`](../db/migrations/0010_partner_equipment.sql): 39 tables and 14 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 85 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql), [`0007_dashboard_periods.sql`](../db/migrations/0007_dashboard_periods.sql), [`0008_job_card_photos.sql`](../db/migrations/0008_job_card_photos.sql), [`0009_machine_service_interval.sql`](../db/migrations/0009_machine_service_interval.sql), [`0010_partner_equipment.sql`](../db/migrations/0010_partner_equipment.sql), [`0011_farmer_accounts.sql`](../db/migrations/0011_farmer_accounts.sql), [`0012_payment_claims.sql`](../db/migrations/0012_payment_claims.sql), and [`0013_session_version.sql`](../db/migrations/0013_session_version.sql): 41 tables and 14 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 94 check cases.
 
 This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
 
@@ -31,9 +31,9 @@ flowchart LR
 
 ## Entity relationship diagram
 
-This diagram describes migrations `0001` to `0006`. Migrations `0003`, `0004`, and `0006` add no tables or foreign keys; see [Migration 0003](#migration-0003-service-hours-and-travel), [Migration 0005](#migration-0005-the-operator-in-the-field), and [Migration 0006](#migration-0006-edge-cases-from-the-field). The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included.
+This diagram describes migrations `0001` to `0011`. Migrations `0003`, `0004`, `0006`, `0007`, and `0009` add no tables or foreign keys; see [Migration 0003](#migration-0003-service-hours-and-travel), [Migration 0005](#migration-0005-the-operator-in-the-field), and [Migration 0006](#migration-0006-edge-cases-from-the-field). The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included.
 
-All 35 tables and all 65 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migrations for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
+All 38 tables and all 73 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migrations for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
 
 ### Reading the diagram
 
@@ -57,6 +57,12 @@ erDiagram
         text full_name
         text phone UK
         user_role role
+    }
+    farmer_account {
+        bigint user_id PK, FK
+        user_role user_role FK
+        bigint farmer_id FK, UK
+        bigint granted_by FK
     }
     district {
         smallint id PK
@@ -258,6 +264,13 @@ erDiagram
         text template_code FK
         language_code language FK
     }
+    payment_claim {
+        bigint id PK
+        bigint farmer_id FK
+        text reference UK
+        bigint reviewed_by FK
+        bigint payment_id FK, UK
+    }
     audit_log {
         bigint id PK
         bigint actor_id FK
@@ -290,6 +303,9 @@ erDiagram
     village ||..o{ farmer : "village_id"
     farmer_group |o..o{ farmer : "farmer_group_id"
     farmer ||..o{ field : "farmer_id"
+    app_user ||..o| farmer_account : "user_id, user_role"
+    farmer ||..o| farmer_account : "farmer_id"
+    app_user |o..o{ farmer_account : "granted_by"
     village ||..o{ field : "village_id"
 
     %% Services and assets
@@ -349,6 +365,9 @@ erDiagram
     job_card |o..o{ invoice_line : "job_card_id"
     tool_checkout |o..o{ invoice_line : "tool_checkout_id"
     farmer ||..o{ payment : "farmer_id"
+    farmer ||..o{ payment_claim : "farmer_id"
+    app_user |o..o{ payment_claim : "reviewed_by"
+    payment |o..o| payment_claim : "payment_id"
     app_user ||..o{ payment : "received_by"
     app_user ||..o{ operator_payout : "operator_id, operator_role"
     machine ||..o{ machine_loan : "machine_id"
@@ -375,7 +394,8 @@ erDiagram
 
 ### Composite keys and relationship limits
 
-- `user_role` contains `owner`, `staff`, `operator`, and `partner`. Migration `0002` renames existing office accounts to staff. Former mechanic accounts become inactive staff records so their IDs and audit references remain intact; they cannot log in. The `partner` enum value has no new permissions assigned.
+- `user_role` contains `owner`, `staff`, `operator`, and `partner`. Migration `0002` renames existing office accounts to staff. Former mechanic accounts become inactive staff records so their IDs and audit references remain intact; they cannot log in. The `partner` enum value has no new permissions assigned. Migration `0011` adds `farmer`.
+- `farmer_account` (migration `0011`) links a login to the farmer it belongs to. `(user_id, user_role)` references `app_user.(id, role)` with `user_role = 'farmer'`, so no other role can be linked; `user_id` is the primary key and `farmer_id` is unique, so a login sees one farmer and a farmer has one login. Most farmers have no row here: they only call.
 - `maintenance_event.mechanic_contact` is optional text. Existing mechanic names and phone numbers are copied there before `mechanic_id` is removed; it is not an account reference. Breakdown alerts go to staff or the owner (PS-21).
 
 - `service_requirement` has primary key `(rental_service_id, machine_type_id)`. It resolves the many-to-many relationship between services and required machine types; `quantity` records how many are needed.
@@ -494,6 +514,30 @@ Update the diagram, relationship notes, and view list in the same change as each
 | `job_card.finished_field_photo_path` | Column (unchanged) | The card's first photo. `confirm_needs_evidence` still reads it, so a farmer cannot confirm a job with no photo.                                                                       |
 
 **Rule for the job-cards module:** a card holds at most 10 photos (`MAX_JOB_PHOTOS`). The API checks the count in the same transaction that inserts the row, with the card locked, so two uploads at once cannot pass the limit.
+
+## Migration 0013: sessions that can be ended
+
+[`0013_session_version.sql`](../db/migrations/0013_session_version.sql) closes two gaps found in the review of farmer logins ([issue #80](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/80)).
+
+- `app_user.session_version` starts at 1. A session cookie carries it, and the API accepts the cookie only while the two are equal. A new PIN raises it, so every older session ends at once.
+- A farmer who signs up has a closed login: `app_user.is_active` is false and `farmer_account.granted_by` is null. The office opens it with a PIN after calling the number. `farmer_account_waiting_idx` finds the ones still to call.
+- The migration closes logins made by an earlier sign-up that nobody in the office had given.
+
+## Migration 0012: payments a farmer reports
+
+[`0012_payment_claims.sql`](../db/migrations/0012_payment_claims.sql) lets a farmer report a UPI payment for a bill (PS-24, [issue #80](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/80)).
+
+- `payment_claim` holds what the farmer says they paid. `farmer_balance` reads `payment` only, so a claim cannot move the khata while it is `pending` or after it is `rejected`.
+- Checks tie the status to its facts: a reviewed claim names who and when, an accepted claim has its `payment_id` (unique, so one claim is one payment), and a rejected claim has a reason.
+- One UPI reference counts once. `payment_claim.reference` is unique and stored in capitals without spaces; the partial unique index `payment_upi_reference_key` does the same for UPI payments the office types. The index fails to build on a database that already holds one UPI reference twice: correct those payments first.
+
+## Migration 0011: farmer logins
+
+[`0011_farmer_accounts.sql`](../db/migrations/0011_farmer_accounts.sql) lets a farmer sign in to their own portal ([issue #80](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/80)).
+
+- `user_role` gains `farmer`. The statement runs outside a transaction, because PostgreSQL does not allow a new enum value to be used in the transaction that adds it.
+- `farmer_account` joins one login (`app_user`) to one `farmer`. The composite foreign key on `(user_id, user_role)` lets only a user with the farmer role be linked, the primary key gives a login one farmer, and `farmer_account_one_login_per_farmer` gives a farmer one login.
+- `granted_by` is the office user who gave the login, or null while a sign-up waits for the office.
 
 ## Migration 0009: a service interval for each machine
 

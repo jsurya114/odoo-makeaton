@@ -1,5 +1,5 @@
 // The farmer's answer on a finished job: confirm it, or say what they disagree with. The same buttons and rules
-// serve the operator's phone (the farmer is beside them) and the office screen (the farmer is on the phone).
+// serve the farmer's own portal and the office screen (the farmer is on the phone).
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -10,7 +10,16 @@ import { ApiError } from '../../../lib/api-client';
 import { showServerErrors } from '../../../lib/form-errors';
 import { useConfirmJob, useDisputeJob } from '../jobs.api';
 
-export function ConfirmPanel({ card, hint }: { card: JobCardItem; hint: string }) {
+/** `asFarmer` words the buttons for the farmer themselves instead of for the office answering for them. */
+export function ConfirmPanel({
+  card,
+  hint,
+  asFarmer = false,
+}: {
+  card: JobCardItem;
+  hint: string;
+  asFarmer?: boolean;
+}) {
   const { t } = useTranslation();
   const confirm = useConfirmJob(card.id);
   const dispute = useDisputeJob(card.id);
@@ -37,7 +46,7 @@ export function ConfirmPanel({ card, hint }: { card: JobCardItem; hint: string }
     <div className="grid gap-4">
       {card.farmerDisputeNote && (
         <p className="rounded-xl bg-status-warning-bg p-3 text-sm text-warning">
-          {t('jobs.disputed', { note: card.farmerDisputeNote })}
+          {t(asFarmer ? 'portal.disputed' : 'jobs.disputed', { note: card.farmerDisputeNote })}
         </p>
       )}
       <p className="text-sm text-muted">{hint}</p>
@@ -50,13 +59,15 @@ export function ConfirmPanel({ card, hint }: { card: JobCardItem; hint: string }
           confirm.mutate(undefined, { onError: fail });
         }}
       >
-        {confirm.isPending ? t('common.saving') : t('jobs.farmerConfirms')}
+        {confirm.isPending ? t('common.saving') : t(asFarmer ? 'portal.confirm' : 'jobs.farmerConfirms')}
       </button>
-      {!card.hasPhoto && <p className="text-sm text-muted">{t('jobs.photoFirst')}</p>}
+      {!card.hasPhoto && (
+        <p className="text-sm text-muted">{t(asFarmer ? 'portal.photoFirst' : 'jobs.photoFirst')}</p>
+      )}
       {disagreeing ? (
         <form className="grid gap-3" noValidate onSubmit={form.handleSubmit(sendDispute)}>
           <FormField
-            label={t('jobs.disputeNote')}
+            label={t(asFarmer ? 'portal.disputeNote' : 'jobs.disputeNote')}
             autoComplete="off"
             error={form.formState.errors.note?.message}
             {...form.register('note')}
@@ -84,7 +95,7 @@ export function ConfirmPanel({ card, hint }: { card: JobCardItem; hint: string }
           className="min-h-12 rounded-xl border border-danger bg-surface px-5 font-semibold text-danger"
           onClick={() => setDisagreeing(true)}
         >
-          {t('jobs.farmerDisagrees')}
+          {t(asFarmer ? 'portal.disagree' : 'jobs.farmerDisagrees')}
         </button>
       )}
       {message && (

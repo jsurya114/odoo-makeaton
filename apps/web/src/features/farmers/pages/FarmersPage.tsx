@@ -28,12 +28,14 @@ export function FarmersPage() {
   const village = villageId ? { id: villageId, name: params.get('village') ?? '', nameHi: null } : null;
   const q = useDebouncedValue(text.trim());
   const sort = params.get('sort') === 'newest' ? 'newest' : 'name';
+  const waiting = params.get('login') === 'waiting';
   const page = Math.max(1, Number(params.get('page')) || 1);
   const filters: FarmerFilters = {
     sort,
     page,
     ...(q.length >= MIN_SEARCH ? { q } : {}),
     ...(villageId ? { villageId } : {}),
+    ...(waiting ? { login: 'waiting' as const } : {}),
   };
   const farmers = useFarmers(filters);
   const [picked, setPicked] = useState<number | null>(null);
@@ -117,7 +119,9 @@ export function FarmersPage() {
           </Link>
         }
       />
-      <div className={`${ui.card} mb-4 grid items-start gap-4 p-4 md:grid-cols-[2fr_1fr_1fr]`}>
+      <div
+        className={`${ui.card} mb-4 grid items-start gap-4 p-4 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr]`}
+      >
         <SearchInput
           label={t('farmers.search')}
           placeholder={t('farmers.searchHint')}
@@ -141,6 +145,15 @@ export function FarmersPage() {
               return search;
             });
           }}
+        />
+        <SelectField
+          label={t('farmers.show')}
+          value={waiting ? 'waiting' : 'all'}
+          options={[
+            { value: 'all', label: t('farmers.showAll') },
+            { value: 'waiting', label: t('farmers.showWaiting') },
+          ]}
+          onChange={(event) => change('login', event.target.value === 'waiting' ? 'waiting' : null)}
         />
         <SelectField
           label={t('farmers.sort')}

@@ -7,6 +7,7 @@ import { jobKeys } from '../features/jobs/jobs.api';
 import { machineKeys } from '../features/machines/machines.api';
 import { outboxKeys } from '../features/outbox/outbox.api';
 import { partnerKeys } from '../features/partners/partners.api';
+import { paymentClaimKeys } from '../features/payment-claims/payment-claims.api';
 import { requestKeys } from '../features/requests/requests.api';
 import { toolKeys } from '../features/tools/tools.api';
 import { workshopKeys } from '../features/workshop/workshop.api';
@@ -23,6 +24,8 @@ const EVENT_KEYS: Record<string, QueryKey[]> = {
   // A bill on a partner's machine also earns the partner their share.
   'invoice.created': [farmerKeys.all, dashboardKeys.all, partnerKeys.all],
   'payment.recorded': [farmerKeys.all, dashboardKeys.all],
+  // A farmer reported a payment, or someone in the office accepted or rejected it.
+  'payment-claim.changed': [paymentClaimKeys.all],
   // A booking, a diesel fill or a workshop change moves the owner's use and cost numbers. Booked hours also count
   // against the hours an engine has left before its service.
   'schedule.changed': [dashboardKeys.all, workshopKeys.serviceDue(), machineKeys.all],

@@ -1,4 +1,4 @@
-// Proves the live stream is closed to partners, who sign up publicly, and open to the business's own people.
+// Proves the live stream is closed to partners and farmers, who sign up publicly, and open to the business's own people.
 
 import { get, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -10,7 +10,7 @@ import { createEventHub } from '../../lib/sse.ts';
 import { AUTH_COOKIE, signSession } from '../../middleware/auth.ts';
 
 const secret = 'test-secret-with-enough-length-32chars';
-const roles: Record<number, string> = { 1: 'owner', 2: 'staff', 3: 'operator', 4: 'partner' };
+const roles: Record<number, string> = { 1: 'owner', 2: 'staff', 3: 'operator', 4: 'partner', 5: 'farmer' };
 
 const app = createApp({
   secret,
@@ -24,9 +24,10 @@ const app = createApp({
 const as = (userId: number) => `${AUTH_COOKIE}=${signSession(userId, secret)}`;
 
 describe('GET /events', () => {
-  it('refuses anyone signed out, and a partner', async () => {
+  it('refuses anyone signed out, a partner and a farmer', async () => {
     expect((await request(app).get('/api/events')).status).toBe(401);
     expect((await request(app).get('/api/events').set('Cookie', as(4))).status).toBe(403);
+    expect((await request(app).get('/api/events').set('Cookie', as(5))).status).toBe(403);
   });
 
   // The stream never ends, so read the status and type from the headers, then hang up.
