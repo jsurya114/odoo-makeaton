@@ -21,7 +21,9 @@
     "signOut": "Sign out",
     "retry": "Try again",
     "saving": "Saving…",
-    "close": "Close"
+    "close": "Close",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password"
   },
   "auth": {
     "title": "Welcome back",
