@@ -16,6 +16,8 @@ export const SCREEN_ROLES = {
   workshop: ['owner', 'staff'],
   // Confirming for the farmer, billing and payments are owner and staff routes.
   review: ['owner', 'staff'],
+  // Lending tools, taking them back and settling the deposit.
+  tools: ['owner', 'staff'],
   jobs: ['operator'],
   // Approving partner equipment and recording payouts are owner and staff routes.
   partners: ['owner', 'staff'],

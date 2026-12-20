@@ -18,6 +18,7 @@ import { RequestsPage } from './features/requests/pages/RequestsPage';
 import { OverviewPage } from './features/home/pages/OverviewPage';
 import { MyEquipmentPage } from './features/partners/pages/MyEquipmentPage';
 import { PartnersPage } from './features/partners/pages/PartnersPage';
+import { ToolsPage } from './features/tools/pages/ToolsPage';
 import { WalletPage } from './features/partners/pages/WalletPage';
 import { MachinesPage } from './features/machines/pages/MachinesPage';
 import { ServiceDuePage } from './features/workshop/pages/ServiceDuePage';
@@ -79,6 +80,7 @@ export const router = createBrowserRouter([
           { path: 'workshop/parts', element: <SparePartsPage /> },
         ],
       },
+      { element: <RequireScreen screen="tools" />, children: [{ path: 'tools', element: <ToolsPage /> }] },
       {
         element: <RequireScreen screen="partners" />,
         children: [{ path: 'partners', element: <PartnersPage /> }],

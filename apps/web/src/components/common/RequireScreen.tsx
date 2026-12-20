@@ -16,6 +16,7 @@ export const SCREEN_PATHS: Record<Screen, string> = {
   workshop: '/workshop',
   review: '/review',
   jobs: '/jobs',
+  tools: '/tools',
   partners: '/partners',
   equipment: '/my-equipment',
   wallet: '/wallet',
