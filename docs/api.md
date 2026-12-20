@@ -50,6 +50,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | GET    | `/availability`                       | owner, staff                   | PS-6, PS-7   |
 | POST   | `/bookings`                           | owner, staff                   | PS-6, PS-7   |
 | GET    | `/queue`                              | owner, staff                   | PS-8         |
+| GET    | `/queue/offers`                       | owner, staff                   | PS-8         |
 | POST   | `/bookings/:id/queue-jump`            | owner, staff                   | PS-8         |
 | GET    | `/schedule`                           | owner, staff                   | PS-6         |
 | POST   | `/bookings/:id/cancel`                | owner, staff                   | PS-10        |
@@ -178,6 +179,10 @@ Creates the booking, prices it from the rate card (the farmer group's own rate f
 ### GET /queue
 
 Query: `serviceId` (optional), `q` (part of the farmer's name), `page`, `pageSize` (default 20, at most 100). Returns `{ items, total, page, pageSize, pages }` where each item is `{ bookingId, serviceId, serviceName, position, farmerId, farmerName, villageName, preferredDate, queuedAt, priority, overrideReason }`. Within a service, higher priority first, then the time the farmer first asked.
+
+### GET /queue/offers
+
+Suggestions for freed slots, for the office only. Returns `{ items }`, at most 8, soonest first. Each item is `{ machineId, machineCode, serviceId, serviceName, startsAt, hours, candidates }`: a cancelled job whose work start is still ahead, on a machine that is `available` and not booked over the same time. `candidates` holds up to 3 waiting bookings of the same service, in queue order, each `{ bookingId, position, farmerName, villageName, preferredDate, priority, overrideReason, sameDay }`. Only farmers the availability check says can be served at that time are listed, so a village too far away or a machine out of engine hours is skipped. `sameDay` is true when the farmer wanted that day. Nothing is booked: the office gives the slot with `POST /bookings/:id/reschedule` using `startsAt` and `hours`, and the farmer then leaves the list. The machine that does the job is chosen at that moment, so it can differ from the freed one.
 
 ### POST /bookings/:id/queue-jump
 
