@@ -65,7 +65,7 @@ export function RequestsPage() {
       key: 'note',
       header: t('requests.detail'),
       render: (row) => (
-        <span className="block max-w-xs whitespace-normal break-words max-md:text-left">
+        <span className="block max-w-64 whitespace-normal break-words max-xl:text-left">
           {[row.serviceName, row.note].filter(Boolean).join(' · ') || '—'}
         </span>
       ),
@@ -118,6 +118,7 @@ export function RequestsPage() {
         />
       </div>
       <DataTable
+        dense
         columns={columns}
         rows={result?.items ?? []}
         isLoading={requests.isPending}

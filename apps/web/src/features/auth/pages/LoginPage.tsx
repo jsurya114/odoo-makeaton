@@ -62,12 +62,12 @@ export function LoginPage() {
 
   return (
     <main className="min-h-screen w-full bg-surface lg:grid lg:grid-cols-[1.15fr_1fr]">
-      {/* Desktop: a harvest photo with the promise of the product. */}
+      {/* Desktop: a wheat harvest with the promise of the product. The photo is cropped for this panel. */}
       <section aria-hidden="true" className="relative hidden overflow-hidden bg-brand-900 lg:block">
         <img
           src={heroDesktop}
           alt=""
-          className="absolute inset-0 size-full animate-fade object-cover object-[30%_center]"
+          className="absolute inset-0 size-full animate-fade object-cover object-center"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-brand-900 via-brand-900/35 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-white/10" />
@@ -79,7 +79,7 @@ export function LoginPage() {
           <p className="w-fit rounded-full border border-gold/50 bg-gold/20 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-gold-100 backdrop-blur">
             {t('auth.hero.eyebrow')}
           </p>
-          <h2 className="max-w-xl text-[2.6rem] font-bold leading-[1.1] tracking-tight xl:text-5xl">
+          <h2 className="max-w-xl text-[2.15rem] font-bold leading-[1.1] tracking-tight xl:text-[2.75rem] 2xl:text-5xl">
             {t('auth.hero.line1')}
             <br />
             <span className="text-gold-100">{t('auth.hero.line2')}</span>
@@ -102,7 +102,7 @@ export function LoginPage() {
 
       {/* Phone: the photo becomes a header, and the form sits on a sheet that overlaps it. */}
       <div className="relative h-64 overflow-hidden sm:h-80 lg:hidden">
-        <img src={heroPhone} alt="" className="absolute inset-0 size-full object-cover object-bottom" />
+        <img src={heroPhone} alt="" className="absolute inset-0 size-full object-cover object-center" />
         <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-transparent to-white/30" />
         <div className="absolute left-4 top-4 rounded-2xl bg-white/80 px-3 py-2 backdrop-blur">
           <Logo compact />

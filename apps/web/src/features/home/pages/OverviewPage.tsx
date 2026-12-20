@@ -51,19 +51,21 @@ function Welcome({ name }: { name: string | undefined }) {
   const { t } = useTranslation();
   const greeting = t(`home.greeting.${partOfDay()}`);
   return (
-    <section className="relative isolate min-h-44 animate-rise overflow-hidden rounded-[1.5rem] border border-brand-100 bg-gradient-to-r from-brand-50 via-brand-50 to-transparent p-6 shadow-card sm:p-8">
+    <section className="relative isolate animate-rise overflow-hidden rounded-[1.5rem] border border-brand-100 bg-gradient-to-r from-brand-50 via-brand-50 to-brand-50/60 shadow-card">
+      {/* Phones and tablets: the photo is a strip above the greeting. Wide screens: it fills the right side
+          and fades into the card, with the tractor clear of the text. */}
       <img
         src={banner}
         alt=""
-        className="absolute inset-y-0 right-0 -z-10 h-full w-[75%] object-cover object-right [mask-image:linear-gradient(to_right,transparent,black_35%)] sm:w-[62%]"
+        className="h-36 w-full border-b border-brand-100 object-cover object-[60%_center] sm:h-44 lg:absolute lg:inset-y-0 lg:right-0 lg:-z-10 lg:h-full lg:w-[54%] lg:border-0 lg:object-[70%_center] lg:[mask-image:linear-gradient(to_right,transparent,black_35%)] xl:w-[62%]"
       />
-      <div className="max-w-lg">
+      <div className="p-6 sm:p-8 lg:max-w-[26rem] lg:py-9 xl:max-w-md">
         <p className="text-sm font-semibold text-brand-700">{t('app.name')}</p>
         <p className="mt-1 text-3xl font-bold tracking-tight text-ink sm:text-4xl">
           {name ? `${greeting}, ${name}` : greeting}
         </p>
-        <p className="mt-2 max-w-md text-sm text-ink/70">{t('home.subtitle')}</p>
-        <div className="mt-5 flex flex-wrap gap-3">
+        <p className="mt-2 max-w-sm text-sm text-ink/70 lg:max-w-xs xl:max-w-sm">{t('home.subtitle')}</p>
+        <div className="mt-5 grid gap-3 sm:flex sm:flex-wrap">
           <Link to="/bookings" className={ui.primary}>
             <Plus className="size-4" aria-hidden />
             {t('board.newBooking')}
@@ -95,7 +97,7 @@ function Numbers() {
   const { out, jobs } = jobMachines(schedule.data);
   const machines = schedule.data?.machines.length;
   return (
-    <section aria-label={t('home.today')} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section aria-label={t('home.today')} className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <Stat
         icon={Tractor}
         label={t('home.stats.machinesOut')}
@@ -134,26 +136,29 @@ function Stat({
   return (
     <Link
       to={to}
-      className={`${ui.card} group flex animate-rise items-center gap-4 p-5 no-underline transition hover:-translate-y-0.5 hover:shadow-lift`}
+      className={`${ui.card} group grid animate-rise content-start gap-3 p-4 no-underline sm:gap-4 sm:p-5 transition hover:-translate-y-0.5 hover:shadow-lift`}
     >
-      <span
-        className={`${ui.iconTile} size-12 ${tone === 'gold' ? 'bg-gold-50 text-gold-700' : 'bg-brand-50 text-brand-600'}`}
-      >
-        <Icon className="size-6" aria-hidden />
+      {/* The number comes straight after the icon row, so all four numbers line up however long a label is. */}
+      <span className="flex items-center justify-between">
+        <span
+          className={`${ui.iconTile} size-11 ${tone === 'gold' ? 'bg-gold-50 text-gold-700' : 'bg-brand-50 text-brand-600'}`}
+        >
+          <Icon className="size-5" aria-hidden />
+        </span>
+        <ArrowRight
+          className="size-4 text-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100"
+          aria-hidden
+        />
       </span>
-      <span className="grid min-w-0 flex-1">
-        <span className="text-sm text-muted">{label}</span>
+      <span className="grid min-w-0 gap-0.5">
         {value === undefined ? (
-          <span className="mt-1 h-8 w-12 animate-pulse rounded-lg bg-canvas" />
+          <span className="h-9 w-14 animate-pulse rounded-lg bg-canvas" />
         ) : (
-          <span className="text-3xl font-bold tabular-nums text-ink">{value}</span>
+          <span className="text-3xl font-bold leading-9 tabular-nums text-ink">{value}</span>
         )}
+        <span className="text-sm font-medium text-ink/75">{label}</span>
         {note && <span className="text-xs text-muted">{note}</span>}
       </span>
-      <ArrowRight
-        className="size-4 text-muted opacity-0 transition group-hover:translate-x-0.5 group-hover:opacity-100"
-        aria-hidden
-      />
     </Link>
   );
 }
@@ -207,7 +212,7 @@ function MachineUse() {
             return (
               <li
                 key={machine.id}
-                className="grid grid-cols-[2.5rem_minmax(0,9rem)_1fr_3rem] items-center gap-3"
+                className="grid grid-cols-[2.5rem_5.5rem_1fr_2.75rem] items-center gap-3 sm:grid-cols-[2.5rem_9rem_1fr_3rem]"
               >
                 <span className={`${ui.iconTile} size-10 rounded-xl bg-canvas text-brand-700`}>
                   <MachineIcon type={machine.type} className="size-5" />

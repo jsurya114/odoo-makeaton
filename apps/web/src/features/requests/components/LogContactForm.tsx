@@ -40,7 +40,7 @@ export function LogContactForm() {
 
   return (
     <form
-      className="mb-6 grid items-start gap-4 rounded-card border border-line bg-surface shadow-card p-4 md:grid-cols-[1fr_1fr_2fr_auto]"
+      className="mb-6 grid items-start gap-4 rounded-card border border-line bg-surface shadow-card p-4 lg:grid-cols-[1fr_1fr_2fr_auto]"
       noValidate
       aria-label={t('requests.logTitle')}
       onSubmit={form.handleSubmit(submit)}
@@ -79,14 +79,14 @@ export function LogContactForm() {
       <button
         type="submit"
         disabled={logContact.isPending}
-        className="min-h-12 self-end rounded-xl bg-brand-600 shadow-button transition hover:bg-brand-700 px-5 font-medium text-white disabled:opacity-60"
+        className="min-h-12 rounded-xl bg-brand-600 lg:mt-7 lg:self-start shadow-button transition hover:bg-brand-700 px-5 font-medium text-white disabled:opacity-60"
       >
         {logContact.isPending ? t('common.saving') : t('requests.log')}
       </button>
       {message && (
         <p
           role={message.failed ? 'alert' : 'status'}
-          className={`text-sm md:col-span-4 ${message.failed ? 'text-danger' : 'text-brand-700'}`}
+          className={`text-sm lg:col-span-4 ${message.failed ? 'text-danger' : 'text-brand-700'}`}
         >
           {message.text}
         </p>
