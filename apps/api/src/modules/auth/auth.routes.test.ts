@@ -189,6 +189,20 @@ describe('access and refresh tokens', () => {
     }
   });
 
+  it('ends the session MAX_SESSION_DAYS after sign-in, however often it was refreshed', async () => {
+    const app = build();
+    const daysAgo = (days: number) => Math.floor(Date.now() / 1000) - days * 24 * 60 * 60;
+    const old = signRefresh(1, secret, 1, daysAgo(31));
+    expect(
+      (await request(app).post('/api/auth/refresh').set('Cookie', `${REFRESH_COOKIE}=${old}`)).status,
+    ).toBe(401);
+    const recent = signRefresh(1, secret, 1, daysAgo(29));
+    const res = await request(app).post('/api/auth/refresh').set('Cookie', `${REFRESH_COOKIE}=${recent}`);
+    expect(res.status).toBe(204);
+    // The new refresh token keeps the original sign-in time instead of starting a new 30 days.
+    expect((jwt.decode(cookiesOf(res)[REFRESH_COOKIE]!) as { sia: number }).sia).toBe(daysAgo(29));
+  });
+
   it('keeps the two kinds apart: a refresh token cannot open the API, an access token cannot refresh', async () => {
     const app = build();
     const asAccess = await request(app)

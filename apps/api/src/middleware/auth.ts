@@ -30,6 +30,8 @@ export const REFRESH_COOKIE = 'dharti_refresh';
 /** Minutes and days a token lives. The access token is short because it cannot be taken back before it ends. */
 export const ACCESS_MINUTES = 15;
 export const REFRESH_DAYS = 7;
+/** However often it is refreshed, a session ends this many days after the sign-in that began it. */
+export const MAX_SESSION_DAYS = 30;
 
 type TokenKind = 'access' | 'refresh';
 
@@ -58,7 +60,7 @@ export function readToken(
   req: Request,
   secret: string,
   kind: TokenKind = 'access',
-): { id: number; sessionVersion: number } | null {
+): { id: number; sessionVersion: number; signedInAt: number } | null {
   const cookie = kind === 'access' ? AUTH_COOKIE : REFRESH_COOKIE;
   const token = (req.cookies as Record<string, string> | undefined)?.[cookie];
   if (!token) return null;
@@ -66,11 +68,17 @@ export function readToken(
     sub?: string;
     ver?: number;
     typ?: string;
+    sia?: number;
+    iat?: number;
   };
   if (payload.typ !== kind) return null;
   const id = Number(payload.sub);
   const sessionVersion = Number(payload.ver);
-  return Number.isInteger(id) && id > 0 && Number.isInteger(sessionVersion) ? { id, sessionVersion } : null;
+  // `sia` is when the sign-in began; a refresh passes it on, so a stolen token cannot be renewed for ever.
+  const signedInAt = Number(payload.sia ?? payload.iat);
+  return Number.isInteger(id) && id > 0 && Number.isInteger(sessionVersion) && Number.isFinite(signedInAt)
+    ? { id, sessionVersion, signedInAt }
+    : null;
 }
 
 export function requireAuth(loadUser: UserLoader, secret: string): RequestHandler {
@@ -100,8 +108,14 @@ export function requireRole(...roles: UserRole[]): RequestHandler {
   };
 }
 
-function sign(kind: TokenKind, userId: number, secret: string, sessionVersion: number): string {
-  return jwt.sign({ ver: sessionVersion, typ: kind }, secret, {
+function sign(
+  kind: TokenKind,
+  userId: number,
+  secret: string,
+  sessionVersion: number,
+  signedInAt?: number,
+): string {
+  return jwt.sign({ ver: sessionVersion, typ: kind, ...(signedInAt ? { sia: signedInAt } : {}) }, secret, {
     subject: String(userId),
     expiresIn: kind === 'access' ? `${ACCESS_MINUTES}m` : `${REFRESH_DAYS}d`,
     algorithm: 'HS256',
@@ -112,6 +126,11 @@ export function signSession(userId: number, secret: string, sessionVersion = FIR
   return sign('access', userId, secret, sessionVersion);
 }
 
-export function signRefresh(userId: number, secret: string, sessionVersion = FIRST_SESSION): string {
-  return sign('refresh', userId, secret, sessionVersion);
+export function signRefresh(
+  userId: number,
+  secret: string,
+  sessionVersion = FIRST_SESSION,
+  signedInAt?: number,
+): string {
+  return sign('refresh', userId, secret, sessionVersion, signedInAt);
 }

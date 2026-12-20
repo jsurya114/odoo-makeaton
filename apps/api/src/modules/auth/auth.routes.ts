@@ -8,6 +8,7 @@ import {
   ACCESS_MINUTES,
   AUTH_COOKIE,
   REFRESH_COOKIE,
+  MAX_SESSION_DAYS,
   REFRESH_DAYS,
   readToken,
   requireAuth,
@@ -42,13 +43,15 @@ export function startSession(
   secret: string,
   secureCookie: boolean,
   sessionVersion?: number,
+  /** When the sign-in began, in seconds. Given by a refresh, so the new refresh token keeps the original time. */
+  signedInAt?: number,
 ): void {
   const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookie } as const;
   res.cookie(AUTH_COOKIE, signSession(userId, secret, sessionVersion), {
     ...cookie,
     maxAge: ACCESS_MAX_AGE_MS,
   });
-  res.cookie(REFRESH_COOKIE, signRefresh(userId, secret, sessionVersion), {
+  res.cookie(REFRESH_COOKIE, signRefresh(userId, secret, sessionVersion, signedInAt), {
     ...cookie,
     path: REFRESH_PATH,
     maxAge: REFRESH_MAX_AGE_MS,
@@ -102,8 +105,9 @@ export function authRouter(options: AuthRouterOptions): Router {
       // An expired or altered token is the same as none.
     }
     const user = token ? await loadUser(token.id, token.sessionVersion) : undefined;
-    if (!token || !user || !user.isActive) throw new HttpError(401, 'Please sign in again');
-    startSession(res, user.id, secret, secureCookie, token.sessionVersion);
+    const tooOld = token && Date.now() / 1000 - token.signedInAt > MAX_SESSION_DAYS * 24 * 60 * 60;
+    if (!token || tooOld || !user || !user.isActive) throw new HttpError(401, 'Please sign in again');
+    startSession(res, user.id, secret, secureCookie, token.sessionVersion, token.signedInAt);
     res.status(204).end();
   });
 

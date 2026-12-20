@@ -120,7 +120,7 @@ Request: `{ "phone": "9876543210", "secret": "…" }`. `phone` is 10 digits star
 
 ### POST /auth/refresh
 
-Called by the web app when a request answers `401` because the access token has ended. It needs no body: the browser sends the refresh cookie. Returns `204` and sets a new access token and a new refresh token, so someone who keeps working stays signed in and someone idle for 7 days does not. The user is read from the database, so a deactivated user, or one whose session version was raised, gets `401` and must sign in again. A refresh token cannot open any other route, and an access token cannot refresh.
+Called by the web app when a request answers `401` because the access token has ended. It needs no body: the browser sends the refresh cookie. Returns `204` and sets a new access token and a new refresh token, so someone who keeps working stays signed in and someone idle for 7 days does not. The user is read from the database, so a deactivated user, or one whose session version was raised, gets `401` and must sign in again. However often it is refreshed, a session ends 30 days after the sign-in that began it. A refresh token cannot open any other route, and an access token cannot refresh.
 
 ### POST /auth/logout
 
