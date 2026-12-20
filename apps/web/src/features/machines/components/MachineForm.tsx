@@ -1,5 +1,6 @@
 // Adds a machine (staff and owner) or changes one. An engine also gets its hour meter and the hours between
-// services; an implement (rotavator, seed drill, straw reaper) has neither. Opens in a drawer over the fleet list.
+// services; an implement (rotavator, seed drill, straw reaper) has neither, so the engine fields show until an
+// implement is picked. Opens in a drawer over the fleet list.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -20,6 +21,7 @@ import { machineTypeKey } from '../../../lib/machine-icons';
 import { showServerErrors } from '../../../lib/form-errors';
 import { ui } from '../../../lib/ui';
 import { useCreateMachine, useUpdateMachine } from '../machines.api';
+import { clearsEngineReadings } from '../machine-type';
 
 /** The boxes hold typed text; the shared schema reads it, so what the form holds before that is unknown. */
 type CreateValues = {
@@ -102,7 +104,10 @@ function CreateForm({ types, onSaved }: { types: MachineTypeItem[]; onSaved: () 
 
   const typeField = form.register('machineTypeId', {
     // An implement has no meter or interval, so what was typed for an engine must not travel with it.
-    onChange: () => {
+    // Picking an engine type keeps readings typed before the type was chosen.
+    onChange: (event: { target: { value: string } }) => {
+      const picked = types.find((candidate) => String(candidate.id) === event.target.value);
+      if (!clearsEngineReadings(picked)) return;
       form.resetField('engineHours');
       form.resetField('lastServiceEngineHours');
       form.resetField('serviceIntervalHours');
@@ -156,7 +161,7 @@ function CreateForm({ types, onSaved }: { types: MachineTypeItem[]; onSaved: () 
           {...form.register('purchaseCost')}
         />
       </div>
-      {type?.hasEngine && (
+      {(!type || type.hasEngine) && (
         <fieldset className="grid gap-4 rounded-xl border border-line p-4">
           <legend className="px-2 text-sm font-semibold text-ink">{t('machines.engineSection')}</legend>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -179,7 +184,7 @@ function CreateForm({ types, onSaved }: { types: MachineTypeItem[]; onSaved: () 
           </div>
           <FormField
             label={t('machines.interval')}
-            hint={t('machines.intervalHint', { hours: type.serviceIntervalHours })}
+            hint={type ? t('machines.intervalHint', { hours: type.serviceIntervalHours }) : undefined}
             inputMode="numeric"
             autoComplete="off"
             error={errors.serviceIntervalHours?.message}
