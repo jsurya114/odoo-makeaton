@@ -113,8 +113,9 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.jobCards) app.use('/api', jobCardsRouter(deps.jobCards, authenticate));
     if (deps.fieldCash) app.use('/api', fieldCashRouter(deps.fieldCash, authenticate));
     if (deps.fuel) app.use('/api', fuelRouter(deps.fuel, authenticate));
-    if (deps.machines) app.use('/api', machinesRouter(deps.machines, authenticate));
+    // Maintenance first: its literal /machines/service-due must win over machinesRouter's /machines/:id.
     if (deps.maintenance) app.use('/api', maintenanceRouter(deps.maintenance, authenticate));
+    if (deps.machines) app.use('/api', machinesRouter(deps.machines, authenticate));
     if (deps.parts) app.use('/api', partsRouter(deps.parts, authenticate));
     if (deps.dashboard) app.use('/api', dashboardRouter(deps.dashboard, authenticate));
     if (deps.partners)
