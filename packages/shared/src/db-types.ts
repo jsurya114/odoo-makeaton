@@ -24,6 +24,8 @@ export type Generated<T> =
     ? ColumnType<S, I | undefined, U>
     : ColumnType<T, T | undefined, T>;
 
+export type InspectionStage = 'in' | 'out';
+
 export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
 
 export type Json = JsonValue;
@@ -70,6 +72,8 @@ export type RequestStatus = 'booked' | 'called_back' | 'declined' | 'new';
 export type SubsidyStatus = 'approved' | 'draft' | 'received' | 'rejected' | 'submitted';
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export type ToolCheckItem = 'accessories' | 'blade_nozzle' | 'body' | 'clean' | 'tank_hose';
 
 export type ToolCondition = 'damaged' | 'good' | 'lost' | 'worn';
 
@@ -713,10 +717,14 @@ export interface ToolCheckout {
   damage_charge: Generated<Numeric>;
   damage_note: string | null;
   deposit_amount: Numeric;
+  deposit_method: PaymentMethod | null;
+  deposit_reference: string | null;
   deposit_refunded: Numeric | null;
   due_back_at: Timestamp;
   farmer_id: Int8;
   id: Generated<Int8>;
+  refund_method: PaymentMethod | null;
+  refund_reference: string | null;
   returned_at: Timestamp | null;
   tool_id: number;
 }
@@ -734,6 +742,14 @@ export interface ToolCheckoutSettlement {
   shortfall_to_khata: Numeric | null;
   tool_checkout_id: Int8 | null;
   tool_id: number | null;
+}
+
+export interface ToolInspection {
+  is_ok: boolean;
+  item: ToolCheckItem;
+  note: string | null;
+  stage: InspectionStage;
+  tool_checkout_id: Int8;
 }
 
 export interface Village {
@@ -802,5 +818,6 @@ export interface DB {
   tool: Tool;
   tool_checkout: ToolCheckout;
   tool_checkout_settlement: ToolCheckoutSettlement;
+  tool_inspection: ToolInspection;
   village: Village;
 }

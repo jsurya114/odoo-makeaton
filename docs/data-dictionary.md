@@ -24,7 +24,7 @@ This document lists every table, column, rule and index in the database. It is *
 
 ## Contents
 
-- [Summary](#summary): 41 tables, 14 views, 24 enumerated types
+- [Summary](#summary): 42 tables, 14 views, 26 enumerated types
 - [People and places](#people-and-places)
 - [Requests, bookings and seasons](#requests-bookings-and-seasons)
 - [Fleet, services and rates](#fleet-services-and-rates)
@@ -49,7 +49,7 @@ This document lists every table, column, rule and index in the database. It is *
 | Fleet, services and rates      | [machine_type](#machine-type), [machine](#machine), [rental_service](#rental-service), [service_requirement](#service-requirement), [rate_card](#rate-card)             |
 | Scheduling                     | [machine_schedule](#machine-schedule), [operator_schedule](#operator-schedule)                                                                                          |
 | Field work                     | [job_card](#job-card), [fuel_log](#fuel-log), [job_card_photo](#job-card-photo), [field_cash](#field-cash)                                                              |
-| Tools                          | [tool](#tool), [tool_checkout](#tool-checkout)                                                                                                                          |
+| Tools                          | [tool](#tool), [tool_checkout](#tool-checkout), [tool_inspection](#tool-inspection)                                                                                     |
 | Maintenance and parts          | [maintenance_event](#maintenance-event), [spare_part](#spare-part), [spare_part_movement](#spare-part-movement)                                                         |
 | Billing and payments           | [invoice](#invoice), [invoice_line](#invoice-line), [payment_claim](#payment-claim), [payment](#payment)                                                                |
 | Money out                      | [expense](#expense), [machine_loan](#machine-loan), [subsidy_claim](#subsidy-claim), [operator_payout](#operator-payout)                                                |
@@ -702,32 +702,40 @@ One tool that can be checked out, such as a sprayer or a pump.
 
 ### tool_checkout
 
-One loan of a tool: condition out and back, due date, deposit and the late and damage charges. A tool has at most one open checkout.
+One loan of a tool: condition out and back, due date, the deposit and how it was paid, the late and damage charges, and how the refund was handed back. A tool has at most one open checkout.
 
-| Column             | Type                       | Null     | Default            | Notes                             |
-| ------------------ | -------------------------- | -------- | ------------------ | --------------------------------- |
-| `id`               | `bigint`                   | NOT NULL | `generated always` | PK                                |
-| `tool_id`          | `integer`                  | NOT NULL |                    | FK → tool.id                      |
-| `farmer_id`        | `bigint`                   | NOT NULL |                    | FK → farmer.id                    |
-| `booking_id`       | `bigint`                   | null     |                    | FK → booking.id                   |
-| `checked_out_at`   | `timestamp with time zone` | NOT NULL | `now()`            |                                   |
-| `due_back_at`      | `timestamp with time zone` | NOT NULL |                    |                                   |
-| `daily_rate`       | `numeric(8,2)`             | NOT NULL |                    |                                   |
-| `deposit_amount`   | `numeric(8,2)`             | NOT NULL |                    |                                   |
-| `condition_out`    | `tool_condition`           | NOT NULL |                    | One of: good, worn, damaged, lost |
-| `checked_out_by`   | `bigint`                   | NOT NULL |                    | FK → app_user.id                  |
-| `returned_at`      | `timestamp with time zone` | null     |                    |                                   |
-| `condition_in`     | `tool_condition`           | null     |                    | One of: good, worn, damaged, lost |
-| `damage_note`      | `text`                     | null     |                    |                                   |
-| `damage_charge`    | `numeric(8,2)`             | NOT NULL | `0`                |                                   |
-| `deposit_refunded` | `numeric(8,2)`             | null     |                    |                                   |
-| `checked_in_by`    | `bigint`                   | null     |                    | FK → app_user.id                  |
+| Column              | Type                       | Null     | Default            | Notes                             |
+| ------------------- | -------------------------- | -------- | ------------------ | --------------------------------- |
+| `id`                | `bigint`                   | NOT NULL | `generated always` | PK                                |
+| `tool_id`           | `integer`                  | NOT NULL |                    | FK → tool.id                      |
+| `farmer_id`         | `bigint`                   | NOT NULL |                    | FK → farmer.id                    |
+| `booking_id`        | `bigint`                   | null     |                    | FK → booking.id                   |
+| `checked_out_at`    | `timestamp with time zone` | NOT NULL | `now()`            |                                   |
+| `due_back_at`       | `timestamp with time zone` | NOT NULL |                    |                                   |
+| `daily_rate`        | `numeric(8,2)`             | NOT NULL |                    |                                   |
+| `deposit_amount`    | `numeric(8,2)`             | NOT NULL |                    |                                   |
+| `condition_out`     | `tool_condition`           | NOT NULL |                    | One of: good, worn, damaged, lost |
+| `checked_out_by`    | `bigint`                   | NOT NULL |                    | FK → app_user.id                  |
+| `returned_at`       | `timestamp with time zone` | null     |                    |                                   |
+| `condition_in`      | `tool_condition`           | null     |                    | One of: good, worn, damaged, lost |
+| `damage_note`       | `text`                     | null     |                    |                                   |
+| `damage_charge`     | `numeric(8,2)`             | NOT NULL | `0`                |                                   |
+| `deposit_refunded`  | `numeric(8,2)`             | null     |                    |                                   |
+| `checked_in_by`     | `bigint`                   | null     |                    | FK → app_user.id                  |
+| `deposit_method`    | `payment_method`           | null     |                    | One of: cash, upi, bank_transfer  |
+| `deposit_reference` | `text`                     | null     |                    |                                   |
+| `refund_method`     | `payment_method`           | null     |                    | One of: cash, upi, bank_transfer  |
+| `refund_reference`  | `text`                     | null     |                    |                                   |
 
 **Rules**
 
 | Name                                 | Kind  | Definition                                                                                                                                                                                                                                                 |
 | ------------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `damage_is_explained`                | Check | `CHECK (((damage_charge = (0)::numeric) OR ((damage_note IS NOT NULL) AND (length(TRIM(BOTH FROM damage_note)) > 0))))`                                                                                                                                    |
+| `deposit_is_paid`                    | Check | `CHECK (((deposit_amount > (0)::numeric) = (deposit_method IS NOT NULL)))`                                                                                                                                                                                 |
+| `deposit_upi_has_reference`          | Check | `CHECK (((deposit_method IS DISTINCT FROM 'upi'::payment_method) OR ((deposit_reference IS NOT NULL) AND (length(TRIM(BOTH FROM deposit_reference)) > 0))))`                                                                                               |
+| `refund_is_handed_back`              | Check | `CHECK (((COALESCE(deposit_refunded, (0)::numeric) > (0)::numeric) = (refund_method IS NOT NULL)))`                                                                                                                                                        |
+| `refund_upi_has_reference`           | Check | `CHECK (((refund_method IS DISTINCT FROM 'upi'::payment_method) OR ((refund_reference IS NOT NULL) AND (length(TRIM(BOTH FROM refund_reference)) > 0))))`                                                                                                  |
 | `refund_within_deposit`              | Check | `CHECK (((deposit_refunded IS NULL) OR ((deposit_refunded >= (0)::numeric) AND (deposit_refunded <= deposit_amount))))`                                                                                                                                    |
 | `return_is_complete`                 | Check | `CHECK ((((returned_at IS NULL) AND (condition_in IS NULL) AND (checked_in_by IS NULL) AND (deposit_refunded IS NULL)) OR ((returned_at IS NOT NULL) AND (condition_in IS NOT NULL) AND (checked_in_by IS NOT NULL) AND (deposit_refunded IS NOT NULL))))` |
 | `tool_checkout_check`                | Check | `CHECK ((due_back_at > checked_out_at))`                                                                                                                                                                                                                   |
@@ -744,6 +752,25 @@ One loan of a tool: condition out and back, due date, deposit and the late and d
 | `tool_checkout_farmer_idx`        | `USING btree (farmer_id)`                                  |
 | `tool_checkout_one_open_per_tool` | `UNIQUE USING btree (tool_id) WHERE (returned_at IS NULL)` |
 | `tool_checkout_open_idx`          | `USING btree (due_back_at) WHERE (returned_at IS NULL)`    |
+
+### tool_inspection
+
+One checklist item seen when a tool went out or came back: fine, or what was wrong with it.
+
+| Column             | Type               | Null     | Default | Notes                                                                |
+| ------------------ | ------------------ | -------- | ------- | -------------------------------------------------------------------- |
+| `tool_checkout_id` | `bigint`           | NOT NULL |         | FK → tool_checkout.id; PK (part)                                     |
+| `stage`            | `inspection_stage` | NOT NULL |         | PK (part); One of: out, in                                           |
+| `item`             | `tool_check_item`  | NOT NULL |         | PK (part); One of: body, blade_nozzle, tank_hose, accessories, clean |
+| `is_ok`            | `boolean`          | NOT NULL |         |                                                                      |
+| `note`             | `text`             | null     |         |                                                                      |
+
+**Rules**
+
+| Name                         | Kind  | Definition                                                                       |
+| ---------------------------- | ----- | -------------------------------------------------------------------------------- |
+| `problem_is_explained`       | Check | `CHECK ((is_ok OR ((note IS NOT NULL) AND (length(TRIM(BOTH FROM note)) > 0))))` |
+| `tool_inspection_note_check` | Check | `CHECK (((note IS NULL) OR (length(note) <= 200)))`                              |
 
 ## Maintenance and parts
 
@@ -1293,6 +1320,7 @@ A column of an enumerated type accepts only the listed values. The same values a
 | `equipment_condition`  | `new`, `good`, `fair`, `needs_repair`                                          |
 | `equipment_status`     | `pending`, `approved`, `rejected`                                              |
 | `expense_category`     | `loan_emi`, `insurance`, `salary`, `repair`, `other`                           |
+| `inspection_stage`     | `out`, `in`                                                                    |
 | `language_code`        | `hi`, `en`                                                                     |
 | `line_unit`            | `hour`, `acre`, `day`, `item`                                                  |
 | `machine_block_kind`   | `job`, `service`, `breakdown`                                                  |
@@ -1307,6 +1335,7 @@ A column of an enumerated type accepts only the listed values. The same values a
 | `request_channel`      | `call`, `missed_call`, `whatsapp_voice`, `walk_in`, `group`, `system_followup` |
 | `request_status`       | `new`, `called_back`, `booked`, `declined`                                     |
 | `subsidy_status`       | `draft`, `submitted`, `approved`, `received`, `rejected`                       |
+| `tool_check_item`      | `body`, `blade_nozzle`, `tank_hose`, `accessories`, `clean`                    |
 | `tool_condition`       | `good`, `worn`, `damaged`, `lost`                                              |
 | `tool_kind`            | `battery_sprayer`, `water_pump`                                                |
 | `user_role`            | `owner`, `staff`, `operator`, `partner`, `farmer`                              |

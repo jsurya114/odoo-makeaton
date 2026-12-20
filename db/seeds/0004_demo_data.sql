@@ -642,11 +642,12 @@ charged AS (
 )
 INSERT INTO tool_checkout (tool_id, farmer_id, checked_out_at, due_back_at, daily_rate, deposit_amount,
                            condition_out, checked_out_by, returned_at, condition_in, damage_note, damage_charge,
-                           deposit_refunded, checked_in_by)
+                           deposit_refunded, checked_in_by, deposit_method, refund_method)
 SELECT c.tool_id, c.farmer_id, c.checked_out_at, c.due_back_at,
        pg_temp.demo_rate('small_tools', c.farmer_id, c.checked_out_at::date), 1000, 'good',
        pg_temp.demo_user('9000000022'), c.returned_at, c.condition_in::tool_condition, c.damage_note,
-       c.damage_charge, greatest(1000 - c.late_days * 300 - c.damage_charge, 0), pg_temp.demo_user('9000000022')
+       c.damage_charge, greatest(1000 - c.late_days * 300 - c.damage_charge, 0), pg_temp.demo_user('9000000022'),
+       'cash', CASE WHEN 1000 - c.late_days * 300 - c.damage_charge > 0 THEN 'cash'::payment_method END
 FROM charged c
 ORDER BY c.checked_out_at, c.tool_id;
 
@@ -959,8 +960,8 @@ ORDER BY x.day_offset, x.at_time;
 -- Tools out now. SPR-07 (scene 5) was due back at the end of the day three days
 -- ago, so returning it today is 3 late days, ₹900. SPR-01 stays in for the checks.
 INSERT INTO tool_checkout (tool_id, farmer_id, checked_out_at, due_back_at, daily_rate, deposit_amount,
-                           condition_out, checked_out_by)
-SELECT t.id, f.id, x.checked_out_at, x.due_back_at, 300, 1000, t.condition, pg_temp.demo_user('9000000022')
+                           condition_out, checked_out_by, deposit_method)
+SELECT t.id, f.id, x.checked_out_at, x.due_back_at, 300, 1000, t.condition, pg_temp.demo_user('9000000022'), 'cash'
 FROM (
     SELECT 'SPR-07' AS code, '7000000002' AS farmer_phone,
            pg_temp.demo_at(pg_temp.demo_today() - 6, TIME '08:00') AS checked_out_at,
@@ -980,6 +981,24 @@ FROM (
 ) AS x
 JOIN tool t ON t.code = x.code
 JOIN farmer f ON f.phone = x.farmer_phone;
+
+-- The checklists (migration 0014). Every tool left in order; a tool that came back worn,
+-- damaged or lost failed the item its damage note names.
+INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok, note)
+SELECT tc.id, 'out', item, true, NULL
+FROM tool_checkout tc CROSS JOIN unnest(enum_range(NULL::tool_check_item)) AS item;
+
+INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok, note)
+SELECT tc.id, 'in', checked.item, checked.item IS DISTINCT FROM failed.item,
+       CASE WHEN checked.item = failed.item THEN tc.damage_note END
+FROM tool_checkout tc
+CROSS JOIN unnest(enum_range(NULL::tool_check_item)) AS checked (item)
+CROSS JOIN LATERAL (
+    SELECT CASE tc.condition_in WHEN 'lost'    THEN 'body'::tool_check_item
+                                WHEN 'damaged' THEN 'tank_hose'::tool_check_item
+                                WHEN 'worn'    THEN 'blade_nozzle'::tool_check_item END AS item
+) AS failed
+WHERE tc.returned_at IS NOT NULL;
 
 -- The outbox: what each farmer was told, in their language.
 INSERT INTO notification_outbox (channel, to_phone, template_code, language, body, dedupe_key, status, created_at, sent_at)

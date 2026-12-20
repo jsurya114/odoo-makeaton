@@ -2,12 +2,12 @@
 
 | Field             | Value                                                                                                                                                                                                                           |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Version           | 0.8                                                                                                                                                                                                                             |
+| Version           | 0.9                                                                                                                                                                                                                             |
 | Owner             | Database owner (Jasil M)                                                                                                                                                                                                        |
 | Last updated      | 20 December 2026                                                                                                                                                                                                                |
 | Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql), [`0007_dashboard_periods.sql`](../db/migrations/0007_dashboard_periods.sql), [`0008_job_card_photos.sql`](../db/migrations/0008_job_card_photos.sql), [`0009_machine_service_interval.sql`](../db/migrations/0009_machine_service_interval.sql), [`0010_partner_equipment.sql`](../db/migrations/0010_partner_equipment.sql), [`0011_farmer_accounts.sql`](../db/migrations/0011_farmer_accounts.sql), [`0012_payment_claims.sql`](../db/migrations/0012_payment_claims.sql), and [`0013_session_version.sql`](../db/migrations/0013_session_version.sql): 41 tables and 14 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 94 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql), [`0007_dashboard_periods.sql`](../db/migrations/0007_dashboard_periods.sql), [`0008_job_card_photos.sql`](../db/migrations/0008_job_card_photos.sql), [`0009_machine_service_interval.sql`](../db/migrations/0009_machine_service_interval.sql), [`0010_partner_equipment.sql`](../db/migrations/0010_partner_equipment.sql), [`0011_farmer_accounts.sql`](../db/migrations/0011_farmer_accounts.sql), [`0012_payment_claims.sql`](../db/migrations/0012_payment_claims.sql), [`0013_session_version.sql`](../db/migrations/0013_session_version.sql), and [`0014_tool_inspection.sql`](../db/migrations/0014_tool_inspection.sql): 42 tables and 14 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 103 check cases.
 
 This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
 
@@ -33,7 +33,7 @@ flowchart LR
 
 This diagram describes migrations `0001` to `0011`. Migrations `0003`, `0004`, `0006`, `0007`, and `0009` add no tables or foreign keys; see [Migration 0003](#migration-0003-service-hours-and-travel), [Migration 0005](#migration-0005-the-operator-in-the-field), and [Migration 0006](#migration-0006-edge-cases-from-the-field). The role change in [issue #25](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/25) is included.
 
-All 38 tables and all 73 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migrations for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
+All 39 tables and all 74 foreign-key constraints are shown. Table boxes contain primary keys, foreign keys, and selected identifying attributes. Read the migrations for the remaining columns, exact numeric precision, defaults, indexes, and checks. GitHub renders the Mermaid block below; use its diagram controls to enlarge it.
 
 ### Reading the diagram
 
@@ -197,6 +197,12 @@ erDiagram
         bigint booking_id FK
         bigint checked_out_by FK
         bigint checked_in_by FK
+    }
+    tool_inspection {
+        bigint tool_checkout_id PK, FK
+        inspection_stage stage PK
+        tool_check_item item PK
+        boolean is_ok
     }
     maintenance_event {
         bigint id PK
@@ -364,6 +370,7 @@ erDiagram
     invoice ||..o{ invoice_line : "invoice_id"
     job_card |o..o{ invoice_line : "job_card_id"
     tool_checkout |o..o{ invoice_line : "tool_checkout_id"
+    tool_checkout ||..o{ tool_inspection : "tool_checkout_id"
     farmer ||..o{ payment : "farmer_id"
     farmer ||..o{ payment_claim : "farmer_id"
     app_user |o..o{ payment_claim : "reviewed_by"
@@ -514,6 +521,19 @@ Update the diagram, relationship notes, and view list in the same change as each
 | `job_card.finished_field_photo_path` | Column (unchanged) | The card's first photo. `confirm_needs_evidence` still reads it, so a farmer cannot confirm a job with no photo.                                                                       |
 
 **Rule for the job-cards module:** a card holds at most 10 photos (`MAX_JOB_PHOTOS`). The API checks the count in the same transaction that inserts the row, with the card locked, so two uploads at once cannot pass the limit.
+
+## Migration 0014: inspecting a tool both ways, and the deposit money
+
+[`0014_tool_inspection.sql`](../db/migrations/0014_tool_inspection.sql) covers [issue #89](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/89). Staff take the deposit (₹1000 for small tools) when a tool goes out, check it item by item both ways, and hand back what the deposit leaves after late days and damage. `tool_checkout_settlement` is unchanged; it still works out the refund and the shortfall.
+
+| Object                                               | Kind    | What it holds                                                                                                                                            |
+| ---------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `inspection_stage`, `tool_check_item`                | Enums   | `out` or `in`; and the fixed checklist: `body`, `blade_nozzle`, `tank_hose`, `accessories`, `clean`.                                                     |
+| `tool_checkout.deposit_method`, `.deposit_reference` | Columns | How the deposit was paid. `deposit_is_paid`: a method exactly when the deposit is above 0. `deposit_upi_has_reference`: UPI needs a reference.           |
+| `tool_checkout.refund_method`, `.refund_reference`   | Columns | How the refund was handed back. `refund_is_handed_back`: a method exactly when the refund is above 0. `refund_upi_has_reference`: UPI needs a reference. |
+| `tool_inspection`                                    | Table   | One row per checkout, stage and item (the primary key, so no item twice). `problem_is_explained`: a failed item needs a note.                            |
+
+Rows made before the migration are marked as paid and refunded in cash. **Rule for the tools module:** the checklist, the deposit or refund method, the bill and an `audit_log` row are written in the same transaction as the check-out or the return, and the API refuses a checklist that misses an item.
 
 ## Migration 0013: sessions that can be ended
 
