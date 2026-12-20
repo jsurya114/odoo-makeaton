@@ -6,7 +6,7 @@
 | Last updated | 19 December 2026 |
 | Related documents | [Engineering standards §6–§8](engineering-standards.md#6-backend-and-api) · [Documentation rules §5](documentation-rules.md#5-api-documentation-format) |
 
-Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and `GET /health` needs the auth cookie.
+Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login`, `POST /auth/refresh` and `GET /health` needs the auth cookie.
 
 ## Conventions
 
@@ -22,6 +22,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | ------ | ------------------------------------- | ------------------------------ | ------------ |
 | GET    | `/health`                             | none                           | none         |
 | POST   | `/auth/login`                         | none                           | none         |
+| POST   | `/auth/refresh`                       | none (refresh cookie)          | none         |
 | POST   | `/auth/logout`                        | none                           | none         |
 | GET    | `/auth/me`                            | any signed-in user             | none         |
 | POST   | `/auth/farmer-signup`                 | none                           | PS-1         |
@@ -112,14 +113,18 @@ Staff sign in with a password and operators with a PIN; both use the phone numbe
 Request: `{ "phone": "9876543210", "secret": "…" }`. `phone` is 10 digits starting with 6 to 9. `secret` is 4 to 72 characters.
 
 | Result | Meaning |
-| `200 { id, fullName, role }` | Sets an httpOnly, `SameSite=Lax` cookie valid for 12 hours (`Secure` in production). The token holds only the user id; the role is read from the database on every request. |
+| `200 { id, fullName, role }` | Sets two httpOnly, `SameSite=Lax` cookies (`Secure` in production): `dharti_session`, the access token, valid for 15 minutes, and `dharti_refresh`, the refresh token, valid for 7 days and sent only to `/api/auth/*`. Each token holds only the user id and session version; the role is read from the database on every request. |
 | `400` `VALIDATION` | Malformed phone or missing secret; `fields` names each one. |
 | `401` `BAD_LOGIN` | Wrong secret, unknown phone and inactive user all return the same message and take the same time, so the answer never says which was wrong. |
 | `429` `TOO_MANY_TRIES` | More than 5 tries for one phone and address, or more than 20 for one phone from any address, in 15 minutes. A try is counted when it starts, so requests sent at once cannot all pass. `Retry-After` gives the wait in seconds. A correct sign-in clears the address count and gives back the phone's try. |
 
+### POST /auth/refresh
+
+Called by the web app when a request answers `401` because the access token has ended. It needs no body: the browser sends the refresh cookie. Returns `204` and sets a new access token and a new refresh token, so someone who keeps working stays signed in and someone idle for 7 days does not. The user is read from the database, so a deactivated user, or one whose session version was raised, gets `401` and must sign in again. A refresh token cannot open any other route, and an access token cannot refresh.
+
 ### POST /auth/logout
 
-Clears the cookie. Returns `204`.
+Clears both cookies. Returns `204`.
 
 ### GET /auth/me
 

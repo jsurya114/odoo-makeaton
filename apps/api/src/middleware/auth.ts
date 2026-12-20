@@ -1,5 +1,6 @@
-// Reads the JWT from an httpOnly cookie, loads the user from the database on every request and enforces roles.
-// The token carries only the user id and their session version. Role and active state come from the database row, so
+// Reads the access JWT from an httpOnly cookie, loads the user from the database on every request and enforces roles.
+// Two tokens: a short access token that every request carries, and a longer refresh token that is sent only to
+// /api/auth/refresh to get a new pair. Each carries only the user id and their session version. Role and active state come from the database row, so
 // a role change or a deactivation applies at once, and raising the version ends every session signed before it (engineering standards section 12). Login itself is added with issue #7's auth module.
 
 import type { Request, RequestHandler } from 'express';
@@ -25,6 +26,12 @@ export type UserLoader = (
 const FIRST_SESSION = 1;
 
 export const AUTH_COOKIE = 'dharti_session';
+export const REFRESH_COOKIE = 'dharti_refresh';
+/** Minutes and days a token lives. The access token is short because it cannot be taken back before it ends. */
+export const ACCESS_MINUTES = 15;
+export const REFRESH_DAYS = 7;
+
+type TokenKind = 'access' | 'refresh';
 
 declare module 'express-serve-static-core' {
   interface Request {
@@ -46,10 +53,21 @@ export function createUserLoader(db: Kysely<Database>): UserLoader {
   };
 }
 
-function readToken(req: Request, secret: string): { id: number; sessionVersion: number } | null {
-  const token = (req.cookies as Record<string, string> | undefined)?.[AUTH_COOKIE];
+/** Reads one of the two cookies. A token of the other kind is refused, so a refresh token cannot open the API. */
+export function readToken(
+  req: Request,
+  secret: string,
+  kind: TokenKind = 'access',
+): { id: number; sessionVersion: number } | null {
+  const cookie = kind === 'access' ? AUTH_COOKIE : REFRESH_COOKIE;
+  const token = (req.cookies as Record<string, string> | undefined)?.[cookie];
   if (!token) return null;
-  const payload = jwt.verify(token, secret, { algorithms: ['HS256'] }) as { sub?: string; ver?: number };
+  const payload = jwt.verify(token, secret, { algorithms: ['HS256'] }) as {
+    sub?: string;
+    ver?: number;
+    typ?: string;
+  };
+  if (payload.typ !== kind) return null;
   const id = Number(payload.sub);
   const sessionVersion = Number(payload.ver);
   return Number.isInteger(id) && id > 0 && Number.isInteger(sessionVersion) ? { id, sessionVersion } : null;
@@ -82,10 +100,18 @@ export function requireRole(...roles: UserRole[]): RequestHandler {
   };
 }
 
-export function signSession(userId: number, secret: string, sessionVersion = FIRST_SESSION): string {
-  return jwt.sign({ ver: sessionVersion }, secret, {
+function sign(kind: TokenKind, userId: number, secret: string, sessionVersion: number): string {
+  return jwt.sign({ ver: sessionVersion, typ: kind }, secret, {
     subject: String(userId),
-    expiresIn: '12h',
+    expiresIn: kind === 'access' ? `${ACCESS_MINUTES}m` : `${REFRESH_DAYS}d`,
     algorithm: 'HS256',
   });
+}
+
+export function signSession(userId: number, secret: string, sessionVersion = FIRST_SESSION): string {
+  return sign('access', userId, secret, sessionVersion);
+}
+
+export function signRefresh(userId: number, secret: string, sessionVersion = FIRST_SESSION): string {
+  return sign('refresh', userId, secret, sessionVersion);
 }

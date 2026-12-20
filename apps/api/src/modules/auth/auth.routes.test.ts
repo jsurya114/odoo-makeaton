@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.ts';
 import { createRateLimiter } from '../../lib/rate-limit.ts';
 import { createEventHub } from '../../lib/sse.ts';
-import { AUTH_COOKIE } from '../../middleware/auth.ts';
+import jwt from 'jsonwebtoken';
+import { AUTH_COOKIE, REFRESH_COOKIE, signRefresh, signSession } from '../../middleware/auth.ts';
 import type { LoginUser } from './auth.queries.ts';
 
 const secret = 'test-secret-with-enough-length-32chars';
@@ -130,6 +131,81 @@ describe('POST /api/auth/login', () => {
     const res = await login(build(), '123', 'correct-pin');
     expect(res.status).toBe(400);
     expect(res.body.fields.phone).toBeDefined();
+  });
+});
+
+/** The name=value part of each cookie a response sets. */
+const cookiesOf = (res: request.Response) =>
+  Object.fromEntries(
+    (res.headers['set-cookie'] as unknown as string[]).map((line) => {
+      const [pair = ''] = line.split(';');
+      const at = pair.indexOf('=');
+      return [pair.slice(0, at), pair.slice(at + 1)];
+    }),
+  );
+
+describe('access and refresh tokens', () => {
+  it('sign-in sets a short access cookie and a refresh cookie kept to the auth routes', async () => {
+    const res = await login(build(), '9876543210', 'correct-pin');
+    const lines = res.headers['set-cookie'] as unknown as string[];
+    const access = lines.find((line) => line.startsWith(`${AUTH_COOKIE}=`))!;
+    const refresh = lines.find((line) => line.startsWith(`${REFRESH_COOKIE}=`))!;
+    expect(access).toContain('Max-Age=900');
+    expect(refresh).toContain('Path=/api/auth');
+    expect(refresh).toContain('HttpOnly');
+    const cookies = cookiesOf(res);
+    const exp = (token: string) =>
+      (jwt.decode(token) as { exp: number; iat: number }).exp - (jwt.decode(token) as { iat: number }).iat;
+    expect(exp(cookies[AUTH_COOKIE]!)).toBe(15 * 60);
+    expect(exp(cookies[REFRESH_COOKIE]!)).toBe(7 * 24 * 60 * 60);
+  });
+
+  it('refresh gives a new pair without the access token, which has ended', async () => {
+    const app = build();
+    const refresh = signRefresh(1, secret);
+    const res = await request(app).post('/api/auth/refresh').set('Cookie', `${REFRESH_COOKIE}=${refresh}`);
+    expect(res.status).toBe(204);
+    const cookies = cookiesOf(res);
+    const me = await request(app).get('/api/auth/me').set('Cookie', `${AUTH_COOKIE}=${cookies[AUTH_COOKIE]}`);
+    expect(me.body).toEqual({ id: 1, role: 'owner' });
+    expect(cookies[REFRESH_COOKIE]).toBeTruthy();
+  });
+
+  it('refuses refresh with no cookie, a bad token, an expired token or a deactivated user', async () => {
+    const app = build();
+    const expired = jwt.sign({ ver: 1, typ: 'refresh' }, secret, { subject: '1', expiresIn: -10 });
+    const forged = signRefresh(1, 'another-secret-with-enough-length-32c');
+    for (const cookie of [
+      undefined,
+      `${REFRESH_COOKIE}=junk`,
+      `${REFRESH_COOKIE}=${expired}`,
+      `${REFRESH_COOKIE}=${forged}`,
+      `${REFRESH_COOKIE}=${signRefresh(2, secret)}`,
+    ]) {
+      const req = request(app).post('/api/auth/refresh');
+      const res = await (cookie ? req.set('Cookie', cookie) : req);
+      expect(res.status).toBe(401);
+      expect(res.headers['set-cookie']).toBeUndefined();
+    }
+  });
+
+  it('keeps the two kinds apart: a refresh token cannot open the API, an access token cannot refresh', async () => {
+    const app = build();
+    const asAccess = await request(app)
+      .get('/api/auth/me')
+      .set('Cookie', `${AUTH_COOKIE}=${signRefresh(1, secret)}`);
+    expect(asAccess.status).toBe(401);
+    const asRefresh = await request(app)
+      .post('/api/auth/refresh')
+      .set('Cookie', `${REFRESH_COOKIE}=${signSession(1, secret)}`);
+    expect(asRefresh.status).toBe(401);
+  });
+
+  it('logout clears both cookies', async () => {
+    const res = await request(build()).post('/api/auth/logout');
+    const lines = String(res.headers['set-cookie']);
+    expect(lines).toContain(`${AUTH_COOKIE}=;`);
+    expect(lines).toContain(`${REFRESH_COOKIE}=;`);
   });
 });
 

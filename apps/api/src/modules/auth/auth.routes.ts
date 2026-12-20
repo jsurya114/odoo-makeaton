@@ -1,10 +1,20 @@
-// POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me. HTTP only: the rules live in auth.service.ts.
+// POST /api/auth/login, POST /api/auth/refresh, POST /api/auth/logout, GET /api/auth/me. HTTP only: the rules live in auth.service.ts.
 
 import { Router, type Response } from 'express';
 import { loginSchema, type LoginInput } from '@dharti/shared';
 import { HttpError } from '../../lib/http-error.ts';
 import type { RateLimiter } from '../../lib/rate-limit.ts';
-import { AUTH_COOKIE, requireAuth, signSession, type UserLoader } from '../../middleware/auth.ts';
+import {
+  ACCESS_MINUTES,
+  AUTH_COOKIE,
+  REFRESH_COOKIE,
+  REFRESH_DAYS,
+  readToken,
+  requireAuth,
+  signRefresh,
+  signSession,
+  type UserLoader,
+} from '../../middleware/auth.ts';
 import { validate } from '../../middleware/validate.ts';
 import type { UserFinder } from './auth.queries.ts';
 import { authenticate } from './auth.service.ts';
@@ -20,9 +30,12 @@ export interface AuthRouterOptions {
   secureCookie: boolean;
 }
 
-const COOKIE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+const ACCESS_MAX_AGE_MS = ACCESS_MINUTES * 60 * 1000;
+const REFRESH_MAX_AGE_MS = REFRESH_DAYS * 24 * 60 * 60 * 1000;
+/** The refresh cookie travels only to the auth routes, so ordinary requests never carry it. */
+const REFRESH_PATH = '/api/auth';
 
-/** Signs the user in on this browser. Used by sign-in and by a partner's sign-up. */
+/** Gives this browser a new access token and refresh token. Used by sign-in, refresh and a partner's sign-up. */
 export function startSession(
   res: Response,
   userId: number,
@@ -30,11 +43,15 @@ export function startSession(
   secureCookie: boolean,
   sessionVersion?: number,
 ): void {
+  const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookie } as const;
   res.cookie(AUTH_COOKIE, signSession(userId, secret, sessionVersion), {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: secureCookie,
-    maxAge: COOKIE_MAX_AGE_MS,
+    ...cookie,
+    maxAge: ACCESS_MAX_AGE_MS,
+  });
+  res.cookie(REFRESH_COOKIE, signRefresh(userId, secret, sessionVersion), {
+    ...cookie,
+    path: REFRESH_PATH,
+    maxAge: REFRESH_MAX_AGE_MS,
   });
 }
 
@@ -74,8 +91,26 @@ export function authRouter(options: AuthRouterOptions): Router {
     res.json({ id: user.id, fullName: user.fullName, role: user.role });
   });
 
+  // The browser calls this when the access token has ended. A new pair is issued each time, so someone who keeps
+  // working never has to sign in again, while a person who stops for REFRESH_DAYS must. The user is read from the
+  // database, so a deactivated user or one whose sessions were ended is refused here.
+  router.post('/auth/refresh', async (req, res) => {
+    let token: ReturnType<typeof readToken> = null;
+    try {
+      token = readToken(req, secret, 'refresh');
+    } catch {
+      // An expired or altered token is the same as none.
+    }
+    const user = token ? await loadUser(token.id, token.sessionVersion) : undefined;
+    if (!token || !user || !user.isActive) throw new HttpError(401, 'Please sign in again');
+    startSession(res, user.id, secret, secureCookie, token.sessionVersion);
+    res.status(204).end();
+  });
+
   router.post('/auth/logout', (_req, res) => {
-    res.clearCookie(AUTH_COOKIE, { httpOnly: true, sameSite: 'lax', secure: secureCookie });
+    const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookie } as const;
+    res.clearCookie(AUTH_COOKIE, cookie);
+    res.clearCookie(REFRESH_COOKIE, { ...cookie, path: REFRESH_PATH });
     res.status(204).end();
   });
 

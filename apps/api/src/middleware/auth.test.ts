@@ -61,7 +61,10 @@ describe('auth', () => {
   });
 
   it('applies a role change at once, whatever the token says', async () => {
-    const forged = jwt.sign({ role: 'owner', ver: 1 }, secret, { subject: '2', algorithm: 'HS256' });
+    const forged = jwt.sign({ role: 'owner', ver: 1, typ: 'access' }, secret, {
+      subject: '2',
+      algorithm: 'HS256',
+    });
     const res = await request(app()).get('/owner').set('Cookie', `${AUTH_COOKIE}=${forged}`);
     expect(res.status).toBe(403); // user 2 is an operator in the database
   });
@@ -70,8 +73,11 @@ describe('auth', () => {
     const get = (token: string) => request(app()).get('/owner').set('Cookie', `${AUTH_COOKIE}=${token}`);
     expect((await get(signSession(5, secret, 2))).status).toBe(200);
     expect((await get(signSession(5, secret, 1))).status).toBe(401);
-    const unversioned = jwt.sign({}, secret, { subject: '1', algorithm: 'HS256' });
+    const unversioned = jwt.sign({ typ: 'access' }, secret, { subject: '1', algorithm: 'HS256' });
     expect((await get(unversioned)).status).toBe(401);
+    // A token with no kind, such as one signed before refresh tokens existed, is refused too.
+    const untyped = jwt.sign({ ver: 1 }, secret, { subject: '1', algorithm: 'HS256' });
+    expect((await get(untyped)).status).toBe(401);
   });
 
   it('refuses a token signed with another secret', async () => {

@@ -1,4 +1,6 @@
-// Centralizes same-origin API calls and the repository's error response shape.
+// Centralizes same-origin API calls and the repository's error response shape. The access token lasts minutes, so a
+// request that answers 401 asks /auth/refresh for a new one and is sent once more; only if that fails does the
+// caller see the 401 and the app goes to the sign-in page.
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string | undefined;
@@ -13,6 +15,30 @@ export class ApiError extends Error {
   }
 }
 
+/** Paths that must not trigger a refresh: a wrong sign-in is a real 401, and refresh itself cannot refresh. */
+const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout'];
+
+let refreshing: Promise<boolean> | null = null;
+
+/** Asks for a new access token. Calls made together share one request, and the answer says whether it worked. */
+export function refreshSession(): Promise<boolean> {
+  refreshing ??= fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
+    .then((response) => response.ok)
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
+/** fetch for the API: sends the cookies, and on a 401 refreshes the session and sends the same request again. */
+async function call(path: string, init: RequestInit = {}): Promise<Response> {
+  const send = () => fetch(`/api${path}`, { ...init, credentials: 'include' });
+  const response = await send();
+  if (response.status !== 401 || NO_REFRESH.includes(path)) return response;
+  return (await refreshSession()) ? send() : response;
+}
+
 export function postJson<TResponse>(path: string, body: unknown): Promise<TResponse> {
   return sendJson('POST', path, body);
 }
@@ -24,7 +50,7 @@ export function patchJson<TResponse>(path: string, body: unknown): Promise<TResp
 
 /** Deletes a record. The server answers 204 with nothing to read. */
 export async function deleteRequest(path: string): Promise<void> {
-  const response = await fetch(`/api${path}`, { method: 'DELETE', credentials: 'include' });
+  const response = await call(path, { method: 'DELETE' });
   if (!response.ok) throw await readApiError(response);
 }
 
@@ -33,9 +59,8 @@ async function sendJson<TResponse>(
   path: string,
   body: unknown,
 ): Promise<TResponse> {
-  const response = await fetch(`/api${path}`, {
+  const response = await call(path, {
     method,
-    credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
@@ -48,13 +73,13 @@ async function sendJson<TResponse>(
 
 /** Sends a file as multipart form data. The browser sets the boundary, so no Content-Type header is given. */
 export async function postForm<TResponse>(path: string, form: FormData): Promise<TResponse> {
-  const response = await fetch(`/api${path}`, { method: 'POST', credentials: 'include', body: form });
+  const response = await call(path, { method: 'POST', body: form });
   if (!response.ok) throw await readApiError(response);
   return (await response.json()) as TResponse;
 }
 
 export async function getJson<TResponse>(path: string, signal?: AbortSignal): Promise<TResponse> {
-  const response = await fetch(`/api${path}`, { credentials: 'include', ...(signal ? { signal } : {}) });
+  const response = await call(path, signal ? { signal } : {});
   if (!response.ok) throw await readApiError(response);
   return (await response.json()) as TResponse;
 }
