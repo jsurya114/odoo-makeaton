@@ -280,7 +280,7 @@ SELECT pg_temp.expect_error('A mistyped end reading (12450 for a 3-hour job) is 
     FROM booking b, machine m, app_user u
     WHERE b.queued_at = '2026-06-18 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' LIMIT 1 $q$, '23514');
 
-SELECT pg_temp.expect_ok('A card read from the machine's meter (3 hours) moves the record up by those 3 hours', $q$
+SELECT pg_temp.expect_ok('A card read from the machine meter (3 hours) moves the record up by those 3 hours', $q$
     DO $do$
     DECLARE before numeric; after numeric;
     BEGIN
@@ -344,7 +344,7 @@ SELECT pg_temp.expect_ok('Hours worked are taken off once per booking, not once 
              (VALUES ('2026-07-01 06:00+05:30'::timestamptz), ('2026-07-01 10:00+05:30'::timestamptz)) d(s)
         WHERE m.code = 'TR-06';
         INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
-        SELECT v_booking, m.id, u.id, '2026-07-01 06:00+05:30', '2026-07-01 09:00+05:30', 0, 3
+        SELECT v_booking, m.id, u.id, '2026-07-01 06:00+05:30', '2026-07-01 09:00+05:30', m.engine_hours, m.engine_hours + 3
         FROM machine m, app_user u WHERE m.code = 'TR-06' AND u.phone = '9000000002';
         planned := machine_planned_engine_hours((SELECT id FROM machine WHERE code = 'TR-06'));
         IF planned <> 3 THEN RAISE EXCEPTION 'planned % hours, expected 3 (6 booked minus 3 worked)', planned; END IF;
