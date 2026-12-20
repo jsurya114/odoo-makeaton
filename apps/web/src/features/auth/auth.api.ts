@@ -21,11 +21,6 @@ async function createSession(credentials: LoginInput) {
   return { user };
 }
 
-async function createFarmerAccount(input: FarmerSignupInput) {
-  const user = await postJson<AuthUser>('/auth/farmer-signup', input);
-  return { user };
-}
-
 async function createPartner(input: PartnerSignupInput) {
   const user = await postJson<AuthUser>('/auth/register', input);
   return { user };
@@ -58,10 +53,11 @@ export function useLogin() {
   return useMutation({ mutationFn: createSession, onSuccess: startSession });
 }
 
-/** A new farmer signs up and is signed in at once. */
+/** A new farmer asks for a login. Nobody is signed in: the office calls the number first. */
 export function useFarmerSignUp() {
-  const startSession = useStartSession();
-  return useMutation({ mutationFn: createFarmerAccount, onSuccess: startSession });
+  return useMutation({
+    mutationFn: (input: FarmerSignupInput) => postJson<void>('/auth/farmer-signup', input),
+  });
 }
 
 /** A partner signs up and is signed in at once. */

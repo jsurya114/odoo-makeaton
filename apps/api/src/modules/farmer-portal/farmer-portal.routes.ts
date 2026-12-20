@@ -1,7 +1,7 @@
 // Farmer portal routes. HTTP only: the rules live in farmer-portal.service.ts.
-//   POST /api/auth/farmer-signup     anyone: a new farmer signs up and is signed in
+//   POST /api/auth/farmer-signup     anyone: a new farmer asks for a login
 //   /api/my/...                      the signed-in farmer's own khata, fields and bookings
-//   /api/farmers/:id/access          owner and staff: give a known farmer a login or a new PIN
+//   /api/farmers/:id/access          owner and staff: give a farmer a login or a new PIN
 
 import { Router, type RequestHandler } from 'express';
 import {
@@ -22,28 +22,26 @@ import type { RateLimiter } from '../../lib/rate-limit.ts';
 import { requireRole } from '../../middleware/auth.ts';
 import { noStore } from '../../middleware/no-store.ts';
 import { validate } from '../../middleware/validate.ts';
-import { startSession, tooManyTries } from '../auth/auth.routes.ts';
+import { tooManyTries } from '../auth/auth.routes.ts';
 import type { FarmerPortalService } from './farmer-portal.service.ts';
 
 export interface FarmerPortalRouterOptions {
   service: FarmerPortalService;
   authenticate: RequestHandler;
-  secret: string;
-  secureCookie: boolean;
   /** Limits sign-ups per address, so one address cannot fill the database with accounts. */
   signupLimiter: RateLimiter;
 }
 
 export function farmerPortalRouter(options: FarmerPortalRouterOptions): Router {
-  const { service, authenticate, secret, secureCookie, signupLimiter } = options;
+  const { service, authenticate, signupLimiter } = options;
   const router = Router();
 
   router.post('/auth/farmer-signup', validate(farmerSignupSchema), async (req, res) => {
     const wait = signupLimiter.attempt(req.ip ?? '');
     if (wait > 0) tooManyTries(res, wait);
-    const user = await service.signUp(req.validated?.body as FarmerSignupInput);
-    startSession(res, user.id, secret, secureCookie);
-    res.status(201).json(user);
+    await service.signUp(req.validated?.body as FarmerSignupInput);
+    // No session: the phone number is not checked until the office calls it.
+    res.status(202).json({ status: 'waiting' });
   });
 
   // A khata is personal and changes with every bill, so nothing here is kept by a browser or a proxy.

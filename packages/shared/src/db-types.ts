@@ -86,6 +86,7 @@ export interface AppUser {
   password_hash: string;
   phone: string;
   role: UserRole;
+  session_version: Generated<number>;
 }
 
 export interface AuditLog {

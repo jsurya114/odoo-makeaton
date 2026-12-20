@@ -16,7 +16,13 @@ import type {
 import { getJson, postJson } from '../../lib/api-client';
 import { toQueryString } from '../../lib/query-string';
 
-export type FarmerFilters = { q?: string; villageId?: number; sort: 'name' | 'newest'; page: number };
+export type FarmerFilters = {
+  q?: string;
+  villageId?: number;
+  login?: 'waiting';
+  sort: 'name' | 'newest';
+  page: number;
+};
 
 export const FARMERS_PAGE_SIZE = 20;
 /** Enough to show every field of one farmer in a choice list. */
@@ -137,6 +143,11 @@ export function useGiveFarmerAccess(farmerId: number) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: FarmerAccessInput) => postJson<FarmerAccess>(`/farmers/${farmerId}/access`, input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: farmerKeys.access(farmerId) }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: farmerKeys.access(farmerId) }),
+        // The farmer leaves the list of sign-ups to call.
+        queryClient.invalidateQueries({ queryKey: farmerKeys.lists() }),
+      ]),
   });
 }

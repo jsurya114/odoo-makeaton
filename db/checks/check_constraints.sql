@@ -612,6 +612,13 @@ SELECT pg_temp.expect_error('A rejected payment claim needs a reason',
     $$UPDATE payment_claim SET status = 'rejected', reviewed_at = now(),
         reviewed_by = (SELECT min(id) FROM app_user) WHERE reference = 'CHECKREF0001'$$, '23514');
 
+-- ---------- Migration 0013: sessions that can be ended ----------
+INSERT INTO check_result
+SELECT 'A new user starts at session version 1', session_version = 1, 'version ' || session_version
+FROM app_user WHERE phone = '9000000081';
+SELECT pg_temp.expect_error('A session version never goes below 1',
+    $$UPDATE app_user SET session_version = 0 WHERE phone = '9000000081'$$, '23514');
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='

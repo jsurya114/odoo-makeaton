@@ -128,15 +128,15 @@ Events come from PostgreSQL `LISTEN/NOTIFY` on the channel `dharti_events`, so e
 
 A farmer signs in on the same login page with their phone number and a PIN of at least 6 characters. The farmer always comes from the login, never from the request, so there is no farmer id in these routes. Nothing is cached.
 
-**`POST /auth/farmer-signup`** with `{ fullName, phone, villageId, preferredLanguage?, pin }` saves a new farmer with a login, sets the session cookie and returns `201 { id, fullName, role }`. A phone number that already has a khata gives `409 KNOWN_FARMER` on `phone`: we cannot check who holds the phone, so only the office gives that farmer a PIN. At most 5 tries an hour from one address, then `429`.
+**`POST /auth/farmer-signup`** with `{ fullName, phone, villageId, preferredLanguage?, }` saves a new farmer with a closed login and returns `202 { status: "waiting" }`. There is no session and no PIN: we cannot check who holds the phone, so the login opens only when the office has called the number and given a PIN. A phone number that already has a khata, or already asked, gives `409 KNOWN_FARMER` on `phone`. At most 5 tries an hour from one address, then `429`.
 
-**`GET /farmers/:id/access`** (owner, staff) returns `{ hasLogin, since }`. **`POST /farmers/:id/access`** with `{ pin }` gives the farmer a login, or a new PIN when they have one, and writes it to the audit log. The PIN is stored hashed and never returned.
+**`GET /farmers/:id/access`** (owner, staff) returns `{ status, since }`: `none`, `waiting` (signed up, nobody has called yet) or `active`. **`POST /farmers/:id/access`** with `{ pin }` gives the farmer a login, opens one they asked for, or sets a new PIN, and writes it to the audit log. Every session the farmer had ends at once, so the old PIN's holder gets `401`. The PIN is stored hashed and never returned.
 
 **`GET /my`** returns the farmer's own profile in the shape of `GET /farmers/:id`; **`GET`** and **`POST /my/fields`** work like `/farmers/:id/fields`.
 
 **`GET /my/bookings?page=&pageSize=`** returns an offset page of the farmer's bookings, the ones waiting for their answer first, then the newest: `{ id, stage, serviceName, serviceNameHi, billingUnit, quotedRate, estimatedQuantity, preferredDate, fieldLabel, areaAcres, queuePosition, startsAt, endsAt, machineCodes, operatorName, operatorPhone, jobCardId, cancelReason }`. `stage` is `queued`, `scheduled`, `working`, `to_confirm`, `disputed`, `confirmed` or `cancelled`. **`GET /my/bookings/:id`** returns one of them, or `404` for another farmer's.
 
-**`POST /my/bookings`** with `{ serviceId, fieldId, preferredDate, estimatedQuantity, crop? }` joins the fair queue and returns `201` with the booking. The rate, season and field rules are those of `POST /bookings`. A day that has passed gives `400 PAST_DATE`; a sixth waiting booking gives `409 TOO_MANY_WAITING`.
+**`POST /my/bookings`** with `{ serviceId, fieldId, preferredDate, estimatedQuantity, crop? }` joins the fair queue and returns `201` with the booking. The rate, season and field rules are those of `POST /bookings`. A day that has passed gives `400 PAST_DATE`; a sixth waiting booking gives `409 TOO_MANY_WAITING`, counted inside the booking transaction so two requests at once cannot both pass. The office has no such limit.
 
 The farmer opens the finished work at `GET /job-cards/:id` with its photos, and answers with `POST /job-cards/:id/confirm` or `/dispute`. Another farmer's card is `404`.
 
@@ -204,7 +204,7 @@ Creating a booking sends `schedule.changed` (scheduled) or `queue.changed` (queu
 
 Every farmers response sends `Cache-Control: no-store`, because it holds phone numbers and balances. Operators and partners get `403`.
 
-**`GET /farmers?q=&villageId=&sort=&page=&pageSize=`** returns an offset page of `{ id, fullName, phone, villageId, villageName, villageNameHi }`. `q` (at least 2 characters) matches the name or village anywhere in the text, and the phone from its start, so "9811" finds the number. `sort` is `name` (default) or `newest`; ties are broken by id, so pages never skip or repeat a farmer.
+**`GET /farmers?q=&villageId=&login=&sort=&page=&pageSize=`** returns an offset page of `{ id, fullName, phone, villageId, villageName, villageNameHi }`. `q` (at least 2 characters) matches the name or village anywhere in the text, and the phone from its start, so "9811" finds the number. `login=waiting` keeps only farmers who signed up and wait for the office to call. `sort` is `name` (default) or `newest`; ties are broken by id, so pages never skip or repeat a farmer.
 
 **`POST /farmers`** with `{ fullName, phone, villageId, farmerGroupId?, preferredLanguage? }` returns `201` and the new farmer's profile. An existing phone number gives `409 PHONE_TAKEN` on `phone`; an unknown village gives `400 BAD_VILLAGE` on `villageId`.
 
@@ -454,7 +454,7 @@ After the office bills a confirmed job, the farmer sees the bill, pays in their 
 
 **`GET /my/invoices/:id`** (farmer) returns `{ id, invoiceNo, issuedOn, dueOn, total, lines }`. Another farmer's bill, or a void one, is `404`. The job card gives the farmer its `invoiceId`.
 
-**`GET /my/payments/due`** (farmer) returns `{ balanceDue, pending, payable }` as decimal strings: the khata balance, what waits for the office, and what is left to pay.
+**`GET /my/payments/due`** (farmer) returns `{ balanceDue, pending, payable }` as decimal strings: the khata balance, what waits for the office, and what is left to pay. A report whose transfer the office has already recorded for this farmer is not in `pending`, because the khata counts it.
 
 **`GET /my/payments?status=&page=&pageSize=`** (farmer) returns an offset page of the farmer's own reports, newest first: `{ id, farmerId, farmerName, farmerPhone, amount, reference, status, submittedAt, reviewedAt, reviewedByName, rejectReason }`. `status` is `pending`, `accepted` or `rejected`.
 
@@ -462,7 +462,7 @@ After the office bills a confirmed job, the farmer sees the bill, pays in their 
 
 **`GET /payment-claims?status=&page=&pageSize=`** (owner, staff) returns an offset page of every farmer's reports; pending ones come oldest first.
 
-**`POST /payment-claims/:id/accept`** (owner, staff) adds one UPI payment to the khata and marks the report accepted, in one transaction, and publishes `payment.recorded`. If the office already recorded that reference by hand, it answers `409 REFERENCE_USED` and adds nothing. **`POST /payment-claims/:id/reject`** with `{ reason }` (5 to 300 characters, shown to the farmer) leaves the khata as it was. A report that was already checked gives `409 ALREADY_REVIEWED`. Both are written to the audit log, and every change publishes `payment-claim.changed`.
+**`POST /payment-claims/:id/accept`** (owner, staff) adds one UPI payment to the khata and marks the report accepted, in one transaction, and publishes `payment.recorded`. If the office already recorded that transfer by hand, with the same farmer and amount, the report is linked to that payment and nothing is added. If the amount or the farmer differs, it answers `409 RECORDED_DIFFERENTLY`, which says what is recorded, and the report stays pending to be rejected. **`POST /payment-claims/:id/reject`** with `{ reason }` (5 to 300 characters, shown to the farmer) leaves the khata as it was. A report that was already checked gives `409 ALREADY_REVIEWED`. Both are written to the audit log, and every change publishes `payment-claim.changed`.
 
 ### GET /khata
 

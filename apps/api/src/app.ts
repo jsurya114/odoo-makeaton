@@ -120,8 +120,6 @@ export function createApp(deps?: AppDeps): Express {
         farmerPortalRouter({
           ...deps.farmerPortal,
           authenticate,
-          secret: deps.secret,
-          secureCookie: deps.secureCookie,
         }),
       );
     if (deps.paymentClaims) app.use('/api', paymentClaimsRouter(deps.paymentClaims, authenticate));

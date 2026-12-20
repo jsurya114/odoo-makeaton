@@ -9,8 +9,8 @@ import { dateText, moneyText, numberText } from '../../lib/sql.ts';
 import { createFarmersStore } from '../farmers/farmers.queries.ts';
 
 export interface FarmerLogin {
-  userId: number;
-  farmerId: number;
+  /** False while a sign-up waits for the office to check the number. */
+  isGranted: boolean;
   createdAt: string;
 }
 
@@ -19,13 +19,15 @@ export interface FarmerPortalStore {
   /** The farmer a login belongs to, or undefined when the user is not linked to one. */
   findFarmerId(userId: number): Promise<number | undefined>;
   findLogin(farmerId: number): Promise<FarmerLogin | undefined>;
-  /** Saves the farmer, the login and the link between them, or none of the three. */
-  signUp(input: FarmerSignupInput, pinHash: string): Promise<FarmerLogin>;
-  /** Gives a farmer a login, or a new PIN when they have one. False when there is no such farmer. */
+  /** Saves the farmer, a closed login and the link between them, or none of the three. Returns the farmer's id. */
+  signUp(input: FarmerSignupInput, secretHash: string): Promise<number>;
+  /**
+   * Gives a farmer a login, opens one they asked for, or sets a new PIN. Every session from before ends.
+   * False when there is no such farmer.
+   */
   grantAccess(farmerId: number, pinHash: string, officeUserId: number): Promise<boolean>;
   listBookings(farmerId: number, page: PortalListQuery): Promise<PortalBooking[]>;
   countBookings(farmerId: number): Promise<number>;
-  countWaiting(farmerId: number): Promise<number>;
   findBooking(farmerId: number, bookingId: number): Promise<PortalBooking | undefined>;
 }
 
@@ -118,28 +120,30 @@ export function createFarmerPortalStore(db: Kysely<Database>): FarmerPortalStore
     async findLogin(farmerId) {
       const row = await db
         .selectFrom('farmer_account')
-        .select(['user_id', 'created_at'])
+        .select(['granted_by', 'created_at'])
         .where('farmer_id', '=', farmerId)
         .executeTakeFirst();
       return row
-        ? { userId: Number(row.user_id), farmerId, createdAt: new Date(row.created_at).toISOString() }
+        ? { isGranted: row.granted_by !== null, createdAt: new Date(row.created_at).toISOString() }
         : undefined;
     },
 
-    signUp(input, pinHash) {
+    signUp(input, secretHash) {
       return withTransaction(db, async (trx) => {
         const farmer = await createFarmersStore(trx).insertFarmer(input);
         const user = await trx
           .insertInto('app_user')
-          .values({ full_name: input.fullName, phone: input.phone, role: 'farmer', password_hash: pinHash })
-          .returning(['id', 'created_at'])
+          .values({
+            full_name: input.fullName,
+            phone: input.phone,
+            role: 'farmer',
+            password_hash: secretHash,
+            is_active: false,
+          })
+          .returning('id')
           .executeTakeFirstOrThrow();
         await trx.insertInto('farmer_account').values({ user_id: user.id, farmer_id: farmer.id }).execute();
-        return {
-          userId: Number(user.id),
-          farmerId: farmer.id,
-          createdAt: new Date(user.created_at).toISOString(),
-        };
+        return farmer.id;
       });
     },
 
@@ -155,15 +159,26 @@ export function createFarmerPortalStore(db: Kysely<Database>): FarmerPortalStore
         if (!farmer) return false;
         const login = await trx
           .selectFrom('farmer_account')
-          .select('user_id')
+          .select(['user_id', 'granted_by'])
           .where('farmer_id', '=', farmerId)
           .executeTakeFirst();
         if (login) {
           await trx
             .updateTable('app_user')
-            .set({ password_hash: pinHash })
+            .set({
+              password_hash: pinHash,
+              session_version: sql`session_version + 1`,
+              // Opens a login the farmer asked for. One the owner closed later stays closed.
+              ...(login.granted_by === null ? { is_active: true } : {}),
+            })
             .where('id', '=', login.user_id)
             .execute();
+          if (login.granted_by === null)
+            await trx
+              .updateTable('farmer_account')
+              .set({ granted_by: officeUserId })
+              .where('user_id', '=', login.user_id)
+              .execute();
         } else {
           const user = await trx
             .insertInto('app_user')
@@ -184,7 +199,7 @@ export function createFarmerPortalStore(db: Kysely<Database>): FarmerPortalStore
           .insertInto('audit_log')
           .values({
             actor_id: officeUserId,
-            action: login ? 'farmer_pin_reset' : 'farmer_access_given',
+            action: login?.granted_by ? 'farmer_pin_reset' : 'farmer_access_given',
             entity: 'farmer',
             entity_id: farmerId,
             details: '{}',
@@ -210,16 +225,6 @@ export function createFarmerPortalStore(db: Kysely<Database>): FarmerPortalStore
         .selectFrom('booking')
         .select((eb) => eb.fn.countAll().as('total'))
         .where('farmer_id', '=', farmerId)
-        .executeTakeFirstOrThrow();
-      return Number(row.total);
-    },
-
-    async countWaiting(farmerId) {
-      const row = await db
-        .selectFrom('booking')
-        .select((eb) => eb.fn.countAll().as('total'))
-        .where('farmer_id', '=', farmerId)
-        .where('status', '=', 'queued')
         .executeTakeFirstOrThrow();
       return Number(row.total);
     },

@@ -22,7 +22,9 @@ export type SubmitResult =
   { outcome: 'saved'; id: number } | { outcome: 'too_much'; payable: string } | { outcome: 'used' };
 
 export type ReviewResult =
-  | { outcome: 'accepted'; farmerId: number; paymentId: number }
+  /** `added` is false when the office had already recorded the transfer and the claim was linked to it. */
+  | { outcome: 'accepted'; farmerId: number; paymentId: number; added: boolean }
+  | { outcome: 'recorded_differently'; amount: string; farmerName: string }
   | { outcome: 'rejected'; farmerId: number }
   | { outcome: 'not_found' }
   | { outcome: 'reviewed' };
@@ -73,7 +75,13 @@ function selectClaims(db: Kysely<Database>) {
     ]);
 }
 
-/** The khata is the only source of what is owed; claims still waiting are taken off so nobody pays twice. */
+// The office types references by hand, so they are compared in capitals without spaces, as claims are stored.
+const plainReference = (column: string) => sql`upper(regexp_replace(${sql.ref(column)}, '\\s', '', 'g'))`;
+
+/**
+ * The khata is the only source of what is owed. Claims still waiting are taken off so nobody pays twice, except a
+ * transfer the office has already recorded for this farmer: the khata counts it.
+ */
 async function readDue(db: Kysely<Database>, farmerId: number): Promise<PayableDue> {
   const { rows } = await sql<{ balance_due: string; pending: string; payable: string }>`
     SELECT round(fb.balance_due, 2)::text AS balance_due,
@@ -81,8 +89,10 @@ async function readDue(db: Kysely<Database>, farmerId: number): Promise<PayableD
            round(greatest(fb.balance_due - w.pending, 0), 2)::text AS payable
     FROM farmer_balance fb
     CROSS JOIN (
-      SELECT coalesce(sum(amount), 0) AS pending FROM payment_claim
-      WHERE farmer_id = ${farmerId} AND status = 'pending'
+      SELECT coalesce(sum(c.amount), 0) AS pending FROM payment_claim c
+      WHERE c.farmer_id = ${farmerId} AND c.status = 'pending'
+        AND NOT EXISTS (SELECT 1 FROM payment p WHERE p.farmer_id = c.farmer_id AND p.method = 'upi'
+                          AND ${plainReference('p.reference')} = c.reference)
     ) w
     WHERE fb.farmer_id = ${farmerId}`.execute(db);
   const row = rows[0];
@@ -91,6 +101,17 @@ async function readDue(db: Kysely<Database>, farmerId: number): Promise<PayableD
     pending: row?.pending ?? '0.00',
     payable: row?.payable ?? '0.00',
   };
+}
+
+/** The UPI payment the khata already holds for a reference, whoever it was recorded for. */
+function findRecorded(trx: Transaction<Database>, reference: string) {
+  return trx
+    .selectFrom('payment as p')
+    .innerJoin('farmer as f', 'f.id', 'p.farmer_id')
+    .select(['p.id', 'p.farmer_id', 'f.full_name', moneyText('p.amount', 'amount')])
+    .where('p.method', '=', 'upi')
+    .where(plainReference('p.reference'), '=', reference)
+    .executeTakeFirst();
 }
 
 /** Locks a claim for review, so two office users cannot both decide it. */
@@ -136,13 +157,7 @@ export function createPaymentClaimsStore(db: Kysely<Database>): PaymentClaimsSto
         // One submission at a time per farmer, so two taps cannot both fit in the same amount due.
         await trx.selectFrom('farmer').select('id').where('id', '=', farmerId).forUpdate().execute();
         // The claim table refuses a repeated reference itself; this covers one the office already recorded.
-        const recorded = await trx
-          .selectFrom('payment')
-          .select('id')
-          .where('method', '=', 'upi')
-          .where(sql`upper(regexp_replace(reference, '\\s', '', 'g'))`, '=', reference)
-          .executeTakeFirst();
-        if (recorded) return { outcome: 'used' };
+        if (await findRecorded(trx, reference)) return { outcome: 'used' };
         const { payable } = await readDue(trx, farmerId);
         const { rows } = await sql<{ fits: boolean }>`
           SELECT ${amount}::numeric <= ${payable}::numeric AS fits`.execute(trx);
@@ -188,17 +203,28 @@ export function createPaymentClaimsStore(db: Kysely<Database>): PaymentClaimsSto
         const claim = await lockPending(trx, id);
         if (claim.outcome !== 'pending') return claim;
         const { farmerId, amount, reference } = claim;
-        const payment = await createPaymentQueries(trx).create(
-          { farmerId, amount, method: 'upi', reference },
-          reviewerId,
-        );
+        // The office may have typed this transfer in already. The same one is linked, never added again.
+        const recorded = await findRecorded(trx, reference);
+        if (recorded && (Number(recorded.farmer_id) !== farmerId || recorded.amount !== amount))
+          return {
+            outcome: 'recorded_differently',
+            amount: String(recorded.amount),
+            farmerName: recorded.full_name,
+          };
+        const payment =
+          recorded ??
+          (await createPaymentQueries(trx).create(
+            { farmerId, amount, method: 'upi', reference },
+            reviewerId,
+          ));
+        const paymentId = Number(payment.id);
         await trx
           .updateTable('payment_claim')
           .set({
             status: 'accepted',
             reviewed_by: reviewerId,
             reviewed_at: sql`now()`,
-            payment_id: payment.id,
+            payment_id: paymentId,
           })
           .where('id', '=', id)
           .execute();
@@ -206,9 +232,9 @@ export function createPaymentClaimsStore(db: Kysely<Database>): PaymentClaimsSto
           id,
           action: 'payment_claim_accepted',
           reviewerId,
-          details: { paymentId: String(payment.id) },
+          details: { paymentId: String(paymentId), payment: recorded ? 'already recorded' : 'added' },
         });
-        return { outcome: 'accepted', farmerId, paymentId: payment.id };
+        return { outcome: 'accepted', farmerId, paymentId, added: !recorded };
       });
     },
 

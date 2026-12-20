@@ -11,7 +11,7 @@ import type { Database } from '../../lib/db.ts';
 import { createRateLimiter } from '../../lib/rate-limit.ts';
 import { createEventHub } from '../../lib/sse.ts';
 import type { PhotoStorage } from '../../lib/uploads.ts';
-import { createUserLoader } from '../../middleware/auth.ts';
+import { AUTH_COOKIE, createUserLoader, signSession } from '../../middleware/auth.ts';
 import { createUserFinder } from '../auth/auth.queries.ts';
 import { hashSecret } from '../auth/auth.service.ts';
 import { createBooking } from '../bookings/bookings.service.ts';
@@ -43,17 +43,39 @@ describe.skipIf(!url)('farmer portal against PostgreSQL', () => {
   const one = async (query: ReturnType<typeof sql>) =>
     (await query.execute(db)).rows[0] as Record<string, unknown>;
 
-  async function signUp(n: number) {
-    const agent = request.agent(app);
-    const res = await agent
+  const asStaff = () => `${AUTH_COOKIE}=${signSession(staffId, secret)}`;
+  const signIn = (agent: ReturnType<typeof request.agent>, n: number, pin: string) =>
+    agent.post('/api/auth/login').send({ phone: phone(n), secret: pin });
+
+  /** Sends a sign-up and returns the farmer waiting for the office. */
+  async function ask(n: number): Promise<number> {
+    const res = await request(app)
       .post('/api/auth/farmer-signup')
-      .send({ fullName: `Portal Farmer ${n}`, phone: phone(n), villageId, pin: '246810' });
-    expect(res.status).toBe(201);
+      .send({ fullName: `Portal Farmer ${n}`, phone: phone(n), villageId });
+    expect(res.status).toBe(202);
+    const farmer = await one(sql`SELECT id FROM farmer WHERE phone = ${phone(n)}`);
+    return Number(farmer.id);
+  }
+
+  async function givePin(farmerId: number, pin: string) {
+    const res = await request(app)
+      .post(`/api/farmers/${farmerId}/access`)
+      .set('Cookie', asStaff())
+      .send({ pin });
+    expect(res.status).toBe(200);
+  }
+
+  /** A farmer the office has checked, signed in, with one field. */
+  async function signUp(n: number) {
+    const farmerId = await ask(n);
+    await givePin(farmerId, '246810');
+    const agent = request.agent(app);
+    expect((await signIn(agent, n, '246810')).status).toBe(200);
     const field = await agent
       .post('/api/my/fields')
       .send({ villageId, label: 'Canal', enteredArea: '4', enteredUnit: 'acre' });
     expect(field.status).toBe(201);
-    return { agent, fieldId: field.body.id as number };
+    return { agent, farmerId, fieldId: field.body.id as number };
   }
 
   beforeAll(async () => {
@@ -88,7 +110,7 @@ describe.skipIf(!url)('farmer portal against PostgreSQL', () => {
         service: createFarmerPortalService({
           store,
           farmers,
-          createBooking: (input, actor) => createBooking(db, input, actor),
+          createBooking: (input, actor, limits) => createBooking(db, input, actor, limits),
           hashSecret,
           notify: async () => {},
           now: () => new Date('2027-01-10T10:00:00+05:30'),
@@ -162,9 +184,7 @@ describe.skipIf(!url)('farmer portal against PostgreSQL', () => {
     const known = { fullName: 'Known Farmer', phone: phone(3), villageId };
     const farmer = await one(sql`INSERT INTO farmer (full_name, phone, village_id)
       VALUES (${known.fullName}, ${known.phone}, ${villageId}) RETURNING id`);
-    const claim = await request(app)
-      .post('/api/auth/farmer-signup')
-      .send({ ...known, pin: '246810' });
+    const claim = await request(app).post('/api/auth/farmer-signup').send(known);
     expect(claim.body.code).toBe('KNOWN_FARMER');
 
     const store = createFarmerPortalStore(db);
@@ -182,16 +202,70 @@ describe.skipIf(!url)('farmer portal against PostgreSQL', () => {
     expect(logins.n).toBe(1);
 
     const agent = request.agent(app);
-    const signIn = (pin: string) => agent.post('/api/auth/login').send({ phone: known.phone, secret: pin });
-    expect((await signIn('111111')).status).toBe(401);
-    expect((await signIn('333333')).body.role).toBe('farmer');
+    expect((await signIn(agent, 3, '111111')).status).toBe(401);
+    expect((await signIn(agent, 3, '333333')).body.role).toBe('farmer');
     expect((await agent.get('/api/my')).body.id).toBe(farmerId);
+  });
+
+  it('keeps a sign-up out until the office has checked the number', async () => {
+    const farmerId = await ask(4);
+    const waiting = async () =>
+      (
+        await request(app)
+          .get(`/api/farmers?login=waiting&q=${phone(4)}`)
+          .set('Cookie', asStaff())
+      ).body;
+    expect(await waiting()).toMatchObject({ total: 1, items: [{ id: farmerId }] });
+
+    // No password works, and even a token signed for this user opens nothing.
+    expect((await signIn(request.agent(app), 4, '246810')).status).toBe(401);
+    const login = await one(sql`SELECT user_id FROM farmer_account WHERE farmer_id = ${farmerId}`);
+    const cookie = `${AUTH_COOKIE}=${signSession(Number(login.user_id), secret)}`;
+    expect((await request(app).get('/api/my').set('Cookie', cookie)).status).toBe(401);
+    const booking = { fieldId: 1, serviceId: 1, preferredDate: day, estimatedQuantity: 1 };
+    expect((await request(app).post('/api/my/bookings').set('Cookie', cookie).send(booking)).status).toBe(
+      401,
+    );
+
+    await givePin(farmerId, '135790');
+    expect((await waiting()).total).toBe(0);
+    const agent = request.agent(app);
+    expect((await signIn(agent, 4, '135790')).status).toBe(200);
+    expect((await agent.get('/api/my')).body.id).toBe(farmerId);
+  });
+
+  it('ends every open session when the office changes the PIN', async () => {
+    const { agent, farmerId } = await signUp(5);
+    expect((await agent.get('/api/my')).status).toBe(200);
+    await givePin(farmerId, '975310');
+    expect((await agent.get('/api/my')).status).toBe(401);
+    expect((await signIn(agent, 5, '975310')).status).toBe(200);
+    expect((await agent.get('/api/my')).status).toBe(200);
+  });
+
+  it('lets one of two bookings sent at once take the last waiting place', async () => {
+    const { agent, farmerId, fieldId } = await signUp(6);
+    const wanted = { fieldId, serviceId: 1, preferredDate: day, estimatedQuantity: 1 };
+    const book = () => agent.post('/api/my/bookings').send(wanted);
+    for (let n = 0; n < 4; n += 1) expect((await book()).status).toBe(201);
+
+    const results = await Promise.all([book(), book()]);
+    expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
+    expect(results.find((res) => res.status === 409)?.body.code).toBe('TOO_MANY_WAITING');
+    const queued = await one(
+      sql`SELECT count(*)::int AS n FROM booking WHERE farmer_id = ${farmerId} AND status = 'queued'`,
+    );
+    expect(queued.n).toBe(5);
+
+    // The limit is for farmers booking on their own: the office can still add one.
+    const office = await createBooking(db, { ...wanted, farmerId }, { id: staffId });
+    expect(office.status).toBe('queued');
   });
 
   it('saves neither the farmer nor the login when the phone already signs in as someone else', async () => {
     const res = await request(app)
       .post('/api/auth/farmer-signup')
-      .send({ fullName: 'Same phone', phone: phone(8), villageId, pin: '246810' });
+      .send({ fullName: 'Same phone', phone: phone(8), villageId });
     expect(res.status).toBe(409);
     expect(res.body.fields.phone).toBeDefined();
     const row = await one(sql`SELECT count(*)::int AS n FROM farmer WHERE phone = ${phone(8)}`);

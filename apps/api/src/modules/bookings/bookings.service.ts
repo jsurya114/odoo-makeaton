@@ -24,10 +24,32 @@ export interface BookingResult {
 
 const HOUR_MS = 3_600_000;
 
+/**
+ * Stops a farmer with too many bookings in the queue from adding another. The farmer's row stays locked until the
+ * booking is saved, so two requests at once are counted one after the other.
+ */
+async function assertFewWaiting(trx: Kysely<Database>, farmerId: number, maxWaiting: number): Promise<void> {
+  await sql`SELECT 1 FROM farmer WHERE id = ${farmerId} FOR NO KEY UPDATE`.execute(trx);
+  const waiting = (
+    await sql<Row>`SELECT count(*) AS total FROM booking WHERE farmer_id = ${farmerId} AND status = 'queued'`.execute(
+      trx,
+    )
+  ).rows[0]!;
+  if (Number(waiting.total) >= maxWaiting)
+    throw new HttpError(
+      409,
+      `You already have ${maxWaiting} bookings waiting. Call the office to add more`,
+      undefined,
+      'TOO_MANY_WAITING',
+    );
+}
+
+/** Creates a booking. `maxWaiting` applies when a farmer books for themselves; the office has no limit. */
 export async function createBooking(
   db: Kysely<Database>,
   input: BookingCreateInput,
   actor: { id: number },
+  limits: { maxWaiting?: number } = {},
 ): Promise<BookingResult> {
   return db.transaction().execute(async (trx) => {
     const farmer = (
@@ -42,6 +64,8 @@ export async function createBooking(
         { farmerId: 'Choose a farmer from the list' },
         'NOT_FOUND',
       );
+
+    if (limits.maxWaiting !== undefined) await assertFewWaiting(trx, input.farmerId, limits.maxWaiting);
 
     // Travel is measured to the field, which can be in another village than the farmer's home.
     const field = (

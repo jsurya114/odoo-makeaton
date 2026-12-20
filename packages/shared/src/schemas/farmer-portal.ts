@@ -17,12 +17,10 @@ const farmerPinSchema = z
   .min(MIN_FARMER_PIN_LENGTH, { error: `Use at least ${MIN_FARMER_PIN_LENGTH} digits or letters` })
   .max(MAX_SECRET_LENGTH, { error: 'That PIN is too long' });
 
-/** A new farmer signs up. A farmer the office already knows gets their PIN from the office instead. */
-export const farmerSignupSchema = farmerCreateSchema
-  .omit({ farmerGroupId: true })
-  .extend({ pin: farmerPinSchema });
+/** A new farmer asks for a login. There is no PIN here: the office gives it when it calls the number. */
+export const farmerSignupSchema = farmerCreateSchema.omit({ farmerGroupId: true });
 
-/** The office gives a known farmer a login, or a new PIN when they forgot theirs. */
+/** The office gives a farmer a login, or a new PIN when they forgot theirs. */
 export const farmerAccessSchema = z.object({ pin: farmerPinSchema });
 
 /** A farmer asks for a machine. There is no slot: the booking joins the fair queue and the office places it. */
@@ -37,9 +35,9 @@ export type FarmerAccessInput = z.infer<typeof farmerAccessSchema>;
 export type PortalBookingInput = z.infer<typeof portalBookingSchema>;
 export type PortalListQuery = z.infer<typeof portalListQuerySchema>;
 
-/** Whether a farmer can sign in, for the office. */
+/** Whether a farmer can sign in, for the office. `waiting`: they signed up and nobody has called them yet. */
 export interface FarmerAccess {
-  hasLogin: boolean;
+  status: 'none' | 'waiting' | 'active';
   since: string | null;
 }
 

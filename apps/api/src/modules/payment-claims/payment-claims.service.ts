@@ -62,6 +62,13 @@ export function createPaymentClaimsService(deps: PaymentClaimsDeps): PaymentClai
     if (result.outcome === 'not_found') throw new HttpError(404, 'Payment not found');
     if (result.outcome === 'reviewed')
       throw new HttpError(409, 'This payment has already been checked', undefined, 'ALREADY_REVIEWED');
+    if (result.outcome === 'recorded_differently')
+      throw new HttpError(
+        409,
+        `This reference is already in the khata as ₹${result.amount} for ${result.farmerName}. Reject this report with the reason`,
+        undefined,
+        'RECORDED_DIFFERENTLY',
+      );
   }
 
   return {
@@ -104,7 +111,7 @@ export function createPaymentClaimsService(deps: PaymentClaimsDeps): PaymentClai
     async accept(id, reviewerId) {
       const result = await store.accept(id, reviewerId);
       assertReviewed(result);
-      if (result.outcome === 'accepted')
+      if (result.outcome === 'accepted' && result.added)
         await announce(notify, {
           name: 'payment.recorded',
           data: { paymentId: result.paymentId, farmerId: result.farmerId },

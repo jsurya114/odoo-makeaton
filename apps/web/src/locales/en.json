@@ -124,6 +124,9 @@
     "sort": "Sort by",
     "sortName": "Name",
     "sortNewest": "Newest first",
+    "show": "Show",
+    "showAll": "All farmers",
+    "showWaiting": "Asked for a login",
     "empty": "No farmers match. Try another name or add a new farmer.",
     "khata": "Khata",
     "billed": "Billed",
@@ -142,7 +145,9 @@
   },
   "portal": {
     "signUp": "Farmer account",
-    "signUpHint": "Book machines and follow your work on your phone.",
+    "signUpHint": "Send your details. The office calls this number and gives you a PIN.",
+    "askForLogin": "Ask for a login",
+    "requestSent": "Request sent. The office will call {{phone}} and give you a PIN to sign in.",
     "newFarmer": "New farmer?",
     "createAccount": "Create an account",
     "haveAccount": "Already have an account?",
@@ -191,11 +196,12 @@
       "cancelled": "Cancelled"
     },
     "access": "Farmer login",
-    "accessSince": "Can sign in since",
+    "accessSince": "Can sign in. Account made",
+    "waitingAccess": "This farmer asked for a login. Call their number first, then choose a PIN and tell it to them.",
     "noAccess": "This farmer cannot sign in yet. Choose a PIN and tell it to them.",
     "giveAccess": "Give login",
     "resetPin": "Change PIN",
-    "accessSaved": "PIN saved. Tell it to the farmer."
+    "accessSaved": "PIN saved. Tell it to the farmer. Old sign-ins have ended."
   },
   "pay": {
     "mine": "My payments",

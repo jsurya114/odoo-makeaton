@@ -109,7 +109,7 @@ const app = createApp({
     service: createFarmerPortalService({
       store: farmerPortalStore,
       farmers,
-      createBooking: (input, actor) => createBooking(db, input, actor),
+      createBooking: (input, actor, limits) => createBooking(db, input, actor, limits),
       hashSecret,
       notify,
     }),

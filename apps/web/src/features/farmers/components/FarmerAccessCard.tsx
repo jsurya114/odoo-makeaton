@@ -1,4 +1,4 @@
-// The office gives a farmer a login for their portal, or a new PIN when they forgot it. The PIN is told to the
+// The office gives a farmer a login for their portal, opens one they asked for, or sets a new PIN. The PIN is told to the
 // farmer by phone or in person and is never shown again.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,7 +51,7 @@ export function FarmerAccessCard({ farmerId }: { farmerId: number }) {
                 {t('portal.accessSince')} <InstantDateText at={access.data.since} />
               </>
             ) : (
-              t('portal.noAccess')
+              t(access.data.status === 'waiting' ? 'portal.waitingAccess' : 'portal.noAccess')
             ))}
         </p>
       </div>
@@ -62,7 +62,7 @@ export function FarmerAccessCard({ farmerId }: { farmerId: number }) {
           onSubmit={form.handleSubmit(submit)}
         >
           <FormField
-            label={t(access.data.hasLogin ? 'portal.newPin' : 'portal.pin')}
+            label={t(access.data.status === 'active' ? 'portal.newPin' : 'portal.pin')}
             type="password"
             autoComplete="new-password"
             hint={t('portal.pinHint', { count: MIN_FARMER_PIN_LENGTH })}
@@ -70,7 +70,7 @@ export function FarmerAccessCard({ farmerId }: { farmerId: number }) {
             {...form.register('pin')}
           />
           <button type="submit" disabled={give.isPending} className={`${ui.secondary} min-h-12 sm:mt-7`}>
-            {t(access.data.hasLogin ? 'portal.resetPin' : 'portal.giveAccess')}
+            {t(access.data.status === 'active' ? 'portal.resetPin' : 'portal.giveAccess')}
           </button>
         </form>
       )}

@@ -1,6 +1,7 @@
 // Portal rules: who may sign up, and that a signed-in farmer reads and books only for themselves. The farmer's id
 // always comes from their login, never from the request.
 
+import { randomUUID } from 'node:crypto';
 import type {
   BookingCreateInput,
   FarmerAccess,
@@ -16,12 +17,12 @@ import type {
 import { MAX_WAITING_BOOKINGS, createPageResult, todayInIst } from '@dharti/shared';
 import { announce, type Notifier } from '../../lib/announce.ts';
 import { HttpError } from '../../lib/http-error.ts';
-import type { SessionUser } from '../auth/auth.service.ts';
 import { FARMER_CHANGED, type FarmersService } from '../farmers/farmers.service.ts';
 import type { FarmerPortalStore } from './farmer-portal.queries.ts';
 
 export interface FarmerPortalService {
-  signUp(input: FarmerSignupInput): Promise<SessionUser>;
+  /** Asks for a login. It stays closed until the office calls the number and gives a PIN. */
+  signUp(input: FarmerSignupInput): Promise<void>;
   access(farmerId: number): Promise<FarmerAccess>;
   giveAccess(farmerId: number, pin: string, officeUserId: number): Promise<FarmerAccess>;
   profile(userId: number): Promise<FarmerProfile>;
@@ -35,8 +36,12 @@ export interface FarmerPortalService {
 export interface FarmerPortalDeps {
   store: FarmerPortalStore;
   farmers: Pick<FarmersService, 'findIdByPhone' | 'profile' | 'listFields' | 'addField'>;
-  /** The booking module's own rules (rate, season, fair queue), so a farmer's booking is like any other. */
-  createBooking(input: BookingCreateInput, actor: { id: number }): Promise<{ id: number }>;
+  /** The booking module's own rules (rate, season, fair queue), plus a limit on waiting bookings. */
+  createBooking(
+    input: BookingCreateInput,
+    actor: { id: number },
+    limits: { maxWaiting: number },
+  ): Promise<{ id: number }>;
   hashSecret(secret: string): Promise<string>;
   notify: Notifier;
   now?: () => Date;
@@ -54,7 +59,8 @@ export function createFarmerPortalService(deps: FarmerPortalDeps): FarmerPortalS
 
   async function access(farmerId: number): Promise<FarmerAccess> {
     const login = await store.findLogin(farmerId);
-    return { hasLogin: login !== undefined, since: login?.createdAt ?? null };
+    if (!login?.isGranted) return { status: login ? 'waiting' : 'none', since: null };
+    return { status: 'active', since: login.createdAt };
   }
 
   async function getBooking(userId: number, bookingId: number): Promise<PortalBooking> {
@@ -70,9 +76,9 @@ export function createFarmerPortalService(deps: FarmerPortalDeps): FarmerPortalS
         const message = 'We already have this number. Ask the office for your PIN';
         throw new HttpError(409, message, { phone: message }, 'KNOWN_FARMER');
       }
-      const login = await store.signUp(input, await hashSecret(input.pin));
-      await announce(notify, { name: FARMER_CHANGED, data: { id: login.farmerId } });
-      return { id: login.userId, fullName: input.fullName, role: 'farmer' };
+      // Nobody knows this secret: the first PIN that works is the one the office gives.
+      const farmerId = await store.signUp(input, await hashSecret(randomUUID()));
+      await announce(notify, { name: FARMER_CHANGED, data: { id: farmerId } });
     },
 
     access,
@@ -80,6 +86,7 @@ export function createFarmerPortalService(deps: FarmerPortalDeps): FarmerPortalS
     async giveAccess(farmerId, pin, officeUserId) {
       if (!(await store.grantAccess(farmerId, await hashSecret(pin), officeUserId)))
         throw new HttpError(404, 'Farmer not found');
+      await announce(notify, { name: FARMER_CHANGED, data: { id: farmerId } });
       return access(farmerId);
     },
 
@@ -112,14 +119,11 @@ export function createFarmerPortalService(deps: FarmerPortalDeps): FarmerPortalS
         const message = 'Choose today or a later day';
         throw new HttpError(400, message, { preferredDate: message }, 'PAST_DATE');
       }
-      if ((await store.countWaiting(farmerId)) >= MAX_WAITING_BOOKINGS)
-        throw new HttpError(
-          409,
-          `You already have ${MAX_WAITING_BOOKINGS} bookings waiting. Call the office to add more`,
-          undefined,
-          'TOO_MANY_WAITING',
-        );
-      const { id } = await createBooking({ ...input, farmerId }, { id: userId });
+      const { id } = await createBooking(
+        { ...input, farmerId },
+        { id: userId },
+        { maxWaiting: MAX_WAITING_BOOKINGS },
+      );
       await announce(notify, { name: 'queue.changed', data: { bookingId: id } });
       return getBooking(userId, id);
     },

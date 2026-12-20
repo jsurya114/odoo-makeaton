@@ -37,7 +37,12 @@ function build(overrides: Partial<PaymentClaimsStore> = {}, bill: InvoiceRecord 
     list: vi.fn(async () => [claim]),
     count: vi.fn(async () => 1),
     find: vi.fn(async () => claim),
-    accept: vi.fn(async () => ({ outcome: 'accepted' as const, farmerId: FARMER, paymentId: 40 })),
+    accept: vi.fn(async () => ({
+      outcome: 'accepted' as const,
+      farmerId: FARMER,
+      paymentId: 40,
+      added: true,
+    })),
     reject: vi.fn(async () => ({ outcome: 'rejected' as const, farmerId: FARMER })),
     ...overrides,
   };
@@ -141,6 +146,22 @@ describe('checking', () => {
     await no.send('post', '/payment-claims/1/reject', 2, { reason: 'No such transfer' });
     expect(no.store.reject).toHaveBeenCalledWith(1, 'No such transfer', 2);
     expect(no.notify).not.toHaveBeenCalledWith(recorded);
+    const linked = { outcome: 'accepted' as const, farmerId: FARMER, paymentId: 40, added: false };
+    const known = build({ accept: async () => linked });
+    expect((await known.send('post', '/payment-claims/1/accept', 2)).status).toBe(200);
+    expect(known.notify).not.toHaveBeenCalledWith(recorded);
+  });
+
+  it('says what is already recorded when the report does not match it', async () => {
+    const { send } = build({
+      accept: async () => ({ outcome: 'recorded_differently', amount: '50.00', farmerName: 'Ramesh' }),
+    });
+    const res = await send('post', '/payment-claims/1/accept', 2);
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({
+      code: 'RECORDED_DIFFERENTLY',
+      error: expect.stringContaining('₹50.00 for Ramesh'),
+    });
   });
 
   it('needs a reason to reject', async () => {

@@ -11,14 +11,14 @@ import type { FarmerPortalService } from './farmer-portal.service.ts';
 
 const secret = 'test-secret-with-enough-length-32chars';
 const roles: Record<number, string> = { 1: 'owner', 2: 'staff', 3: 'operator', 4: 'partner', 5: 'farmer' };
-const signup = { fullName: 'Asha Patel', phone: '9811111111', villageId: 4, pin: '246810' };
+const signup = { fullName: 'Asha Patel', phone: '9811111111', villageId: 4 };
 
 function build() {
   const page = { items: [], total: 0, page: 1, pageSize: 20, pages: 0 };
   const service: FarmerPortalService = {
-    signUp: vi.fn(async () => ({ id: 5, fullName: 'Asha Patel', role: 'farmer' })),
-    access: vi.fn(async () => ({ hasLogin: false, since: null })),
-    giveAccess: vi.fn(async () => ({ hasLogin: true, since: '2026-12-20T00:00:00.000Z' })),
+    signUp: vi.fn(async () => {}),
+    access: vi.fn(async () => ({ status: 'none' as const, since: null })),
+    giveAccess: vi.fn(async () => ({ status: 'active' as const, since: '2026-12-20T00:00:00.000Z' })),
     profile: vi.fn(async () => ({ id: 7 }) as never),
     listFields: vi.fn(async () => page),
     addField: vi.fn(async () => ({ id: 1 }) as never),
@@ -70,21 +70,23 @@ describe('who may use the portal', () => {
 });
 
 describe('sign up', () => {
-  it('signs the farmer in with an httpOnly cookie and never repeats the PIN', async () => {
-    const res = await request(build().app).post('/api/auth/farmer-signup').send(signup);
-    expect(res.status).toBe(201);
-    expect(res.headers['set-cookie']?.[0]).toContain('HttpOnly');
-    expect(JSON.stringify(res.body)).not.toContain('246810');
-  });
-
-  it('refuses a short PIN beside its field', async () => {
+  it('only sends a request: no session, and a PIN in the body is ignored', async () => {
     const { app, service } = build();
     const res = await request(app)
       .post('/api/auth/farmer-signup')
-      .send({ ...signup, pin: '1234' });
+      .send({ ...signup, pin: '246810' });
+    expect(res.status).toBe(202);
+    expect(res.body).toEqual({ status: 'waiting' });
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect(service.signUp).toHaveBeenCalledWith(expect.not.objectContaining({ pin: expect.anything() }));
+  });
+
+  it('refuses a short PIN from the office beside its field', async () => {
+    const { app, service } = build();
+    const res = await request(app).post('/api/farmers/7/access').set('Cookie', as(2)).send({ pin: '1234' });
     expect(res.status).toBe(400);
     expect(res.body.fields.pin).toBeDefined();
-    expect(service.signUp).not.toHaveBeenCalled();
+    expect(service.giveAccess).not.toHaveBeenCalled();
   });
 
   it('limits sign-ups from one address', async () => {

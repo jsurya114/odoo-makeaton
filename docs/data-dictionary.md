@@ -64,26 +64,28 @@ Who the business works with and where.
 
 Staff and operators who sign in. `role` decides what they may do; operators also carry an hourly wage and a PIN.
 
-| Column          | Type                       | Null     | Default            | Notes                                           |
-| --------------- | -------------------------- | -------- | ------------------ | ----------------------------------------------- |
-| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                              |
-| `full_name`     | `text`                     | NOT NULL |                    |                                                 |
-| `phone`         | `text`                     | NOT NULL |                    | Unique                                          |
-| `role`          | `user_role`                | NOT NULL |                    | One of: owner, staff, operator, partner, farmer |
-| `password_hash` | `text`                     | NOT NULL |                    |                                                 |
-| `hourly_wage`   | `numeric(8,2)`             | null     |                    |                                                 |
-| `is_active`     | `boolean`                  | NOT NULL | `true`             |                                                 |
-| `created_at`    | `timestamp with time zone` | NOT NULL | `now()`            |                                                 |
+| Column            | Type                       | Null     | Default            | Notes                                           |
+| ----------------- | -------------------------- | -------- | ------------------ | ----------------------------------------------- |
+| `id`              | `bigint`                   | NOT NULL | `generated always` | PK                                              |
+| `full_name`       | `text`                     | NOT NULL |                    |                                                 |
+| `phone`           | `text`                     | NOT NULL |                    | Unique                                          |
+| `role`            | `user_role`                | NOT NULL |                    | One of: owner, staff, operator, partner, farmer |
+| `password_hash`   | `text`                     | NOT NULL |                    |                                                 |
+| `hourly_wage`     | `numeric(8,2)`             | null     |                    |                                                 |
+| `is_active`       | `boolean`                  | NOT NULL | `true`             |                                                 |
+| `created_at`      | `timestamp with time zone` | NOT NULL | `now()`            |                                                 |
+| `session_version` | `integer`                  | NOT NULL | `1`                |                                                 |
 
 **Rules**
 
-| Name                         | Kind   | Definition                                                               |
-| ---------------------------- | ------ | ------------------------------------------------------------------------ |
-| `app_user_full_name_check`   | Check  | `CHECK ((length(TRIM(BOTH FROM full_name)) > 0))`                        |
-| `app_user_hourly_wage_check` | Check  | `CHECK ((hourly_wage >= (0)::numeric))`                                  |
-| `app_user_phone_check`       | Check  | `CHECK ((phone ~ '^[6-9][0-9]{9}$'::text))`                              |
-| `operator_has_wage`          | Check  | `CHECK (((role <> 'operator'::user_role) OR (hourly_wage IS NOT NULL)))` |
-| `app_user_id_role_key`       | Unique | `UNIQUE (id, role)`                                                      |
+| Name                             | Kind   | Definition                                                               |
+| -------------------------------- | ------ | ------------------------------------------------------------------------ |
+| `app_user_full_name_check`       | Check  | `CHECK ((length(TRIM(BOTH FROM full_name)) > 0))`                        |
+| `app_user_hourly_wage_check`     | Check  | `CHECK ((hourly_wage >= (0)::numeric))`                                  |
+| `app_user_phone_check`           | Check  | `CHECK ((phone ~ '^[6-9][0-9]{9}$'::text))`                              |
+| `app_user_session_version_check` | Check  | `CHECK ((session_version > 0))`                                          |
+| `operator_has_wage`              | Check  | `CHECK (((role <> 'operator'::user_role) OR (hourly_wage IS NOT NULL)))` |
+| `app_user_id_role_key`           | Unique | `UNIQUE (id, role)`                                                      |
 
 ### farmer_account
 
@@ -103,6 +105,12 @@ A farmer's own sign-in to the portal: joins one login to one farmer, so a farmer
 | -------------------------------- | ----------- | ---------------------------------------------------------------- |
 | `farmer_account_user_role_check` | Check       | `CHECK ((user_role = 'farmer'::user_role))`                      |
 | `farmer_account_user_fkey`       | Foreign key | `FOREIGN KEY (user_id, user_role) REFERENCES app_user(id, role)` |
+
+**Indexes**
+
+| Name                         | Definition                                           |
+| ---------------------------- | ---------------------------------------------------- |
+| `farmer_account_waiting_idx` | `USING btree (farmer_id) WHERE (granted_by IS NULL)` |
 
 ### district
 

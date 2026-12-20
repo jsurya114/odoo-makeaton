@@ -14,7 +14,6 @@ const signup = {
   phone: '9811111111',
   villageId: 4,
   preferredLanguage: 'hi' as const,
-  pin: '246810',
 };
 const wanted = { fieldId: 1, serviceId: 1, preferredDate: '2026-12-21', estimatedQuantity: 3 };
 
@@ -22,11 +21,10 @@ function build(store: Partial<FarmerPortalStore> = {}, deps: Partial<FarmerPorta
   const full = {
     findFarmerId: vi.fn(async (userId: number) => (userId === LOGIN ? FARMER : undefined)),
     findLogin: vi.fn(async () => undefined),
-    signUp: vi.fn(async () => ({ userId: LOGIN, farmerId: FARMER, createdAt: '2026-12-20T00:00:00.000Z' })),
+    signUp: vi.fn(async () => FARMER),
     grantAccess: vi.fn(async () => true),
     listBookings: vi.fn(async () => []),
     countBookings: vi.fn(async () => 0),
-    countWaiting: vi.fn(async () => 0),
     findBooking: vi.fn(async (_farmerId: number, id: number) => ({ id }) as PortalBooking),
     ...store,
   };
@@ -51,10 +49,11 @@ function build(store: Partial<FarmerPortalStore> = {}, deps: Partial<FarmerPorta
 }
 
 describe('sign up', () => {
-  it('saves a new farmer with a hashed PIN and signs them in as a farmer', async () => {
-    const { service, store } = build();
-    expect(await service.signUp(signup)).toEqual({ id: LOGIN, fullName: 'Asha Patel', role: 'farmer' });
-    expect(store.signUp).toHaveBeenCalledWith(signup, 'hash:6');
+  it('saves the request with a secret nobody knows, and tells the office', async () => {
+    const { service, store, notify } = build();
+    expect(await service.signUp(signup)).toBeUndefined();
+    expect(store.signUp).toHaveBeenCalledWith(signup, 'hash:36');
+    expect(notify).toHaveBeenCalledWith({ name: 'farmer.changed', data: { id: FARMER } });
   });
 
   it('never gives away a number that already has a khata', async () => {
@@ -66,6 +65,20 @@ describe('sign up', () => {
 });
 
 describe('office access', () => {
+  it.each([
+    [undefined, { status: 'none', since: null }],
+    [
+      { isGranted: false, createdAt: 'then' },
+      { status: 'waiting', since: null },
+    ],
+    [
+      { isGranted: true, createdAt: 'then' },
+      { status: 'active', since: 'then' },
+    ],
+  ])('tells the office where a login stands: %o', async (login, expected) => {
+    expect(await build({ findLogin: async () => login }).service.access(FARMER)).toEqual(expected);
+  });
+
   it('answers 404 for a farmer who does not exist', async () => {
     const { service } = build({ grantAccess: async () => false });
     await expect(service.giveAccess(99, '246810', 2)).rejects.toMatchObject({ status: 404 });
@@ -97,7 +110,11 @@ describe('book', () => {
   it('books for the farmer of the login, without a slot, and tells open screens', async () => {
     const { service, createBooking, notify } = build();
     await service.book(LOGIN, wanted);
-    expect(createBooking).toHaveBeenCalledWith({ ...wanted, farmerId: FARMER }, { id: LOGIN });
+    expect(createBooking).toHaveBeenCalledWith(
+      { ...wanted, farmerId: FARMER },
+      { id: LOGIN },
+      { maxWaiting: MAX_WAITING_BOOKINGS },
+    );
     expect(notify).toHaveBeenCalledWith({ name: 'queue.changed', data: { bookingId: 9 } });
   });
 
@@ -108,14 +125,5 @@ describe('book', () => {
       fields: { preferredDate: expect.any(String) },
     });
     await expect(service.book(LOGIN, { ...wanted, preferredDate: '2026-12-20' })).resolves.toBeDefined();
-  });
-
-  it('stops one login from filling the queue', async () => {
-    const { service, createBooking } = build({ countWaiting: async () => MAX_WAITING_BOOKINGS });
-    await expect(service.book(LOGIN, wanted)).rejects.toMatchObject({
-      status: 409,
-      code: 'TOO_MANY_WAITING',
-    });
-    expect(createBooking).not.toHaveBeenCalled();
   });
 });

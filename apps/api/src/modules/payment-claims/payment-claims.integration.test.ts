@@ -102,13 +102,52 @@ describe.skipIf(!url)('payment claims against PostgreSQL', () => {
     const typed = `test ${run} 5`;
     await payments.create({ farmerId: other, amount: '50', method: 'upi', reference: typed }, staffId);
     expect(await store.submit(farmer, { amount: '50', reference: ref(5) })).toEqual({ outcome: 'used' });
+  });
 
-    // The office records the same transfer while the claim waits: accepting it then adds nothing.
+  it('links a claim to the payment the office already recorded, and never takes it off twice', async () => {
+    const farmer = await billedFarmer(6);
+    const payments = createPaymentQueries(db);
     const waiting = await submit(farmer, '60', ref(6));
-    await payments.create({ farmerId: farmer, amount: '60', method: 'upi', reference: ref(6) }, staffId);
-    expect(await store.accept(waiting, staffId).catch(codeOf)).toBe('REFERENCE_USED');
-    expect(await store.find(waiting)).toMatchObject({ status: 'pending' });
-    expect((await store.findDue(farmer)).balanceDue).toBe('940.00');
+    const typed = `test ${run} 6`;
+    const paid = await payments.create(
+      { farmerId: farmer, amount: '60', method: 'upi', reference: typed },
+      staffId,
+    );
+    const due = { balanceDue: '940.00', pending: '0.00', payable: '940.00' };
+    expect(await store.findDue(farmer)).toEqual(due);
+    expect(await store.accept(waiting, staffId)).toEqual({
+      outcome: 'accepted',
+      farmerId: farmer,
+      paymentId: paid.id,
+      added: false,
+    });
+    expect(await store.findDue(farmer)).toEqual(due);
+  });
+
+  it('tells the office what is recorded when the amount or farmer differs, so it can reject the claim', async () => {
+    const farmer = await billedFarmer(7);
+    const other = await billedFarmer(8);
+    const payments = createPaymentQueries(db);
+    const wrongAmount = await submit(farmer, '60', `${ref(9)}A`);
+    const wrongFarmer = await submit(farmer, '70', `${ref(9)}B`);
+    await payments.create(
+      { farmerId: farmer, amount: '50', method: 'upi', reference: `${ref(9)}A` },
+      staffId,
+    );
+    await payments.create({ farmerId: other, amount: '70', method: 'upi', reference: `${ref(9)}B` }, staffId);
+    // The first transfer is in this farmer's khata, so only the second still waits.
+    expect(await store.findDue(farmer)).toEqual({
+      balanceDue: '950.00',
+      pending: '70.00',
+      payable: '880.00',
+    });
+    expect(await store.accept(wrongAmount, staffId)).toMatchObject({
+      outcome: 'recorded_differently',
+      amount: '50.00',
+    });
+    expect(await store.accept(wrongFarmer, staffId)).toMatchObject({ outcome: 'recorded_differently' });
+    expect(await store.find(wrongAmount)).toMatchObject({ status: 'pending' });
+    expect((await store.reject(wrongAmount, 'Recorded as 50', staffId)).outcome).toBe('rejected');
   });
 
   it('does not let two taps report more than is owed', async () => {
