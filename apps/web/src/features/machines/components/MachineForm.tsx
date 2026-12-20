@@ -21,6 +21,7 @@ import { machineTypeKey } from '../../../lib/machine-icons';
 import { showServerErrors } from '../../../lib/form-errors';
 import { ui } from '../../../lib/ui';
 import { useCreateMachine, useUpdateMachine } from '../machines.api';
+import { clearsEngineReadings } from '../machine-type';
 
 /** The boxes hold typed text; the shared schema reads it, so what the form holds before that is unknown. */
 type CreateValues = {
@@ -103,7 +104,10 @@ function CreateForm({ types, onSaved }: { types: MachineTypeItem[]; onSaved: () 
 
   const typeField = form.register('machineTypeId', {
     // An implement has no meter or interval, so what was typed for an engine must not travel with it.
-    onChange: () => {
+    // Picking an engine type keeps readings typed before the type was chosen.
+    onChange: (event: { target: { value: string } }) => {
+      const picked = types.find((candidate) => String(candidate.id) === event.target.value);
+      if (!clearsEngineReadings(picked)) return;
       form.resetField('engineHours');
       form.resetField('lastServiceEngineHours');
       form.resetField('serviceIntervalHours');

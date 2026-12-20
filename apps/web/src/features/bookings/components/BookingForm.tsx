@@ -47,7 +47,10 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
   const hindi = i18n.resolvedLanguage === 'hi';
   const farmerLabel = (farmer: FarmerChoice) =>
     `${farmer.fullName} · ${(hindi ? farmer.villageNameHi : null) ?? farmer.villageName}`;
-  const matches = !farmerId && search.trim().length >= 2 ? (farmers.data?.items ?? []) : [];
+  const searching = !farmerId && search.trim().length >= 2;
+  // Matches only for what is typed now: while a new search loads, the old list is kept as placeholder data.
+  const current = farmers.data !== undefined && !farmers.isPlaceholderData;
+  const matches = searching && current ? farmers.data.items : [];
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
@@ -132,7 +135,17 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
               ))}
             </ul>
           )}
-          {!farmerId && search.trim().length >= 2 && farmers.data && matches.length === 0 && (
+          {searching && farmers.isError && (
+            <p role="alert" className="text-sm text-danger">
+              {t('common.error')}
+            </p>
+          )}
+          {searching && !farmers.isError && !current && (
+            <p role="status" className="text-sm text-muted">
+              {t('common.loading')}
+            </p>
+          )}
+          {searching && current && matches.length === 0 && (
             <p className="text-sm text-muted">{t('board.form.noFarmer')}</p>
           )}
         </div>
