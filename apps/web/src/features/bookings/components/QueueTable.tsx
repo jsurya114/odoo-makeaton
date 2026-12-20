@@ -4,11 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
 import { Pagination } from '../../../components/common/Pagination';
 import { StatusBadge } from '../../../components/common/StatusBadge';
+import { ui } from '../../../lib/ui';
 import { useQueue, type QueueEntry } from '../bookings.api';
 
 type QueueRow = QueueEntry & { id: number };
 
-export function QueueTable() {
+export function QueueTable({ onManage }: { onManage: (entry: QueueEntry) => void }) {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const queue = useQueue(page);
@@ -39,6 +40,20 @@ export function QueueTable() {
         ) : (
           <StatusBadge label={t('board.queue.normal')} />
         ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      render: (row) => (
+        <button
+          type="button"
+          className={ui.secondary}
+          aria-label={t('board.actions.manageFor', { name: row.farmerName })}
+          onClick={() => onManage(row)}
+        >
+          {t('board.actions.giveSlot')}
+        </button>
+      ),
     },
   ];
   const rows: QueueRow[] = (queue.data?.items ?? []).map((entry) => ({ ...entry, id: entry.bookingId }));

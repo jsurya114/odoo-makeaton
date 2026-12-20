@@ -50,6 +50,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | GET    | `/schedule`                           | owner, staff                   | PS-6         |
 | POST   | `/bookings/:id/cancel`                | owner, staff                   | PS-10        |
 | POST   | `/bookings/:id/reschedule`            | owner, staff                   | PS-10        |
+| GET    | `/operators`                          | owner, staff                   | PS-7         |
 | POST   | `/operators/:id/leave`                | owner, staff                   | PS-7         |
 | POST   | `/machines/:id/breakdown`             | owner, staff                   | PS-21        |
 | GET    | `/tools/available`                    | owner, staff                   | PS-16        |
@@ -189,13 +190,17 @@ Body: `{ reason }` (at least 5 characters). Cancels a booking that has not start
 
 Body: `{ slot: { startsAt, hours }, reason? }`. Moves a scheduled booking, or places a queued one, in one transaction. The old blocks are marked cancelled (kept as history) and new ones are booked with the same rules as `POST /bookings`. If the new slot is refused (`409 SLOT_NOT_FREE` and the other booking errors) nothing changes. The farmer gets the booking-confirmed text in the outbox. Returns `{ id, status, blocks, operatorId }`. `409 JOB_STARTED` once the job has begun.
 
+### GET /operators
+
+Query: `q` (part of the name), `page`, `pageSize`. Returns an offset page of active operators by name: `{ id, fullName, phone }`.
+
 ### POST /operators/:id/leave
 
 Body: `{ from, to, note?, reassign? }`. Puts leave on the operator's calendar, so the database refuses any booking over it. If the operator already has jobs in that time the answer is `409 OPERATOR_HAS_JOBS` naming the bookings. With `reassign: true` each job goes to another free operator, and `409 NO_REPLACEMENT_OPERATOR` (nothing saved) if one cannot be found. Returns `201 { leaveId, operatorId, reassigned: [{ bookingId, toOperatorId }] }`.
 
 ### POST /machines/:id/breakdown
 
-Body: `{ description, startsAt?, hours? }` (starts now, 24 hours by default, at most 240). Records a breakdown in the workshop log and blocks the machine's calendar. Every booked job in that time moves to a free machine of the same type for the same hours (and the farmer gets the breakdown text in the outbox); a job with no replacement goes back in the queue at its original place and is listed in `backInQueue` with the farmer's name and phone so staff can call. Every active owner and staff member gets the `breakdown_alert` text in English, naming the machine, the village of its last job that day (or the yard), what broke and the engine hours, once per breakdown. Returns `201 { maintenanceEventId, machine, from, to, moved, backInQueue, alerted }`, where `alerted` counts those alerts. `409 JOB_IN_PROGRESS` if the machine is in the middle of a job.
+Body: `{ description, startsAt?, hours? }` (starts now, 24 hours by default, at most 240). Records a breakdown in the workshop log and blocks the machine's calendar. Every booked job in that time moves to a free machine of the same type for the same hours (and the farmer gets the breakdown text in the outbox); a job with no replacement goes back in the queue at its original place and is listed in `backInQueue`. Both lists name the farmer and their phone, so staff can call. Every active owner and staff member gets the `breakdown_alert` text in English, naming the machine, the village of its last job that day (or the yard), what broke and the engine hours, once per breakdown. Returns `201 { maintenanceEventId, machine, from, to, moved, backInQueue, alerted }`, where `alerted` counts those alerts. `409 JOB_IN_PROGRESS` if the machine is in the middle of a job.
 
 Messages are queued in `notification_outbox`; sending them is issue #12. Cancel and reschedule send `schedule.changed` and `queue.changed`, leave and breakdown send the same (breakdown also sends `outbox.changed`), on `GET /events`.
 
