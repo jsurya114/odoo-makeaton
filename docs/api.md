@@ -347,6 +347,24 @@ The office routes are for the owner and staff:
 - **`GET /partners?q=&page=&pageSize=`**: an offset page of partners, the largest balance first: `{ id, fullName, phone, village, upiId, isActive, earned, paidOut, balance }`. `q` matches the name or phone.
 - **`POST /partners/:id/payouts`** with `{ amount, paidOn, method, reference? }` records money paid to the partner and returns `201` with the wallet after it. `method` is `cash`, `upi` or `bank_transfer`; anything but cash needs a reference. More than the balance gives `409 OVER_BALANCE`, checked with the partner locked so two payouts cannot overdraw. Writes `audit_log` and sends `partner_wallet.changed`.
 
+### Read-only share links
+
+The owner shares one report with someone who has no login (PS-30, issue #71). The `report_share` table is from migration `0001`; no migration was needed. Every response sends `Cache-Control: no-store`.
+
+**`POST /dashboard/shares`** (owner only) with `{ report?, days }` makes a link and returns `201` with `{ token, report, createdAt, expiresAt }`. `report` is `owner_summary` (the default), `machine_profit` or `dues_by_village`; `days` is 1 to 30. The link is the page `/share/<token>`. It writes `audit_log` (`report_share.create`).
+
+**`GET /dashboard/shares?page=&pageSize=`** (owner only) returns an offset page of the links that still work, newest first.
+
+**`DELETE /dashboard/shares/:token`** (owner only) revokes a link at once and returns `204`; an unknown link gives `404`. It writes `audit_log` (`report_share.revoke`).
+
+The shared routes need no sign-in and also send `Referrer-Policy: no-referrer`, so the token does not leak to other sites. They always cover the season running today, and show only what the report allows:
+
+- **`GET /shared/:token`**: `{ report, expiresAt, summary }`. `summary` is the `GET /dashboard?period=season` answer for `owner_summary`, and `null` for the other reports.
+- **`GET /shared/:token/machines?page=&pageSize=`**: the `GET /dashboard/machines` page, for `owner_summary` and `machine_profit`.
+- **`GET /shared/:token/dues?page=&pageSize=`**: the `GET /dashboard/dues` page, for `owner_summary` and `dues_by_village`.
+
+They show totals by machine and by village only, never farmer names or phone numbers. A link that is unknown, malformed, expired, revoked, or asked for a part its report does not show gets the same `404 LINK_NOT_FOUND`, so the answer never tells a guesser which links exist.
+
 ## Errors from database rules
 
 The error handler (`apps/api/src/lib/db-errors.ts`) maps each constraint name to one message and code. `machine_within_service_hours` returns `409` with code `MACHINE_SERVICE_DUE` and the database's sentence, for example "TR-03 has 1 h left before its service; this job needs 3 h".

@@ -28,6 +28,8 @@ import { createFieldCashStore } from './modules/field-cash/field-cash.queries.ts
 import { createFieldCashService } from './modules/field-cash/field-cash.service.ts';
 import { createDashboardStore } from './modules/dashboard/dashboard.queries.ts';
 import { createDashboardService } from './modules/dashboard/dashboard.service.ts';
+import { createSharesStore } from './modules/dashboard/shares.queries.ts';
+import { createSharesService } from './modules/dashboard/shares.service.ts';
 import { createFuelStore } from './modules/fuel/fuel.queries.ts';
 import { createFuelService } from './modules/fuel/fuel.service.ts';
 import { createJobCardsStore } from './modules/job-cards/job-cards.queries.ts';
@@ -72,6 +74,7 @@ const jobCards = createJobCardsService(
   requests.offerStrawReaper,
 );
 
+const dashboard = createDashboardService(createDashboardStore(db));
 const machinesStore = createMachinesStore(db);
 const machines = createMachinesService(machinesStore, notify);
 
@@ -99,7 +102,8 @@ const app = createApp({
   jobCards,
   fieldCash: createFieldCashService(createFieldCashStore(db), jobCards, notify),
   fuel: createFuelService(createFuelStore(db), jobCards, notify),
-  dashboard: createDashboardService(createDashboardStore(db)),
+  dashboard,
+  shares: createSharesService(createSharesStore(db), dashboard),
   partners: {
     service: createPartnersService({
       store: createPartnersStore(db),

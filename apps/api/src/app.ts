@@ -27,6 +27,8 @@ import { fieldCashRouter } from './modules/field-cash/field-cash.routes.ts';
 import type { FieldCashService } from './modules/field-cash/field-cash.service.ts';
 import { dashboardRouter } from './modules/dashboard/dashboard.routes.ts';
 import type { DashboardService } from './modules/dashboard/dashboard.service.ts';
+import { sharesRouter } from './modules/dashboard/shares.routes.ts';
+import type { SharesService } from './modules/dashboard/shares.service.ts';
 import { fuelRouter } from './modules/fuel/fuel.routes.ts';
 import type { FuelService } from './modules/fuel/fuel.service.ts';
 import { healthRouter } from './modules/health/health.routes.ts';
@@ -73,6 +75,7 @@ export interface AppDeps {
   maintenance?: MaintenanceService;
   parts?: PartsService;
   dashboard?: DashboardService;
+  shares?: SharesService;
   partners?: Pick<PartnersRouterOptions, 'service' | 'listMachineTypes' | 'signupLimiter'>;
 }
 
@@ -116,6 +119,8 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.machines) app.use('/api', machinesRouter(deps.machines, authenticate));
     if (deps.maintenance) app.use('/api', maintenanceRouter(deps.maintenance, authenticate));
     if (deps.parts) app.use('/api', partsRouter(deps.parts, authenticate));
+    // Before the dashboard router, so its owner guard is not the one that answers /dashboard/shares.
+    if (deps.shares) app.use('/api', sharesRouter(deps.shares, authenticate));
     if (deps.dashboard) app.use('/api', dashboardRouter(deps.dashboard, authenticate));
     if (deps.partners)
       app.use(
