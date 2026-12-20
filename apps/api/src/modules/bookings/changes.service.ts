@@ -90,8 +90,35 @@ export async function updateBooking(
         undefined,
         'JOB_STARTED',
       );
+    // A new day must fall inside a season, as when the booking was made, and the booking moves to that season. The
+    // agreed rate stays: staff re-quote by making a new booking. A booking with a slot is moved with reschedule, so
+    // its day and its slot cannot disagree.
+    let seasonId: number | null = null;
+    if (input.preferredDate !== undefined) {
+      if (booking.status === 'scheduled')
+        throw new HttpError(
+          409,
+          'This booking has a slot. Move the job to change its day',
+          { preferredDate: 'Move the job to change its day' },
+          'USE_RESCHEDULE',
+        );
+      const season = (
+        await sql<Row>`SELECT id FROM season WHERE ${input.preferredDate}::date BETWEEN starts_on AND ends_on`.execute(
+          trx,
+        )
+      ).rows[0];
+      if (!season)
+        throw new HttpError(
+          400,
+          'That date is outside every season',
+          { preferredDate: 'Choose a date inside a season' },
+          'NO_SEASON',
+        );
+      seasonId = Number(season.id);
+    }
     await sql`
       UPDATE booking SET
+        season_id = COALESCE(${seasonId}::bigint, season_id),
         preferred_date = COALESCE(${input.preferredDate ?? null}::date, preferred_date),
         crop = COALESCE(${input.crop ?? null}::crop, crop),
         estimated_quantity = COALESCE(${input.estimatedQuantity ?? null}::numeric, estimated_quantity)

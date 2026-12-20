@@ -9,10 +9,16 @@
 -- Service due and the hours left before a service were all off by the same
 -- amount for ever.
 --
--- Now a finished card also lifts the machine to its end reading when that is
--- higher. The worked hours (counted_engine_hours) still come from the card and
--- still decide how much of a booking's planned time is left, so a wrong start
--- reading cannot give anyone free hours: the meter only ever goes up.
+-- Now the record is the highest end reading seen on the machine. Adding each
+-- card's hours on top of a reading (the old rule) double counts when cards
+-- arrive out of order, as offline phones do: record 1200, a later card
+-- 1250 to 1253 syncs first (1253), then the earlier 1247 to 1250 would add 3
+-- more (1256) although the meter says 1253. A maximum gives 1253 in any
+-- order, when a card is sent again, and when it is corrected. The worked
+-- hours (counted_engine_hours) still come from the card and still decide how
+-- much of a booking's planned time is left. A reading below the record
+-- changes nothing, and a lowered correction does not take the record down:
+-- the office corrects the machine itself.
 -- Because a typing slip such as 12500 for 1250 would push the record up for
 -- good, a start reading may be at most 500 hours above the machine's record.
 -- =====================================================================
@@ -44,16 +50,8 @@ BEGIN
                 USING ERRCODE = 'check_violation', CONSTRAINT = 'meter_start_matches_machine';
         END IF;
     END IF;
-    IF TG_OP = 'UPDATE' AND OLD.machine_id = NEW.machine_id THEN
-        UPDATE machine SET engine_hours = engine_hours + (v_new - OLD.counted_engine_hours)
-        WHERE id = NEW.machine_id;
-    ELSE
-        IF TG_OP = 'UPDATE' THEN
-            UPDATE machine SET engine_hours = engine_hours - OLD.counted_engine_hours WHERE id = OLD.machine_id;
-        END IF;
-        UPDATE machine SET engine_hours = engine_hours + v_new WHERE id = NEW.machine_id;
-    END IF;
-    -- The record never stays below the meter the operator last read.
+    -- The record is the highest meter reading seen. A maximum gives the same answer whatever order cards arrive
+    -- in (offline phones sync late), and when a card is sent again or corrected.
     IF NEW.hour_meter_end IS NOT NULL THEN
         UPDATE machine SET engine_hours = greatest(engine_hours, NEW.hour_meter_end) WHERE id = NEW.machine_id;
     END IF;

@@ -648,7 +648,8 @@
       },
       "saveDetails": "Save the details",
       "detailsSaved": "Booking details saved.",
-      "nothingChanged": "Nothing was changed."
+      "nothingChanged": "Nothing was changed.",
+      "dateHasSlot": "Move the job to change the day."
     },
     "leave": {
       "title": "Operator leave",

@@ -195,7 +195,7 @@ Query: `date` (`YYYY-MM-DD`, India time). Returns everything the booking board d
 
 ### PATCH /bookings/:id
 
-Body: any of `preferredDate` (`YYYY-MM-DD`), `crop` (`soybean`, `wheat` or `other`) and `estimatedQuantity` (0.5 or more), at least one. Corrects what the farmer asked for on a booking that has not started (`queued` or `scheduled`); the slot is changed with reschedule. Names only the fields that were sent in the `audit_log` entry `booking_edited`. Returns `{ bookingId, status }`. `409 JOB_STARTED` once the job has started, `409 ALREADY_CANCELLED`, `404` for an unknown booking.
+Body: any of `preferredDate` (`YYYY-MM-DD`), `crop` (`soybean`, `wheat` or `other`) and `estimatedQuantity` (0.5 or more), at least one. Corrects what the farmer asked for on a booking that has not started (`queued` or `scheduled`); the slot is changed with reschedule. A new `preferredDate` must fall inside a season (`400 NO_SEASON`) and moves the booking to that season; the agreed rate stays. A booking that already has a slot keeps its day (`409 USE_RESCHEDULE`): move the job instead. Names only the fields that were sent in the `audit_log` entry `booking_edited`. Returns `{ bookingId, status }`. `409 JOB_STARTED` once the job has started, `409 ALREADY_CANCELLED`, `404` for an unknown booking.
 
 ### POST /bookings/:id/cancel
 
