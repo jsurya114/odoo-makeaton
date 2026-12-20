@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { JobCardItem } from '@dharti/shared';
 import { MoneyText } from '../../../components/common/FormattedValue';
 
-function Row({ label, value }: { label: string; value: string }) {
+/** One label and value in a job summary. Also used for a finish still waiting on the phone. */
+export function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4">
       <dt className="text-muted">{label}</dt>

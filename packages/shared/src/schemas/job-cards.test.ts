@@ -24,6 +24,20 @@ describe('jobCardStartSchema', () => {
   });
 });
 
+describe('jobCardStartSchema clientUuid', () => {
+  const start = { bookingId: 1, hourMeterStart: '1200.0' };
+
+  it('accepts an offline id and leaves it out when none is given', () => {
+    const clientUuid = '6f1c1d0e-8f5e-4b7a-9d6e-2a4c3b1f0a9d';
+    expect(jobCardStartSchema.parse({ ...start, clientUuid })).toMatchObject({ clientUuid });
+    expect(jobCardStartSchema.parse(start)).not.toHaveProperty('clientUuid');
+  });
+
+  it('refuses an id that is not a uuid', () => {
+    expect(jobCardStartSchema.safeParse({ ...start, clientUuid: 'abc' }).success).toBe(false);
+  });
+});
+
 describe('jobCardFinishSchema', () => {
   it('takes no stuck time unless it is given', () => {
     expect(jobCardFinishSchema.parse(finish)).toMatchObject({

@@ -14,7 +14,8 @@ import { longDate, partOfDay, ui } from '../../../lib/ui';
 import { useCurrentUser } from '../../auth/auth.api';
 import { todayInIndia } from '../../../lib/today';
 import { JobStageBadge } from '../components/JobStageBadge';
-import { JOBS_PAGE_SIZE, useJobs } from '../jobs.api';
+import { UnsentNotice } from '../components/UnsentNotice';
+import { JOBS_PAGE_SIZE, WHOLE_DAY, useJobs } from '../jobs.api';
 
 export function JobsPage() {
   const { t, i18n } = useTranslation();
@@ -22,6 +23,8 @@ export function JobsPage() {
   const date = params.get('date') ?? undefined;
   const page = Math.max(1, Number(params.get('page')) || 1);
   const jobs = useJobs({ date, page, pageSize: JOBS_PAGE_SIZE });
+  // Reads the whole day once, which also saves it on the phone so the list and each job open without signal.
+  useJobs({ date, page: 1, pageSize: WHOLE_DAY });
   const { data: session } = useCurrentUser();
   const firstName = session?.user.fullName?.split(' ')[0];
   const greeting = t(`home.greeting.${partOfDay()}`);
@@ -54,6 +57,7 @@ export function JobsPage() {
         title={t('jobs.title')}
         description={result ? t('jobs.count', { count: result.total }) : undefined}
       />
+      <UnsentNotice />
       <div className="mb-4 grid gap-2">
         <label className="flex items-center gap-2 text-sm font-semibold" htmlFor="jobs-date">
           <CalendarDays className="size-4 text-brand-600" aria-hidden />
@@ -174,7 +178,7 @@ function OfflineNotice() {
       className="mb-4 flex items-center gap-3 rounded-2xl border border-gold-100 bg-gold-50 p-4 text-sm font-semibold text-gold-700"
     >
       <WifiOff className="size-5" aria-hidden />
-      {t('jobs.offline')}
+      {t('jobs.noSignal')}
     </p>
   );
 }

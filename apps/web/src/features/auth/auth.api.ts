@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FarmerSignupInput, LoginInput, PartnerSignupInput, UserRole } from '@dharti/shared';
 import { getJson, postJson } from '../../lib/api-client';
+import { clearOfflineData, openOfflineData, suspendOfflineData } from '../jobs/offline/offline.db';
 
 export type { UserRole } from '@dharti/shared';
 export type AuthUser = { id: number; fullName?: string; role: UserRole };
@@ -11,17 +12,31 @@ export const authKeys = {
   currentUser: () => [...authKeys.all, 'current-user'] as const,
 };
 
-async function fetchCurrentUser() {
-  const user = await getJson<AuthUser>('/auth/me');
+// Auth queries can finish after a different account starts signing in. Never open that stale session.
+let authGeneration = 0;
+
+function beginLogin() {
+  authGeneration += 1;
+  suspendOfflineData();
+}
+
+async function fetchCurrentUser({ signal }: { signal: AbortSignal }) {
+  const requested = authGeneration;
+  const user = await getJson<AuthUser>('/auth/me', signal);
+  if (signal.aborted || requested !== authGeneration) throw new Error('Session changed');
+  await openOfflineData(user.id, signal);
+  if (signal.aborted || requested !== authGeneration) throw new Error('Session changed');
   return { user };
 }
 
 async function createSession(credentials: LoginInput) {
+  beginLogin();
   const user = await postJson<AuthUser>('/auth/login', credentials);
   return { user };
 }
 
 async function createPartner(input: PartnerSignupInput) {
+  beginLogin();
   const user = await postJson<AuthUser>('/auth/register', input);
   return { user };
 }
@@ -42,8 +57,11 @@ export function useCurrentUser() {
 /** Starts showing a new session: nothing from an earlier one (an expired one, or another person's) may show. */
 function useStartSession() {
   const queryClient = useQueryClient();
-  return (session: { user: AuthUser }) => {
+  return async (session: { user: AuthUser }) => {
+    authGeneration += 1;
     queryClient.clear();
+    // Opens this person's offline data; another person's is deleted first.
+    await openOfflineData(session.user.id);
     queryClient.setQueryData(authKeys.currentUser(), session);
   };
 }
@@ -72,7 +90,9 @@ export function useLogout() {
     mutationFn: destroySession,
     onSuccess: async () => {
       // Every cached answer goes, not only the sign-in: farmer names, phones and balances must not outlive the session.
+      authGeneration += 1;
       queryClient.clear();
+      await clearOfflineData();
     },
   });
 }
