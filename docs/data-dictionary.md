@@ -1224,7 +1224,6 @@ A request for a staff or operator account. No login exists until the owner appro
 | `full_name`     | `text`                     | NOT NULL |                    |                                                 |
 | `phone`         | `text`                     | NOT NULL |                    |                                                 |
 | `role`          | `user_role`                | NOT NULL |                    | One of: owner, staff, operator, partner, farmer |
-| `password_hash` | `text`                     | NOT NULL |                    |                                                 |
 | `status`        | `signup_status`            | NOT NULL | `'pending'`        | One of: pending, approved, rejected             |
 | `hourly_wage`   | `numeric(8,2)`             | null     |                    |                                                 |
 | `reviewed_by`   | `bigint`                   | null     |                    | FK → app_user.id                                |

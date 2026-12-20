@@ -1,6 +1,6 @@
-// All SQL for staff and operator sign-ups (migration 0015). A request holds the hashed password and nothing grants
-// access until the owner approves: only then is the app_user row created, in the same transaction as the decision
-// and its audit row.
+// All SQL for staff and operator sign-ups (migration 0015). A request holds a name and a phone, no password, and
+// nothing grants access until the owner approves: only then is the app_user row created (with the password the owner
+// set), in the same transaction as the decision and its audit row.
 
 import { sql, type Kysely } from 'kysely';
 import type { SignupRequestItem, SignupRole, SignupStatus } from '@dharti/shared';
@@ -15,7 +15,6 @@ export interface NewSignup {
   fullName: string;
   phone: string;
   role: SignupRole;
-  passwordHash: string;
 }
 
 /** `ignored` means the phone already has an account or a waiting request: nothing is saved and nothing is said. */
@@ -29,7 +28,12 @@ export interface SignupsStore {
   count(status: SignupStatus | undefined): Promise<number>;
   find(id: number): Promise<SignupRequestItem | undefined>;
   /** Creates the account and marks the request approved. An operator needs an hourly wage. */
-  approve(id: number, reviewerId: number, hourlyWage: string | null): Promise<DecideResult>;
+  approve(
+    id: number,
+    reviewerId: number,
+    passwordHash: string,
+    hourlyWage: string | null,
+  ): Promise<DecideResult>;
   reject(id: number, reviewerId: number, reason: string): Promise<DecideResult>;
 }
 
@@ -66,11 +70,8 @@ export function createSignupsStore(db: Kysely<Database>): SignupsStore {
       role: SignupRole;
       full_name: string;
       phone: string;
-      password_hash: string;
     }>`
-      SELECT status, role, full_name, phone, password_hash FROM signup_request WHERE id = ${id} FOR UPDATE`.execute(
-      trx,
-    );
+      SELECT status, role, full_name, phone FROM signup_request WHERE id = ${id} FOR UPDATE`.execute(trx);
     return rows[0];
   }
 
@@ -83,8 +84,8 @@ export function createSignupsStore(db: Kysely<Database>): SignupsStore {
           SELECT count(*)::int AS total FROM signup_request WHERE status = 'pending'`.execute(trx);
         if (waiting[0]!.total >= MAX_PENDING_REQUESTS) return { outcome: 'full' } as const;
         const { rows } = await sql<{ id: number }>`
-          INSERT INTO signup_request (full_name, phone, role, password_hash)
-          SELECT ${signup.fullName}, ${signup.phone}, ${signup.role}::user_role, ${signup.passwordHash}
+          INSERT INTO signup_request (full_name, phone, role)
+          SELECT ${signup.fullName}, ${signup.phone}, ${signup.role}::user_role
           WHERE NOT EXISTS (SELECT 1 FROM app_user WHERE phone = ${signup.phone})
           ON CONFLICT (phone) WHERE status = 'pending' DO NOTHING
           RETURNING id`.execute(trx);
@@ -113,7 +114,7 @@ export function createSignupsStore(db: Kysely<Database>): SignupsStore {
       return rows[0] ? toItem(rows[0]) : undefined;
     },
 
-    approve(id, reviewerId, hourlyWage) {
+    approve(id, reviewerId, passwordHash, hourlyWage) {
       return withTransaction(db, async (trx) => {
         const request = await lock(trx, id);
         if (!request) return { outcome: 'not_found' } as const;
@@ -122,7 +123,7 @@ export function createSignupsStore(db: Kysely<Database>): SignupsStore {
         const wage = request.role === 'operator' ? hourlyWage : null;
         const { rows } = await sql<{ id: number }>`
           INSERT INTO app_user (full_name, phone, role, password_hash, hourly_wage)
-          VALUES (${request.full_name}, ${request.phone}, ${request.role}::user_role, ${request.password_hash}, ${wage})
+          VALUES (${request.full_name}, ${request.phone}, ${request.role}::user_role, ${passwordHash}, ${wage})
           RETURNING id`.execute(trx);
         const userId = Number(rows[0]!.id);
         await sql`UPDATE signup_request

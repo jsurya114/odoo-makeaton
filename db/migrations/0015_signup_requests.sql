@@ -2,11 +2,13 @@
 -- Migration 0015: staff and operators ask for an account on the sign-up page.
 --
 -- Anyone can type a phone number, so a staff or operator sign-up must not
--- give access by itself. It saves a request (with the password already
--- hashed) and nothing else: no app_user row exists until the owner approves.
--- Approving creates the app_user and records who did it; for an operator the
--- owner also sets the hourly wage, which the database requires. Rejecting
--- needs a reason. A review is final, like a partner's equipment listing.
+-- give access by itself, and it must not carry a password: whoever sent the
+-- request may not own that phone. It saves who is asking and nothing else; no
+-- app_user row exists until the owner approves. The owner checks the person
+-- by calling the number, and sets a password when approving, which they give
+-- on that call. For an operator the owner also sets the hourly wage, which
+-- the database requires. Rejecting needs a reason. A review is final, like a
+-- partner's equipment listing.
 -- Farmers and partners keep signing up directly (migrations 0010 and 0011):
 -- what they can reach never includes the business's own data.
 -- =====================================================================
@@ -19,7 +21,6 @@ CREATE TABLE signup_request (
     phone         text          NOT NULL CHECK (phone ~ '^[6-9][0-9]{9}$'),
     -- Only the roles that work for the business. Owner, partner and farmer never come through here.
     role          user_role     NOT NULL CHECK (role IN ('staff', 'operator')),
-    password_hash text          NOT NULL,
     status        signup_status NOT NULL DEFAULT 'pending',
     -- Set by the owner when approving an operator (app_user needs it for an operator).
     hourly_wage   numeric(8,2)  CHECK (hourly_wage >= 0),
@@ -41,14 +42,13 @@ CREATE TABLE signup_request (
 CREATE UNIQUE INDEX signup_request_one_pending_per_phone ON signup_request (phone) WHERE status = 'pending';
 CREATE INDEX signup_request_status_idx ON signup_request (status, created_at);
 
--- A review is final: a decided request cannot change, and nothing but the decision fields can change on a pending one.
+-- A review is final: a decided request cannot change, and a waiting one can only be decided, not edited.
 CREATE FUNCTION signup_request_review_is_final() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
     IF OLD.status <> 'pending' THEN
         RAISE EXCEPTION 'A sign-up request that was decided cannot change' USING ERRCODE = '23514';
     END IF;
-    IF NEW.full_name <> OLD.full_name OR NEW.phone <> OLD.phone OR NEW.role <> OLD.role
-       OR NEW.password_hash <> OLD.password_hash THEN
+    IF NEW.full_name <> OLD.full_name OR NEW.phone <> OLD.phone OR NEW.role <> OLD.role THEN
         RAISE EXCEPTION 'A sign-up request cannot be edited, only decided' USING ERRCODE = '23514';
     END IF;
     RETURN NEW;

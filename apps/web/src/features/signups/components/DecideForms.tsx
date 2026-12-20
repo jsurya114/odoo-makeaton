@@ -1,10 +1,12 @@
-// The owner approves a staff or operator sign-up (an operator also gets an hourly wage), or rejects it with a reason.
-// Approving creates the login, so the owner sees who is asking before deciding.
+// The owner approves a staff or operator sign-up, or rejects it with a reason. The request has no password: the owner
+// calls the number first, then sets the password here and gives it on that call (an operator also gets an hourly
+// wage). Approving creates the login, so the owner sees who is asking before deciding.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
+  MIN_PARTNER_PASSWORD_LENGTH,
   signupApproveSchema,
   signupRejectSchema,
   type SignupApproveInput,
@@ -45,9 +47,9 @@ export function ApproveForm({ item, onSaved }: Props) {
   const toast = useToast();
   const approve = useApproveSignup(item.id);
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<{ hourlyWage?: unknown }, unknown, SignupApproveInput>({
+  const form = useForm<{ password: string; hourlyWage?: unknown }, unknown, SignupApproveInput>({
     resolver: zodResolver(signupApproveSchema),
-    defaultValues: { hourlyWage: '' },
+    defaultValues: { password: '', hourlyWage: '' },
   });
 
   async function submit(values: SignupApproveInput) {
@@ -57,7 +59,7 @@ export function ApproveForm({ item, onSaved }: Props) {
       toast.show('success', t('signups.approved', { name: item.fullName }));
       onSaved();
     } catch (error: unknown) {
-      if (!showServerErrors(form.setError, error, ['hourlyWage']))
+      if (!showServerErrors(form.setError, error, ['password', 'hourlyWage']))
         setFormError(error instanceof ApiError ? error.message : t('common.error'));
     }
   }
@@ -71,6 +73,15 @@ export function ApproveForm({ item, onSaved }: Props) {
           {formError}
         </p>
       )}
+      <FormField
+        label={t('signups.password')}
+        hint={t('signups.passwordHint', { count: MIN_PARTNER_PASSWORD_LENGTH })}
+        type="text"
+        autoComplete="off"
+        required
+        error={form.formState.errors.password?.message}
+        {...form.register('password')}
+      />
       {item.role === 'operator' && (
         <FormField
           label={t('signups.hourlyWage')}

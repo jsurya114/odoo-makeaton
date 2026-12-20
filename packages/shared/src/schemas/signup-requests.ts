@@ -1,5 +1,7 @@
 // Input rules and response shapes for staff and operator sign-ups. Someone asks for an account on the sign-in
-// page; the owner approves or rejects the request. The same rules run on the forms and in the API.
+// page with their name and phone only (nobody can prove a phone is theirs on a form, so no password is taken). The
+// owner calls the number, and approving sets the password they give on that call. The same rules run on the forms
+// and in the API.
 
 import { z } from 'zod';
 import { SIGNUP_ROLES, SIGNUP_STATUSES } from '../enums.ts';
@@ -17,10 +19,6 @@ export const signupRequestSchema = z.object({
     .min(1, { error: 'Enter your name' })
     .max(100, { error: 'Use at most 100 characters' }),
   phone: phoneSchema,
-  password: z
-    .string({ error: 'Choose a password' })
-    .min(MIN_PARTNER_PASSWORD_LENGTH, { error: `Use at least ${MIN_PARTNER_PASSWORD_LENGTH} characters` })
-    .max(MAX_SECRET_LENGTH, { error: 'That password is too long' }),
   role: z.enum(SIGNUP_ROLES, { error: 'Choose staff or operator' }),
 });
 
@@ -30,9 +28,13 @@ export const signupListQuerySchema = listQuerySchema.omit({ q: true }).extend({
 
 export const MAX_HOURLY_WAGE = 9999.99;
 
-/** The wage is only needed for an operator; the API says so when it is missing. */
+/** The password is the one the owner gives the person on the call. The wage is only needed for an operator. */
 export const signupApproveSchema = z
   .object({
+    password: z
+      .string({ error: 'Set a password for them' })
+      .min(MIN_PARTNER_PASSWORD_LENGTH, { error: `Use at least ${MIN_PARTNER_PASSWORD_LENGTH} characters` })
+      .max(MAX_SECRET_LENGTH, { error: 'That password is too long' }),
     hourlyWage: z.preprocess(
       (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
       positiveMoneySchema.optional(),

@@ -33,7 +33,7 @@ function build(signupLimit = 5) {
   return { app, service };
 }
 const as = (userId: number) => `${AUTH_COOKIE}=${signSession(userId, secret)}`;
-const body = { fullName: 'Ravi Kumar', phone: '9000000099', password: 'long-enough', role: 'operator' };
+const body = { fullName: 'Ravi Kumar', phone: '9000000099', role: 'operator' };
 
 describe('POST /auth/request-access', () => {
   it('saves the request and starts no session', async () => {
@@ -54,20 +54,22 @@ describe('POST /auth/request-access', () => {
     expect(service.request).not.toHaveBeenCalled();
   });
 
-  it('refuses a short password before anything is saved', async () => {
+  it('takes no password: a form cannot prove the phone is the sender’s', async () => {
     const { app, service } = build();
     const res = await request(app)
       .post('/api/auth/request-access')
-      .send({ ...body, password: 'short' });
-    expect(res.status).toBe(400);
-    expect(service.request).not.toHaveBeenCalled();
+      .send({ ...body, password: 'chosen-by-sender' });
+    expect(res.status).toBe(202);
+    expect(service.request).toHaveBeenCalledWith(body);
   });
 
   it('limits requests per address', async () => {
-    const { app } = build(1);
+    const { app, service } = build(1);
     expect((await request(app).post('/api/auth/request-access').send(body)).status).toBe(202);
     const second = await request(app).post('/api/auth/request-access').send(body);
     expect(second.status).toBe(429);
+    // The refused request never reaches the service: nothing is hashed or saved.
+    expect(service.request).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -78,9 +80,9 @@ describe('/signup-requests', () => {
     const approved = await request(app)
       .post('/api/signup-requests/7/approve')
       .set('Cookie', as(1))
-      .send({ hourlyWage: '150' });
+      .send({ password: 'owner-set-1', hourlyWage: '150' });
     expect(approved.status).toBe(200);
-    expect(service.approve).toHaveBeenCalledWith(7, 1, { hourlyWage: '150' });
+    expect(service.approve).toHaveBeenCalledWith(7, 1, { password: 'owner-set-1', hourlyWage: '150' });
     const rejected = await request(app)
       .post('/api/signup-requests/7/reject')
       .set('Cookie', as(1))
@@ -99,7 +101,7 @@ describe('/signup-requests', () => {
     const res = await request(app)
       .post('/api/signup-requests/7/approve')
       .set('Cookie', as(id))
-      .send({ hourlyWage: '150' });
+      .send({ password: 'owner-set-1', hourlyWage: '150' });
     expect(res.status).toBe(403);
     expect(service.approve).not.toHaveBeenCalled();
   });
@@ -107,6 +109,16 @@ describe('/signup-requests', () => {
   it('refuses a visitor who is not signed in', async () => {
     const { app } = build();
     expect((await request(app).get('/api/signup-requests')).status).toBe(401);
+  });
+
+  it('refuses an approval without a password for them', async () => {
+    const { app, service } = build();
+    const res = await request(app)
+      .post('/api/signup-requests/7/approve')
+      .set('Cookie', as(1))
+      .send({ password: 'short', hourlyWage: '150' });
+    expect(res.status).toBe(400);
+    expect(service.approve).not.toHaveBeenCalled();
   });
 
   it('refuses a rejection without a reason', async () => {

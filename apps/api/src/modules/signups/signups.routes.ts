@@ -1,5 +1,5 @@
 // Sign-up routes. HTTP only: the rules live in signups.service.ts.
-//   POST /api/auth/request-access            anyone: a staff or operator asks for an account (no session is started)
+//   POST /api/auth/request-access            anyone: a staff or operator asks for an account (name and phone only, no session)
 //   /api/signup-requests                     owner only: list, approve and reject
 
 import { Router, type RequestHandler } from 'express';

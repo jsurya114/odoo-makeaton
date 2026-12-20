@@ -54,7 +54,7 @@
     "footer": "Dharti Agri Rentals · Indore, Madhya Pradesh",
     "haveAccount": "Already have an account?",
     "signUpTitle": "Create an account",
-    "signUpSubtitle": "Choose who you are. Staff and operators are added by the owner after a check.",
+    "signUpSubtitle": "Choose who you are. Staff and operators are added by the owner after a call.",
     "fullName": "Your name",
     "newPassword": "Choose a password",
     "newPasswordHint": "At least {{count}} characters.",
@@ -68,12 +68,12 @@
     "whoAreYou": "Who are you?",
     "roleHelp": {
       "partner": "List the machines you own. Once our office approves them, farmers can book them and you earn a share of every bill.",
-      "staff": "For the office team. You can sign in once the owner approves your request.",
-      "operator": "For tractor and harvester drivers. You can sign in once the owner approves your request."
+      "staff": "For the office team. The owner will call this number to confirm it is you, then give you a password.",
+      "operator": "For tractor and harvester drivers. The owner will call this number to confirm it is you, then give you a password."
     },
     "requestAccess": "Send request",
     "requestSent": "Request sent",
-    "requestSentText": "The owner will look at your request. Once it is approved, sign in with this phone number and the password you chose.",
+    "requestSentText": "The owner will call this number to confirm it is you and give you a password. Once that is done, sign in with the number and that password.",
     "backToSignIn": "Back to sign in"
   },
   "navigation": {
@@ -1007,7 +1007,7 @@
     "payoutSaved": "Payout saved."
   },
   "signups": {
-    "help": "Staff and operators who asked for an account. They cannot sign in until you approve.",
+    "help": "Staff and operators who asked for an account. Call the number to check it is them, then approve and give them the password you set.",
     "name": "Name",
     "asks": "Asks to join as",
     "status": "Status",
@@ -1028,8 +1028,8 @@
     "approveTitle": "Approve this request",
     "rejectTitle": "Reject this request",
     "approveHelp": {
-      "staff": "Approving lets this person sign in as office staff.",
-      "operator": "Approving lets this person sign in as an operator. Set what they are paid per hour."
+      "staff": "Approving lets this person sign in as office staff, with the password you set.",
+      "operator": "Approving lets this person sign in as an operator, with the password you set. Set what they are paid per hour."
     },
     "hourlyWage": "Hourly wage (₹)",
     "hourlyWageHint": "Used for the cost of each job they do.",
@@ -1038,6 +1038,8 @@
     "approved": "{{name}} can now sign in.",
     "rejected": "Request rejected.",
     "nothingWaiting": "No requests are waiting.",
-    "none": "No requests."
+    "none": "No requests.",
+    "password": "Password for them",
+    "passwordHint": "At least {{count}} characters. Give it to them on the call; they cannot see it again."
   }
 }

@@ -660,7 +660,6 @@ export interface SignupRequest {
   full_name: string;
   hourly_wage: Numeric | null;
   id: Generated<number>;
-  password_hash: string;
   phone: string;
   reject_reason: string | null;
   reviewed_at: Timestamp | null;

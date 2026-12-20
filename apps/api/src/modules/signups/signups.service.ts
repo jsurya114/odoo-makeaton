@@ -1,6 +1,7 @@
-// Sign-up rules for staff and operators: asking never gives access. The request waits for the owner, who approves
-// it (an operator also gets an hourly wage) or rejects it with a reason. Whether a phone already has an account is
-// never revealed to the person asking.
+// Sign-up rules for staff and operators: asking never gives access and carries no password, because nobody can prove
+// on a form that a phone is theirs. The request waits for the owner, who calls the number, then approves it (setting
+// the password they give on that call, and an operator's hourly wage) or rejects it with a reason. Whether a phone
+// already has an account is never revealed to the person asking.
 
 import type {
   PageResult,
@@ -49,7 +50,6 @@ export function createSignupsService({ store, notify, hashSecret }: SignupsDeps)
         fullName: input.fullName,
         phone: input.phone,
         role: input.role,
-        passwordHash: await hashSecret(input.password),
       });
       if (result.outcome === 'full')
         throw new HttpError(503, 'Too many requests are waiting. Try again later', undefined, 'SIGNUPS_FULL');
@@ -65,7 +65,8 @@ export function createSignupsService({ store, notify, hashSecret }: SignupsDeps)
     },
 
     async approve(id, reviewerId, input) {
-      return afterDecision(id, await store.approve(id, reviewerId, input.hourlyWage ?? null));
+      const passwordHash = await hashSecret(input.password);
+      return afterDecision(id, await store.approve(id, reviewerId, passwordHash, input.hourlyWage ?? null));
     },
 
     async reject(id, reviewerId, input) {

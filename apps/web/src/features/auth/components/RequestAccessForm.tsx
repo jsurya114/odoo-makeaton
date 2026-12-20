@@ -1,11 +1,12 @@
-// A staff member or an operator asks for an account. Nothing is created until the owner approves, so after sending
-// the form says so instead of signing anyone in. The answer is the same whether or not the phone is already known.
+// A staff member or an operator asks for an account with a name and a phone. There is no password: nobody can prove
+// on a form that a phone is theirs, so the owner calls the number and sets the password when approving. Nothing is
+// created until then. The answer is the same whether or not the phone is already known.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { CheckCircle2, Lock, Phone, UserRound } from 'lucide-react';
-import { MIN_PARTNER_PASSWORD_LENGTH, signupRequestSchema, type SignupRequestInput } from '@dharti/shared';
+import { CheckCircle2, Phone, UserRound } from 'lucide-react';
+import { signupRequestSchema, type SignupRequestInput } from '@dharti/shared';
 import type { SignupRole } from '@dharti/shared';
 import { FormField } from '../../../components/common/FormField';
 import { ApiError } from '../../../lib/api-client';
@@ -13,8 +14,8 @@ import { showServerErrors } from '../../../lib/form-errors';
 import { ui } from '../../../lib/ui';
 import { useRequestAccess } from '../auth.api';
 
-type Values = { fullName: string; phone: string; password: string; role: SignupRole };
-const FIELDS = ['fullName', 'phone', 'password'] as const;
+type Values = { fullName: string; phone: string; role: SignupRole };
+const FIELDS = ['fullName', 'phone'] as const;
 
 export function RequestAccessForm({ role, onDone }: { role: SignupRole; onDone: () => void }) {
   const { t } = useTranslation();
@@ -23,7 +24,7 @@ export function RequestAccessForm({ role, onDone }: { role: SignupRole; onDone: 
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<Values, unknown, SignupRequestInput>({
     resolver: zodResolver(signupRequestSchema),
-    defaultValues: { fullName: '', phone: '', password: '', role },
+    defaultValues: { fullName: '', phone: '', role },
   });
   const { errors } = form.formState;
 
@@ -71,16 +72,6 @@ export function RequestAccessForm({ role, onDone }: { role: SignupRole; onDone: 
         startIcon={<Phone className="size-5" aria-hidden />}
         error={errors.phone?.message}
         {...form.register('phone')}
-      />
-      <FormField
-        label={t('auth.newPassword')}
-        hint={t('auth.newPasswordHint', { count: MIN_PARTNER_PASSWORD_LENGTH })}
-        type="password"
-        autoComplete="new-password"
-        required
-        startIcon={<Lock className="size-5" aria-hidden />}
-        error={errors.password?.message}
-        {...form.register('password')}
       />
       {formError && (
         <p

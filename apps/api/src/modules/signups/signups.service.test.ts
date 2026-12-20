@@ -1,4 +1,4 @@
-// Proves the sign-up rules without a database: a request stores only a hash and gives no access, a taken phone is
+// Proves the sign-up rules without a database: a request holds only a name and a phone and gives no access, a taken phone is
 // not revealed, an operator needs a wage to be approved, and a request is decided once.
 
 import { describe, expect, it, vi } from 'vitest';
@@ -24,19 +24,17 @@ function build(overrides: Partial<SignupsStore> = {}) {
 const input = {
   fullName: 'Ravi Kumar',
   phone: '9000000099',
-  password: 'long-enough',
   role: 'operator' as const,
 };
 
 describe('request', () => {
-  it('stores only the hash and tells the owner', async () => {
+  it('saves the name, phone and role, and tells the owner', async () => {
     const { service, store, notify } = build();
     await service.request(input);
     expect(store.create).toHaveBeenCalledWith({
       fullName: 'Ravi Kumar',
       phone: '9000000099',
       role: 'operator',
-      passwordHash: 'hashed:long-enough',
     });
     expect(notify).toHaveBeenCalledTimes(1);
   });
@@ -54,16 +52,18 @@ describe('request', () => {
 });
 
 describe('approve', () => {
-  it('passes the wage on, announces, and returns the request', async () => {
+  it('stores only the hash of the password the owner set, passes the wage on and announces', async () => {
     const { service, store, notify } = build();
-    await expect(service.approve(7, 1, { hourlyWage: '150.00' })).resolves.toBe(item);
-    expect(store.approve).toHaveBeenCalledWith(7, 1, '150.00');
+    await expect(service.approve(7, 1, { password: 'owner-set-1', hourlyWage: '150.00' })).resolves.toBe(
+      item,
+    );
+    expect(store.approve).toHaveBeenCalledWith(7, 1, 'hashed:owner-set-1', '150.00');
     expect(notify).toHaveBeenCalledTimes(1);
   });
 
   it('asks for the wage of an operator, on the wage field', async () => {
     const { service, notify } = build({ approve: vi.fn(async () => ({ outcome: 'needs_wage' }) as const) });
-    await expect(service.approve(7, 1, {})).rejects.toMatchObject({
+    await expect(service.approve(7, 1, { password: 'owner-set-1' })).rejects.toMatchObject({
       status: 400,
       fields: { hourlyWage: expect.any(String) },
     });
@@ -72,15 +72,17 @@ describe('approve', () => {
 
   it('answers 409 for a request that was already decided', async () => {
     const { service } = build({ approve: vi.fn(async () => ({ outcome: 'reviewed' }) as const) });
-    await expect(service.approve(7, 1, { hourlyWage: '150' })).rejects.toMatchObject({
-      status: 409,
-      code: 'ALREADY_REVIEWED',
-    });
+    await expect(service.approve(7, 1, { password: 'owner-set-1', hourlyWage: '150' })).rejects.toMatchObject(
+      {
+        status: 409,
+        code: 'ALREADY_REVIEWED',
+      },
+    );
   });
 
   it('answers 404 for an unknown request', async () => {
     const { service } = build({ approve: vi.fn(async () => ({ outcome: 'not_found' }) as const) });
-    await expect(service.approve(9, 1, {})).rejects.toMatchObject({ status: 404 });
+    await expect(service.approve(9, 1, { password: 'owner-set-1' })).rejects.toMatchObject({ status: 404 });
   });
 });
 
