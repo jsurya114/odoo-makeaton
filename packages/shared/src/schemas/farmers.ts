@@ -28,6 +28,21 @@ export const farmerCreateSchema = z.object({
   preferredLanguage: z.enum(LANGUAGE_CODES).default('hi'),
 });
 
+/**
+ * The office corrects a farmer's name, phone, village or language. Only what is sent changes. A farmer who has a login
+ * keeps it: the login's name and phone follow, and a changed phone ends their open sessions.
+ */
+export const farmerUpdateSchema = z
+  .object({
+    fullName: farmerCreateSchema.shape.fullName.optional(),
+    phone: phoneSchema.optional(),
+    villageId: idSchema.optional(),
+    preferredLanguage: z.enum(LANGUAGE_CODES).optional(),
+  })
+  .refine((changes) => Object.values(changes).some((value) => value !== undefined), {
+    error: 'Change at least one detail',
+  });
+
 export const fieldCreateSchema = z
   .object({
     villageId: idSchema,
@@ -98,6 +113,7 @@ export const villageCreateSchema = z.object({
 });
 
 export type FarmerCreateInput = z.infer<typeof farmerCreateSchema>;
+export type FarmerUpdateInput = z.infer<typeof farmerUpdateSchema>;
 export type FieldCreateInput = z.infer<typeof fieldCreateSchema>;
 export type FarmerListQuery = z.infer<typeof farmerListQuerySchema>;
 export type VillageLookupQuery = z.infer<typeof villageLookupQuerySchema>;
@@ -167,6 +183,12 @@ export interface FarmerBookingItem {
   preferredDate: string;
   /** Null for a take-home tool booking, which has no field (booking.field_id is optional in the schema). */
   fieldLabel: string | null;
+  /** When the work starts (after the drive) and for how long; null while the booking waits for a slot. */
+  slot: { startsAt: string; hours: number } | null;
+  /** 0 for a normal place in the queue, 1 to 9 when the office moved the farmer up. */
+  priority: number;
+  crop: string | null;
+  estimatedQuantity: string;
 }
 
 export interface FarmerToolOut {

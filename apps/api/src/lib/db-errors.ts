@@ -98,7 +98,8 @@ const MESSAGES: Record<string, Mapped> = {
     field: 'hourMeterEnd',
   },
   meter_start_matches_machine: {
-    message: 'That start reading is ahead of the machine meter. Check the reading',
+    message:
+      'That start reading is far above the machine meter. Check the reading, or ask the office to correct the machine',
     code: 'METER_START',
     field: 'hourMeterStart',
   },

@@ -53,6 +53,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | GET    | `/queue/offers`                       | owner, staff                   | PS-8         |
 | POST   | `/bookings/:id/queue-jump`            | owner, staff                   | PS-8         |
 | GET    | `/schedule`                           | owner, staff                   | PS-6         |
+| PATCH  | `/bookings/:id`                       | owner, staff                   | PS-10        |
 | POST   | `/bookings/:id/cancel`                | owner, staff                   | PS-10        |
 | POST   | `/bookings/:id/reschedule`            | owner, staff                   | PS-10        |
 | GET    | `/operators`                          | owner, staff                   | PS-7         |
@@ -192,6 +193,10 @@ Body: `{ priority: 1..9, reason }`. Moves a queued booking up. The reason is req
 
 Query: `date` (`YYYY-MM-DD`, India time). Returns everything the booking board draws for that day: `{ date, machines: [{ id, code, type, status }], machineBlocks: [{ id, machineId, kind, bookingId, farmerName, villageName, startsAt, endsAt, travelMinutes, note }], operatorBlocks: [{ id, operatorId, operatorName, kind, bookingId, startsAt, endsAt, note }] }`. Cancelled blocks are left out.
 
+### PATCH /bookings/:id
+
+Body: any of `preferredDate` (`YYYY-MM-DD`), `crop` (`soybean`, `wheat` or `other`) and `estimatedQuantity` (0.5 or more), at least one. Corrects what the farmer asked for on a booking that has not started (`queued` or `scheduled`); the slot is changed with reschedule. A new `preferredDate` must fall inside a season (`400 NO_SEASON`) and moves the booking to that season; the agreed rate stays. A booking that already has a slot keeps its day (`409 USE_RESCHEDULE`): move the job instead. Names only the fields that were sent in the `audit_log` entry `booking_edited`. Returns `{ bookingId, status }`. `409 JOB_STARTED` once the job has started, `409 ALREADY_CANCELLED`, `404` for an unknown booking.
+
 ### POST /bookings/:id/cancel
 
 Body: `{ reason }` (at least 5 characters). Cancels a booking that has not started: the database frees its machine and operator blocks, the reason is saved on the booking and the staff member and reason are written to `audit_log`. Returns `{ bookingId, status: "cancelled" }`. `409 JOB_STARTED` once the job is in progress or has a job card, `409 ALREADY_CANCELLED`. No fee is charged for cancelling (rain or otherwise) until the owner decides a rule.
@@ -221,6 +226,8 @@ Creating a booking sends `schedule.changed` (scheduled) or `queue.changed` (queu
 Every farmers response sends `Cache-Control: no-store`, because it holds phone numbers and balances. Operators and partners get `403`.
 
 **`GET /farmers?q=&villageId=&login=&sort=&page=&pageSize=`** returns an offset page of `{ id, fullName, phone, villageId, villageName, villageNameHi }`. `q` (at least 2 characters) matches the name or village anywhere in the text, and the phone from its start, so "9811" finds the number. `login=waiting` keeps only farmers who signed up and wait for the office to call. `sort` is `name` (default) or `newest`; ties are broken by id, so pages never skip or repeat a farmer.
+
+**`PATCH /farmers/:id`** (owner, staff) with any of `{ fullName, phone, villageId, preferredLanguage }`, at least one, corrects a farmer and returns the profile. A phone already in use gives `409 PHONE_TAKEN` on `phone`. If the farmer has a login, its name and number follow, and a new number ends their open sessions. The `audit_log` entry `farmer_updated` names only the fields that changed. A farmer's profile `bookings.recent` items also carry `slot`, `priority`, `crop` and `estimatedQuantity`, so the office can edit or cancel from there.
 
 **`POST /farmers`** with `{ fullName, phone, villageId, farmerGroupId?, preferredLanguage? }` returns `201` and the new farmer's profile. An existing phone number gives `409 PHONE_TAKEN` on `phone`; an unknown village gives `400 BAD_VILLAGE` on `villageId`.
 

@@ -4,6 +4,7 @@ import type {
   FarmerAccess,
   FarmerAccessInput,
   FarmerCreateInput,
+  FarmerUpdateInput,
   FarmerListItem,
   FarmerProfile,
   FieldCreateInput,
@@ -13,7 +14,7 @@ import type {
   VillageCreateInput,
   VillageItem,
 } from '@dharti/shared';
-import { getJson, postJson } from '../../lib/api-client';
+import { getJson, patchJson, postJson } from '../../lib/api-client';
 import { toQueryString } from '../../lib/query-string';
 
 export type FarmerFilters = {
@@ -120,6 +121,15 @@ export function useCreateFarmer() {
   return useMutation({
     mutationFn: (input: FarmerCreateInput) => postJson<FarmerProfile>('/farmers', input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: farmerKeys.lists() }),
+  });
+}
+
+/** The office corrects a farmer's name, phone, village or language. */
+export function useUpdateFarmer(id: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: FarmerUpdateInput) => patchJson<FarmerProfile>(`/farmers/${id}`, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: farmerKeys.all }),
   });
 }
 

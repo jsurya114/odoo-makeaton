@@ -37,6 +37,7 @@ function fakeStore(overrides: Partial<FarmersStore> = {}): FarmersStore {
     recentBookings: async () => [],
     openTools: async () => [],
     insertFarmer: async () => ({ id: ramesh.id }),
+    updateFarmer: async (id) => id === ramesh.id,
     listFields: async () => [],
     listVillages: async () => [],
     countVillages: async () => 0,
@@ -48,6 +49,9 @@ function fakeStore(overrides: Partial<FarmersStore> = {}): FarmersStore {
     ...overrides,
   };
 }
+
+/** What every booking in a profile also carries: its slot, queue priority, crop and size. */
+const DETAILS = { slot: null, priority: 0, crop: null, estimatedQuantity: '3.00' };
 
 const field = { villageId: 4, label: 'Near the canal', enteredArea: '12', enteredUnit: 'bigha' as const };
 
@@ -139,6 +143,7 @@ describe('profile', () => {
         preferredDate: '2026-12-20',
         status: 'requested',
         fieldLabel: null,
+        ...DETAILS,
       },
       {
         id: 1,
@@ -146,6 +151,7 @@ describe('profile', () => {
         preferredDate: '2026-12-19',
         status: 'scheduled',
         fieldLabel: 'Near the canal',
+        ...DETAILS,
       },
     ];
     const store = fakeStore({ recentBookings: async () => recent });
@@ -207,5 +213,24 @@ describe('listVillages', () => {
     });
     expect(page).toMatchObject({ total: 45, pages: 3, items: [{ name: 'Rampura' }] });
     expect(store.countVillages).toHaveBeenCalledWith('ram');
+  });
+});
+
+describe('update', () => {
+  it('saves the change, names the office user, announces it and returns the profile', async () => {
+    const updateFarmer = vi.fn(async () => true);
+    const notify = vi.fn(async () => {});
+    const service = createFarmersService(fakeStore({ updateFarmer }), notify);
+    const profile = await service.update(ramesh.id, { phone: '9822222222' }, 2);
+    expect(updateFarmer).toHaveBeenCalledWith(ramesh.id, { phone: '9822222222' }, 2);
+    expect(notify).toHaveBeenCalledWith({ name: FARMER_CHANGED, data: { id: ramesh.id } });
+    expect(profile.id).toBe(ramesh.id);
+  });
+
+  it('says so when the farmer does not exist, and announces nothing', async () => {
+    const notify = vi.fn(async () => {});
+    const service = createFarmersService(fakeStore({ updateFarmer: async () => false }), notify);
+    await expect(service.update(99, { fullName: 'A B' }, 2)).rejects.toMatchObject({ status: 404 });
+    expect(notify).not.toHaveBeenCalled();
   });
 });

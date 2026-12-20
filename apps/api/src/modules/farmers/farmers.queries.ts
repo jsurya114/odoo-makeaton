@@ -6,6 +6,7 @@ import type {
   AreaUnit,
   FarmerBookingItem,
   FarmerCreateInput,
+  FarmerUpdateInput,
   FarmerListItem,
   FarmerListQuery,
   ListQuery,
@@ -16,7 +17,7 @@ import type {
   LanguageCode,
 } from '@dharti/shared';
 import { getOffset } from '@dharti/shared';
-import type { Database } from '../../lib/db.ts';
+import { withTransaction, type Database } from '../../lib/db.ts';
 import { dateText } from '../../lib/sql.ts';
 
 /** How many recent bookings and open tools a profile shows. The full lists have their own screens. */
@@ -46,6 +47,8 @@ export interface FarmersStore {
   recentBookings(farmerId: number): Promise<FarmerBookingItem[]>;
   openTools(farmerId: number): Promise<FarmerToolOut[]>;
   insertFarmer(input: FarmerCreateInput): Promise<{ id: number }>;
+  /** Saves the changes, keeps the farmer's login (if any) in step and writes the audit row. False if there is no such farmer. */
+  updateFarmer(id: number, changes: FarmerUpdateInput, actorId: number): Promise<boolean>;
   listFields(farmerId: number, page: PageParameters): Promise<FieldItem[]>;
   /** The district's acres per bigha for a village, or undefined when the village does not exist. */
   findAcresPerBigha(villageId: number): Promise<string | undefined>;
@@ -234,6 +237,16 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
           'b.status',
           dateText<string>('b.preferred_date', 'preferred_date'),
           'fl.label as field_label',
+          // The slot is the work itself, after the drive: the same one the booking board shows.
+          'b.queue_priority',
+          'b.crop',
+          sql<string>`b.estimated_quantity::text`.as('estimated_quantity'),
+          sql<Date | null>`(SELECT min(ms.starts_at + make_interval(mins => ms.travel_minutes)) FROM machine_schedule ms
+            WHERE ms.booking_id = b.id AND ms.kind = 'job' AND NOT ms.is_cancelled)`.as('slot_starts_at'),
+          sql<
+            string | null
+          >`(SELECT max(schedule_work_hours(ms.starts_at, ms.ends_at, ms.travel_minutes))::text FROM machine_schedule ms
+            WHERE ms.booking_id = b.id AND ms.kind = 'job' AND NOT ms.is_cancelled)`.as('slot_hours'),
         ])
         .where('b.farmer_id', '=', farmerId)
         .orderBy('b.created_at', 'desc')
@@ -246,6 +259,13 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
         status: String(row.status),
         preferredDate: String(row.preferred_date),
         fieldLabel: row.field_label ?? null,
+        slot:
+          row.slot_starts_at && row.slot_hours
+            ? { startsAt: new Date(row.slot_starts_at).toISOString(), hours: Number(row.slot_hours) }
+            : null,
+        priority: Number(row.queue_priority),
+        crop: row.crop === null ? null : String(row.crop),
+        estimatedQuantity: String(row.estimated_quantity),
       }));
     },
 
@@ -281,6 +301,61 @@ export function createFarmersStore(db: Kysely<Database>): FarmersStore {
         .returning('id')
         .executeTakeFirstOrThrow();
       return { id: Number(row.id) };
+    },
+
+    async updateFarmer(id, changes, actorId) {
+      return withTransaction(db, async (trx) => {
+        const farmer = await trx
+          .selectFrom('farmer')
+          .select('phone')
+          .where('id', '=', id)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!farmer) return false;
+        const saved = await trx
+          .updateTable('farmer')
+          .set({
+            ...(changes.fullName !== undefined ? { full_name: changes.fullName } : {}),
+            ...(changes.phone !== undefined ? { phone: changes.phone } : {}),
+            ...(changes.villageId !== undefined ? { village_id: changes.villageId } : {}),
+            ...(changes.preferredLanguage !== undefined
+              ? { preferred_language: changes.preferredLanguage }
+              : {}),
+          })
+          .where('id', '=', id)
+          .returning(['full_name', 'phone'])
+          .executeTakeFirstOrThrow();
+        // The farmer's login copies their name and phone. They sign in with the phone, so a new phone ends the
+        // sessions that were open under the old one.
+        const phoneChanged = saved.phone !== farmer.phone;
+        if (changes.fullName !== undefined || phoneChanged) {
+          await trx
+            .updateTable('app_user')
+            .set({
+              full_name: saved.full_name,
+              phone: saved.phone,
+              ...(phoneChanged ? { session_version: sql`session_version + 1` } : {}),
+            })
+            .where('id', 'in', trx.selectFrom('farmer_account').select('user_id').where('farmer_id', '=', id))
+            .execute();
+        }
+        // Only the names of what changed are kept: the values are the farmer's personal details.
+        await trx
+          .insertInto('audit_log')
+          .values({
+            actor_id: actorId,
+            action: 'farmer_updated',
+            entity: 'farmer',
+            entity_id: id,
+            details: JSON.stringify({
+              changed: Object.entries(changes)
+                .filter(([, value]) => value !== undefined)
+                .map(([name]) => name),
+            }),
+          })
+          .execute();
+        return true;
+      });
     },
 
     async listFields(farmerId, page) {

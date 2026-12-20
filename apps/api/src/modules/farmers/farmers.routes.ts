@@ -4,11 +4,13 @@ import { Router, type RequestHandler } from 'express';
 import {
   farmerCreateSchema,
   farmerListQuerySchema,
+  farmerUpdateSchema,
   fieldCreateSchema,
   idParamSchema,
   listQuerySchema,
   type FarmerCreateInput,
   type FarmerListQuery,
+  type FarmerUpdateInput,
   type FieldCreateInput,
   type IdParam,
   type ListQuery,
@@ -38,6 +40,16 @@ export function farmersRouter(service: FarmersService, authenticate: RequestHand
   router.post('/farmers', validate(farmerCreateSchema), async (req, res) => {
     res.status(201).json(await service.create(req.validated?.body as FarmerCreateInput));
   });
+
+  router.patch(
+    '/farmers/:id',
+    validate(idParamSchema, 'params'),
+    validate(farmerUpdateSchema),
+    async (req, res) => {
+      const { id } = req.validated?.params as IdParam;
+      res.json(await service.update(id, req.validated?.body as FarmerUpdateInput, req.user!.id));
+    },
+  );
 
   router.get('/farmers/:id', validate(idParamSchema, 'params'), async (req, res) => {
     const { id } = req.validated?.params as IdParam;
