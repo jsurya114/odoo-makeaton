@@ -6,13 +6,20 @@ import { DataTable, type DataColumn } from '../../../components/common/DataTable
 import { AreaText } from '../../../components/common/FormattedValue';
 import { Pagination } from '../../../components/common/Pagination';
 import { ApiError } from '../../../lib/api-client';
-import { useFarmerFields } from '../farmers.api';
+import { useFarmerFields, type FarmerScope } from '../farmers.api';
 import { FieldForm } from './FieldForm';
 
-export function FieldsSection({ profile }: { profile: FarmerProfile }) {
+/** `scope` is 'me' in the farmer's own portal, which reads and saves through their own routes. */
+export function FieldsSection({
+  profile,
+  scope = profile.id,
+}: {
+  profile: FarmerProfile;
+  scope?: FarmerScope;
+}) {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
-  const fields = useFarmerFields(profile.id, page);
+  const fields = useFarmerFields(scope, page);
   const columns: DataColumn<FieldItem>[] = [
     {
       key: 'label',
@@ -70,7 +77,7 @@ export function FieldsSection({ profile }: { profile: FarmerProfile }) {
       </div>
       <div className="rounded-card border border-line bg-surface shadow-card p-6">
         <FieldForm
-          farmerId={profile.id}
+          farmerId={scope}
           defaultVillage={{ id: profile.villageId, name: profile.villageName, nameHi: profile.villageNameHi }}
         />
       </div>

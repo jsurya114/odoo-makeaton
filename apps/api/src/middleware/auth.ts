@@ -1,6 +1,6 @@
 // Reads the JWT from an httpOnly cookie, loads the user from the database on every request and enforces roles.
-// The token carries only the user id. Role and active state come from the database row, so a role change or a
-// deactivation applies at once (engineering standards section 12). Login itself is added with issue #7's auth module.
+// The token carries only the user id and their session version. Role and active state come from the database row, so
+// a role change or a deactivation applies at once, and raising the version ends every session signed before it (engineering standards section 12). Login itself is added with issue #7's auth module.
 
 import type { Request, RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
@@ -15,8 +15,14 @@ export interface AuthUser {
   role: UserRole;
 }
 
-/** Finds a user by id. Returns undefined when there is no such user. */
-export type UserLoader = (id: number) => Promise<{ id: number; role: string; isActive: boolean } | undefined>;
+/** Finds a user whose session version is still the one in the token. Undefined when there is none. */
+export type UserLoader = (
+  id: number,
+  sessionVersion: number,
+) => Promise<{ id: number; role: string; isActive: boolean } | undefined>;
+
+/** The session version of a new user, as in the database. */
+const FIRST_SESSION = 1;
 
 export const AUTH_COOKIE = 'dharti_session';
 
@@ -29,35 +35,37 @@ declare module 'express-serve-static-core' {
 }
 
 export function createUserLoader(db: Kysely<Database>): UserLoader {
-  return async (id) => {
+  return async (id, sessionVersion) => {
     const row = await db
       .selectFrom('app_user')
       .select(['id', 'role', 'is_active'])
       .where('id', '=', id)
+      .where('session_version', '=', sessionVersion)
       .executeTakeFirst();
     return row ? { id: Number(row.id), role: String(row.role), isActive: Boolean(row.is_active) } : undefined;
   };
 }
 
-function tokenUserId(req: Request, secret: string): number | null {
+function readToken(req: Request, secret: string): { id: number; sessionVersion: number } | null {
   const token = (req.cookies as Record<string, string> | undefined)?.[AUTH_COOKIE];
   if (!token) return null;
-  const payload = jwt.verify(token, secret, { algorithms: ['HS256'] }) as { sub?: string };
+  const payload = jwt.verify(token, secret, { algorithms: ['HS256'] }) as { sub?: string; ver?: number };
   const id = Number(payload.sub);
-  return Number.isInteger(id) && id > 0 ? id : null;
+  const sessionVersion = Number(payload.ver);
+  return Number.isInteger(id) && id > 0 && Number.isInteger(sessionVersion) ? { id, sessionVersion } : null;
 }
 
 export function requireAuth(loadUser: UserLoader, secret: string): RequestHandler {
   return async (req, _res, next) => {
-    let id: number | null;
+    let token: ReturnType<typeof readToken>;
     try {
-      id = tokenUserId(req, secret);
+      token = readToken(req, secret);
     } catch {
       return next(new HttpError(401, 'Your session has expired. Please sign in again'));
     }
-    if (id === null) return next(new HttpError(401, 'Please sign in'));
+    if (token === null) return next(new HttpError(401, 'Please sign in'));
 
-    const user = await loadUser(id);
+    const user = await loadUser(token.id, token.sessionVersion);
     if (!user || !user.isActive || !(USER_ROLES as readonly string[]).includes(user.role)) {
       return next(new HttpError(401, 'Your session is no longer valid. Please sign in again'));
     }
@@ -74,6 +82,10 @@ export function requireRole(...roles: UserRole[]): RequestHandler {
   };
 }
 
-export function signSession(userId: number, secret: string): string {
-  return jwt.sign({}, secret, { subject: String(userId), expiresIn: '12h', algorithm: 'HS256' });
+export function signSession(userId: number, secret: string, sessionVersion = FIRST_SESSION): string {
+  return jwt.sign({ ver: sessionVersion }, secret, {
+    subject: String(userId),
+    expiresIn: '12h',
+    algorithm: 'HS256',
+  });
 }

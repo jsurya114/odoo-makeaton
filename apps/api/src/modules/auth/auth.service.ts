@@ -16,11 +16,19 @@ export interface SessionUser {
   role: string;
 }
 
-export async function authenticate(findUser: UserFinder, input: LoginInput): Promise<SessionUser> {
+export async function authenticate(
+  findUser: UserFinder,
+  input: LoginInput,
+): Promise<SessionUser & { sessionVersion: number }> {
   const user = await findUser(input.phone);
   const matches = await bcrypt.compare(input.secret, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !matches || !user.isActive) throw new HttpError(401, REFUSED, undefined, 'BAD_LOGIN');
-  return { id: user.id, fullName: user.fullName, role: user.role };
+  return {
+    id: user.id,
+    fullName: user.fullName,
+    role: user.role,
+    sessionVersion: user.sessionVersion,
+  };
 }
 
 export function hashSecret(secret: string): Promise<string> {

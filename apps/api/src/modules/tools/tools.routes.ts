@@ -1,10 +1,12 @@
-// HTTP routes for checkout, return, settlement and overdue lists.
+// HTTP routes for the tools desk: tools free to lend, checkout, return, settlement and overdue lists.
 
 import {
+  availableToolsQuerySchema,
   toolCheckoutCreateSchema,
   toolCheckoutIdParamsSchema,
   toolCheckoutListQuerySchema,
   toolCheckoutReturnSchema,
+  type AvailableToolsQuery,
   type ToolCheckoutCreateInput,
   type ToolCheckoutListQuery,
   type ToolCheckoutReturnInput,
@@ -18,8 +20,12 @@ export type ToolCheckoutService = ReturnType<typeof createToolCheckoutService>;
 
 export function toolsRouter(service: ToolCheckoutService, loadUser: UserLoader, secret: string): Router {
   const router = Router();
-  // Scoped to this path: every router shares /api, so an unscoped guard would also block later modules.
-  router.use('/tool-checkouts', requireAuth(loadUser, secret), requireRole('owner', 'staff'));
+  // Scoped to these paths: every router shares /api, so an unscoped guard would also block later modules.
+  router.use(['/tools', '/tool-checkouts'], requireAuth(loadUser, secret), requireRole('owner', 'staff'));
+
+  router.get('/tools/available', validate(availableToolsQuerySchema, 'query'), async (req, res) => {
+    res.json(await service.listAvailable(req.validated?.query as AvailableToolsQuery));
+  });
 
   router.get('/tool-checkouts', validate(toolCheckoutListQuerySchema, 'query'), async (req, res) => {
     const query = req.validated?.query as ToolCheckoutListQuery;

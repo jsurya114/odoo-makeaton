@@ -62,6 +62,8 @@ export const FARMER_SORTS = ['name', 'newest'] as const;
 
 export const farmerListQuerySchema = listQuerySchema.extend({
   villageId: idSchema.optional(),
+  /** Only farmers who signed up and wait for the office to check their number. */
+  login: z.literal('waiting', { error: 'Show all farmers or the ones waiting for a login' }).optional(),
   sort: z.enum(FARMER_SORTS, { error: 'Sort by name or newest' }).default('name'),
 });
 

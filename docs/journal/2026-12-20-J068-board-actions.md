@@ -1,4 +1,4 @@
-# J-067: Actions on the booking board
+# J-068: Actions on the booking board
 
 - Date: 20 December 2026
 - Contributor/agent: Yadhu Krishna with Claude Code (AI-assisted)
