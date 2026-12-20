@@ -117,7 +117,7 @@ export function FarmersPage() {
           </Link>
         }
       />
-      <div className={`${ui.card} mb-4 grid items-start gap-4 p-4 md:grid-cols-[2fr_1fr_1fr]`}>
+      <div className={`${ui.card} mb-4 grid items-start gap-4 p-4 lg:grid-cols-[2fr_1fr_1fr]`}>
         <SearchInput
           label={t('farmers.search')}
           placeholder={t('farmers.searchHint')}

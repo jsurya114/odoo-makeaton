@@ -78,30 +78,30 @@ export function JobPage() {
             <ServiceIcon service={job.serviceName} className="size-8" />
           </span>
           <div className="grid min-w-0 flex-1 gap-1">
-            <div className="flex items-start justify-between gap-3">
-              <h1 className="text-2xl font-bold leading-tight">
+            <div className="flex flex-col items-start gap-2 sm:flex-row sm:justify-between sm:gap-3">
+              <h1 className="text-xl font-bold leading-tight sm:text-2xl">
                 {localizedName(job.serviceName, job.serviceNameHi, language)}
               </h1>
               <JobStageBadge stage={job.stage} />
             </div>
-            <p className="flex items-center gap-1.5 text-muted">
-              <MapPin className="size-4" aria-hidden />
+            <p className="flex items-start gap-1.5 text-muted">
+              <MapPin className="mt-1 size-4 shrink-0" aria-hidden />
               {localizedName(job.villageName, job.villageNameHi, language)} · {job.fieldLabel} ·{' '}
               {t('jobs.acres', { acres: job.areaAcres })}
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-line py-4">
-          <div className="grid">
+        <div className="flex items-center justify-between gap-3 border-y border-line py-4">
+          <div className="grid min-w-0">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted">
               {t('jobs.farmer')}
             </span>
-            <span className="text-lg font-bold">{job.farmerName}</span>
+            <span className="text-lg font-bold leading-snug">{job.farmerName}</span>
           </div>
           <a
             href={`tel:${job.farmerPhone}`}
             aria-label={`${t('jobs.callFarmer')} ${job.farmerPhone}`}
-            className={`${ui.secondary} min-h-12 border-brand-600 px-5 text-base text-brand-700`}
+            className={`${ui.secondary} min-h-12 shrink-0 border-brand-600 px-4 text-base text-brand-700 sm:px-5`}
           >
             <Phone className="size-5" aria-hidden />
             {t('jobs.callFarmer')}
@@ -114,7 +114,8 @@ export function JobPage() {
               {t('jobs.time')}
             </dt>
             <dd className="mt-1 font-semibold">
-              {formatInstantTime(job.startsAt)} – {formatInstantTime(job.endsAt)}
+              <span className="whitespace-nowrap">{formatInstantTime(job.startsAt)} –</span>{' '}
+              <span className="whitespace-nowrap">{formatInstantTime(job.endsAt)}</span>
             </dd>
           </div>
           <div className="rounded-2xl bg-canvas p-3">

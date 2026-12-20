@@ -35,7 +35,12 @@ export function QueueTable() {
       header: t('board.queue.priority'),
       render: (row) =>
         row.priority > 0 ? (
-          <StatusBadge tone="accent" dot label={row.overrideReason ?? t('board.queue.jumped')} />
+          <span className="grid justify-items-start gap-1 max-xl:justify-items-end">
+            <StatusBadge tone="accent" dot label={t('board.queue.jumped')} />
+            {row.overrideReason && (
+              <span className="max-w-48 whitespace-normal text-xs text-muted">{row.overrideReason}</span>
+            )}
+          </span>
         ) : (
           <StatusBadge label={t('board.queue.normal')} />
         ),
@@ -48,6 +53,7 @@ export function QueueTable() {
   return (
     <div className="grid gap-3">
       <DataTable
+        dense
         columns={columns}
         rows={rows}
         isLoading={queue.isPending}

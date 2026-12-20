@@ -4,6 +4,9 @@ export const ui = {
     'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 text-sm font-semibold text-white shadow-button transition hover:bg-brand-700 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60',
   secondary:
     'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-medium text-ink transition hover:border-brand-200 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60',
+  /** A secondary button for table rows: full touch size on phones and tablets, a little tighter where the table shows as a table. */
+  rowAction:
+    'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-surface px-3 text-sm font-medium text-ink transition hover:border-brand-200 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60 xl:min-h-10',
   card: 'rounded-card border border-line bg-surface shadow-card',
   iconTile: 'grid shrink-0 place-items-center rounded-2xl',
 } as const;

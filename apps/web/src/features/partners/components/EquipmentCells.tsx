@@ -17,7 +17,10 @@ export function EquipmentName({ item }: { item: EquipmentItem }) {
   const type = t(`machineTypes.${machineTypeKey(item.machineType)}`, { defaultValue: item.machineType });
   return (
     <span className="flex items-center gap-3">
-      <MachineIcon type={machineTypeKey(item.machineType)} className="size-5 shrink-0 text-brand-600" />
+      <MachineIcon
+        type={machineTypeKey(item.machineType)}
+        className="size-5 shrink-0 text-brand-600 max-xl:hidden"
+      />
       <span className="grid gap-1">
         <span className="font-medium">{item.makeModel}</span>
         <span className="text-xs text-muted">
@@ -34,7 +37,7 @@ export function EquipmentName({ item }: { item: EquipmentItem }) {
 export function EquipmentStatusCell({ item }: { item: EquipmentItem }) {
   const { t } = useTranslation();
   return (
-    <span className="grid justify-items-start gap-1">
+    <span className="grid justify-items-start gap-1 max-xl:justify-items-end">
       <StatusBadge label={t(`partners.statuses.${item.status}`)} tone={TONES[item.status]} />
       {item.status === 'approved' && (
         <span className="text-xs text-muted">

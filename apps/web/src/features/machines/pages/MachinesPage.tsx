@@ -65,26 +65,23 @@ export function MachinesPage() {
 
   const columns: DataColumn<MachineItem>[] = [
     {
+      // The type sits under the code, so the table fits a laptop screen without scrolling sideways.
       key: 'machine',
       header: t('workshop.machine'),
       render: (row) => (
         <span className="flex items-center gap-3">
-          <MachineIcon type={machineTypeKey(row.machineType)} className="size-5 text-brand-600" />
-          <span className="grid gap-1">
+          <span className={`${ui.iconTile} size-10 rounded-xl bg-brand-50 text-brand-600 max-xl:hidden`}>
+            <MachineIcon type={machineTypeKey(row.machineType)} className="size-5" />
+          </span>
+          <span className="grid gap-0.5">
             <span className="font-medium">{row.code}</span>
             <span className="text-xs text-muted">
-              {row.makeModel ??
-                t(`machineTypes.${machineTypeKey(row.machineType)}`, { defaultValue: row.machineType })}
+              {t(`machineTypes.${machineTypeKey(row.machineType)}`, { defaultValue: row.machineType })}
             </span>
+            {row.makeModel && <span className="max-w-56 text-xs text-muted">{row.makeModel}</span>}
           </span>
         </span>
       ),
-    },
-    {
-      key: 'type',
-      header: t('machines.type'),
-      render: (row) =>
-        t(`machineTypes.${machineTypeKey(row.machineType)}`, { defaultValue: row.machineType }),
     },
     {
       key: 'status',
@@ -97,36 +94,34 @@ export function MachinesPage() {
       ),
     },
     {
+      // Engine hours with the service interval under them: one column instead of two.
       key: 'hours',
       header: t('workshop.engineHours'),
       align: 'end',
-      render: (row) =>
-        row.engineHours === null ? '–' : t('workshop.hours', { hours: Number(row.engineHours) }),
-    },
-    {
-      key: 'interval',
-      header: t('machines.interval'),
-      align: 'end',
-      render: (row) =>
-        row.serviceIntervalHours === null ? (
-          '–'
-        ) : (
-          <span className="grid gap-1">
-            <span>{t('workshop.hours', { hours: row.serviceIntervalHours })}</span>
-            {row.hasOwnInterval && <span className="text-xs text-muted">{t('machines.ownInterval')}</span>}
+      render: (row) => (
+        <span className="grid justify-items-end gap-0.5">
+          <span>
+            {row.engineHours === null ? '–' : t('workshop.hours', { hours: Number(row.engineHours) })}
           </span>
-        ),
+          {row.serviceIntervalHours !== null && (
+            <span className="text-xs text-muted">
+              {t('machines.serviceEvery', { hours: row.serviceIntervalHours })}
+            </span>
+          )}
+          {row.hasOwnInterval && <span className="text-xs text-muted">{t('machines.ownInterval')}</span>}
+        </span>
+      ),
     },
     { key: 'service', header: t('workshop.service'), render: serviceBadge },
     {
       key: 'actions',
       header: '',
       render: (row) => (
-        <span className="flex flex-wrap justify-end gap-2">
+        <span className="flex justify-end gap-2 whitespace-nowrap">
           {row.hasEngine && row.status !== 'retired' && (
             <button
               type="button"
-              className={ui.secondary}
+              className={ui.rowAction}
               aria-label={t('machines.recordServiceOf', { code: row.code })}
               onClick={() => setPanel({ kind: 'service', machine: row })}
             >
@@ -136,7 +131,7 @@ export function MachinesPage() {
           )}
           <button
             type="button"
-            className={ui.secondary}
+            className={ui.rowAction}
             aria-label={t('machines.editOf', { code: row.code })}
             onClick={() => setPanel({ kind: 'edit', machine: row })}
           >
@@ -171,7 +166,7 @@ export function MachinesPage() {
           </button>
         }
       />
-      <div className={`${ui.card} mb-4 grid items-start gap-4 p-4 md:grid-cols-[2fr_1fr_1fr]`}>
+      <div className={`${ui.card} mb-4 grid items-start gap-4 p-4 lg:grid-cols-[2fr_1fr_1fr]`}>
         <SearchInput
           label={t('machines.search')}
           placeholder={t('machines.searchHint')}
@@ -201,6 +196,7 @@ export function MachinesPage() {
         />
       </div>
       <DataTable
+        dense
         columns={columns}
         rows={result?.items ?? []}
         isLoading={machines.isPending}
