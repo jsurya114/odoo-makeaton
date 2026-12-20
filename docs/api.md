@@ -51,6 +51,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login`, `P
 | GET    | `/availability`                       | owner, staff                   | PS-6, PS-7   |
 | POST   | `/bookings`                           | owner, staff                   | PS-6, PS-7   |
 | GET    | `/queue`                              | owner, staff                   | PS-8         |
+| GET    | `/queue/offers`                       | owner, staff                   | PS-8         |
 | POST   | `/bookings/:id/queue-jump`            | owner, staff                   | PS-8         |
 | GET    | `/schedule`                           | owner, staff                   | PS-6         |
 | POST   | `/bookings/:id/cancel`                | owner, staff                   | PS-10        |
@@ -122,7 +123,7 @@ Request: `{ "phone": "9876543210", "secret": "…" }`. `phone` is 10 digits star
 
 Called by the web app when a request answers `401` because the access token has ended, and every 10 minutes while the app is open. It needs no body: the browser sends the refresh cookie. Returns `204` and sets a new access token and a new refresh token.
 
-Each sign-in is a row in `login_session`, and a refresh token names that session and carries a one-time id. Every refresh swaps the id, so a copied token works once at most. If an id that was already swapped comes back more than 10 seconds later, the whole session ends and the person signs in again. Within those 10 seconds, which two open tabs can overlap, it answers `204` without new cookies, because the other tab's answer already gave the browser a new pair. A session cannot be refreshed 30 days after its sign-in, however often it was refreshed, and the user is read from the database, so a deactivated user, or one whose session version was raised, gets `401`. A refresh token cannot open any other route, and an access token cannot refresh.
+Each sign-in is a row in `login_session`, and a refresh token names that session and carries a one-time id. Every refresh swaps the id, so a copied token works once at most. If an id that was already swapped comes back more than two minutes after the swap, the whole session ends and the person signs in again. Within those two minutes (two open tabs refreshing together, or a phone that lost the answer to a refresh) the old id still works and gets a fresh pair of cookies; the two minutes are counted from the swap, so replays cannot stretch them. Every request may carry `X-Account-Id` (the account the page believes it is using); if the cookies belong to another account, because another tab signed in as someone else, the answer is `409 ACCOUNT_CHANGED` and the page reloads. A session cannot be refreshed 30 days after its sign-in, however often it was refreshed, and the user is read from the database, so a deactivated user, or one whose session version was raised, gets `401`. A refresh token cannot open any other route, and an access token cannot refresh.
 
 ### POST /auth/logout
 
@@ -185,6 +186,10 @@ Creates the booking, prices it from the rate card (the farmer group's own rate f
 ### GET /queue
 
 Query: `serviceId` (optional), `q` (part of the farmer's name), `page`, `pageSize` (default 20, at most 100). Returns `{ items, total, page, pageSize, pages }` where each item is `{ bookingId, serviceId, serviceName, position, farmerId, farmerName, villageName, preferredDate, queuedAt, priority, overrideReason }`. Within a service, higher priority first, then the time the farmer first asked.
+
+### GET /queue/offers
+
+Suggestions for freed slots, for the office only. Returns `{ items }`, at most 8, soonest first. Each item is `{ machineId, machineCode, serviceId, serviceName, startsAt, hours, candidates }`: a cancelled job whose work start is still ahead, on a machine that is `available` and not booked over the same time. `candidates` holds up to 3 waiting bookings of the same service, in queue order, each `{ bookingId, position, farmerName, villageName, preferredDate, priority, overrideReason, sameDay }`. Only farmers the availability check says can be served at that time are listed, so a village too far away or a machine out of engine hours is skipped. `sameDay` is true when the farmer wanted that day. Nothing is booked: the office gives the slot with `POST /bookings/:id/reschedule` using `startsAt` and `hours`, and the farmer then leaves the list. The machine that does the job is chosen at that moment, so it can differ from the freed one.
 
 ### POST /bookings/:id/queue-jump
 

@@ -140,7 +140,7 @@ const AREAS = [
   ],
   [
     'Sign-in sessions',
-    'One row for each sign-in, so a refresh token can be rotated and taken back (migration 0016).',
+    'One row for each sign-in, so a refresh token can be rotated and taken back (migration 0018).',
     {
       login_session:
         'A signed-in browser. Keeps a SHA-256 of the refresh token id that may be used next; reuse of an older id, or logging out, ends it.',

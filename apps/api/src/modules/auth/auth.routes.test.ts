@@ -193,8 +193,8 @@ describe('access and refresh tokens', () => {
     const app = appWithClock();
     const first = await signIn(app);
     const second = cookiesOf(await refreshWith(app, first[REFRESH_COOKIE]));
-    clock += 60_000;
-    // The copy of the first token comes back a minute later: refused, and the session is over for everyone.
+    clock += 180_000;
+    // The copy of the first token comes back three minutes later, after the overlap: refused, and the session is over for everyone.
     expect((await refreshWith(app, first[REFRESH_COOKIE])).status).toBe(401);
     expect((await refreshWith(app, second[REFRESH_COOKIE])).status).toBe(401);
   });
@@ -203,9 +203,9 @@ describe('access and refresh tokens', () => {
     const app = appWithClock();
     const first = await signIn(app);
     const second = cookiesOf(await refreshWith(app, first[REFRESH_COOKIE]));
-    clock += 60_000;
+    clock += 180_000;
     const third = cookiesOf(await refreshWith(app, second[REFRESH_COOKIE]));
-    clock += 60_000;
+    clock += 180_000;
     expect((await refreshWith(app, first[REFRESH_COOKIE])).status).toBe(401); // two swaps old
     expect((await refreshWith(app, third[REFRESH_COOKIE])).status).toBe(401); // the session is over
   });
@@ -230,8 +230,35 @@ describe('access and refresh tokens', () => {
     const winner = cookiesOf(await refreshWith(app, first[REFRESH_COOKIE]));
     const repeat = await refreshWith(app, first[REFRESH_COOKIE]);
     expect(repeat.status).toBe(204);
-    expect(repeat.headers['set-cookie']).toBeUndefined();
+    const latest = cookiesOf(repeat);
+    expect(latest[REFRESH_COOKIE]).toBeDefined();
+    // Whichever answer reaches the browser last, its cookie still works.
     expect((await refreshWith(app, winner[REFRESH_COOKIE])).status).toBe(204);
+    expect((await refreshWith(app, latest[REFRESH_COOKIE])).status).toBe(204);
+  });
+
+  it('recovers when the answer to a refresh was lost: the old cookie works again for two minutes', async () => {
+    const app = appWithClock();
+    const first = await signIn(app);
+    await refreshWith(app, first[REFRESH_COOKIE]); // the answer never reached the phone
+    clock += 30_000;
+    const retry = await refreshWith(app, first[REFRESH_COOKIE]);
+    expect(retry.status).toBe(204);
+    expect(cookiesOf(retry)[REFRESH_COOKIE]).toBeDefined();
+    clock += 180_000; // too late now: the old cookie is a copy
+    expect((await refreshWith(app, first[REFRESH_COOKIE])).status).toBe(401);
+  });
+
+  it('refuses a request that says it is another account than the cookies belong to', async () => {
+    const app = appWithClock();
+    const signed = await signIn(app);
+    const cookie = `${AUTH_COOKIE}=${signed[AUTH_COOKIE]}`;
+    expect(
+      (await request(app).get('/api/auth/me').set('Cookie', cookie).set('X-Account-Id', '1')).status,
+    ).toBe(200);
+    const other = await request(app).get('/api/auth/me').set('Cookie', cookie).set('X-Account-Id', '2');
+    expect([other.status, other.body.code]).toEqual([409, 'ACCOUNT_CHANGED']);
+    expect((await request(app).get('/api/auth/me').set('Cookie', cookie)).status).toBe(200);
   });
 
   it('logout ends the session on the server, so a copied refresh token stops working', async () => {

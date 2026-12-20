@@ -34,6 +34,7 @@ import { reportBreakdown } from './breakdown.service.ts';
 import { createBooking } from './bookings.service.ts';
 import { cancelBooking, rescheduleBooking } from './changes.service.ts';
 import { addLeave, listOperators } from './leave.service.ts';
+import { listSlotOffers } from './offers.service.ts';
 import { jumpQueue, listQueue } from './queue.service.ts';
 import { getDaySchedule } from './schedule.service.ts';
 
@@ -86,6 +87,11 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
 
   router.get('/queue', ...office, validate(queueQuerySchema, 'query'), async (req, res) => {
     res.json(await listQueue(db, req.validated?.query as QueueQuery));
+  });
+
+  // Freed slots with the waiting farmers who fit them, in queue order. Staff pick; nothing is booked here.
+  router.get('/queue/offers', ...office, async (_req, res) => {
+    res.json({ items: await listSlotOffers(db) });
   });
 
   router.post('/bookings', ...office, validate(bookingCreateSchema), async (req, res) => {

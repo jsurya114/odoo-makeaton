@@ -132,9 +132,7 @@ export function authRouter(options: AuthRouterOptions): Router {
     const nextId = randomUUID();
     const outcome = await sessions.rotate(token.sessionId, user.id, token.tokenId, nextId);
     if (outcome === 'refused') throw new HttpError(401, 'Please sign in again');
-    // `repeat`: another tab refreshed a moment ago, and its answer already gave this browser the new cookies.
-    if (outcome === 'rotated')
-      setSessionCookies(res, context, user.id, token.sessionVersion, token.sessionId, nextId);
+    setSessionCookies(res, context, user.id, token.sessionVersion, token.sessionId, nextId);
     res.status(204).end();
   });
 

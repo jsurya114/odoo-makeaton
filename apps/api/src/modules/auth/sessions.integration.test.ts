@@ -42,25 +42,36 @@ describe.skipIf(!url)('sign-in sessions against PostgreSQL', () => {
     expect(row.token_hash).not.toContain('three');
   });
 
-  it('lets only one of two refreshes with the same id win', async () => {
+  it('answers two refreshes with the same id, one after the other, with a fresh id each', async () => {
     const id = await store.open(userId, 'a');
     const results = await Promise.all([
       store.rotate(id, userId, 'a', 'b1'),
       store.rotate(id, userId, 'a', 'b2'),
     ]);
-    expect([...results].sort()).toEqual(['repeat', 'rotated']);
+    // The second one is answered as a replay inside the overlap: it also gets a fresh id.
+    expect(results).toEqual(['rotated', 'rotated']);
   });
 
   it('refuses a swapped id once the overlap has passed, and then ends the session', async () => {
     const id = await store.open(userId, 'x1');
     await store.rotate(id, userId, 'x1', 'x2');
-    await setRow(id, sql`rotated_at = now() - interval '1 minute'`);
+    await setRow(id, sql`rotated_at = now() - interval '5 minutes'`);
     expect(await store.rotate(id, userId, 'x1', 'y')).toBe('refused');
     expect(await store.rotate(id, userId, 'x2', 'z')).toBe('refused');
     const row = await sql<{
       revoked_at: Date | null;
     }>`SELECT revoked_at FROM login_session WHERE id = ${id}`.execute(db);
     expect(row.rows[0]!.revoked_at).not.toBeNull();
+  });
+
+  it('recovers a lost answer: the id swapped out a moment ago works again, and its ids keep working', async () => {
+    const id = await store.open(userId, 'l1');
+    expect(await store.rotate(id, userId, 'l1', 'l2')).toBe('rotated');
+    expect(await store.rotate(id, userId, 'l1', 'l3')).toBe('rotated'); // l2 never reached the phone
+    expect(await store.rotate(id, userId, 'l2', 'l4')).toBe('rotated'); // a late answer carrying l2
+    expect(await store.rotate(id, userId, 'l4', 'l5')).toBe('rotated');
+    await setRow(id, sql`rotated_at = now() - interval '5 minutes'`);
+    expect(await store.rotate(id, userId, 'l1', 'l6')).toBe('refused');
   });
 
   it('ends the session when an id from before the last swap comes back', async () => {

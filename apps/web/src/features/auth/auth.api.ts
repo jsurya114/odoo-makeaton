@@ -7,7 +7,7 @@ import type {
   SignupRequestInput,
   UserRole,
 } from '@dharti/shared';
-import { beginAuthChange, getJson, postJson } from '../../lib/api-client';
+import { beginAuthChange, endAuthChange, getJson, postJson, setAccountId } from '../../lib/api-client';
 import { clearOfflineData, openOfflineData, suspendOfflineData } from '../jobs/offline/offline.db';
 
 export type { UserRole } from '@dharti/shared';
@@ -30,6 +30,7 @@ async function fetchCurrentUser({ signal }: { signal: AbortSignal }) {
   const requested = authGeneration;
   const user = await getJson<AuthUser>('/auth/me', signal);
   if (signal.aborted || requested !== authGeneration) throw new Error('Session changed');
+  setAccountId(user.id);
   await openOfflineData(user.id, signal);
   if (signal.aborted || requested !== authGeneration) throw new Error('Session changed');
   return { user };
@@ -37,21 +38,35 @@ async function fetchCurrentUser({ signal }: { signal: AbortSignal }) {
 
 async function createSession(credentials: LoginInput) {
   await beginAuthChange();
-  beginLogin();
-  const user = await postJson<AuthUser>('/auth/login', credentials);
-  return { user };
+  try {
+    beginLogin();
+    const user = await postJson<AuthUser>('/auth/login', credentials);
+    setAccountId(user.id);
+    return { user };
+  } finally {
+    endAuthChange();
+  }
 }
 
 async function createPartner(input: PartnerSignupInput) {
   await beginAuthChange();
-  beginLogin();
-  const user = await postJson<AuthUser>('/auth/register', input);
-  return { user };
+  try {
+    beginLogin();
+    const user = await postJson<AuthUser>('/auth/register', input);
+    setAccountId(user.id);
+    return { user };
+  } finally {
+    endAuthChange();
+  }
 }
 
 async function destroySession() {
   await beginAuthChange();
-  return postJson<void>('/auth/logout', {});
+  try {
+    return await postJson<void>('/auth/logout', {});
+  } finally {
+    endAuthChange();
+  }
 }
 
 export function useCurrentUser() {

@@ -1,6 +1,7 @@
 // Proves the live stream opens again after an ended access token, backs off when that keeps failing, stops when
 // the person is signed out, and tells the screen when it came back after a loss.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { RefreshOutcome } from './api-client';
 import { openEventStream } from './event-stream';
 
 class FakeSource {
@@ -32,12 +33,15 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const open = (refresh: () => Promise<boolean>, hooks = {}, handlers: Record<string, () => void> = {}) =>
-  openEventStream(handlers, hooks, { create: () => new FakeSource(), refresh });
+const open = (
+  refresh: () => Promise<RefreshOutcome>,
+  hooks = {},
+  handlers: Record<string, () => void> = {},
+) => openEventStream(handlers, hooks, { create: () => new FakeSource(), refresh });
 
 describe('openEventStream', () => {
   it('refreshes the session and opens again when the stream closes for good, and reports the reconnect', async () => {
-    const refresh = vi.fn(async () => true);
+    const refresh = vi.fn(async (): Promise<RefreshOutcome> => 'ok');
     const onConnected = vi.fn();
     const onChange = vi.fn();
     open(refresh, { onConnected }, { 'schedule.changed': onChange });
@@ -55,7 +59,7 @@ describe('openEventStream', () => {
   });
 
   it('leaves a dropped connection to the browser while it is still trying', async () => {
-    const refresh = vi.fn(async () => true);
+    const refresh = vi.fn(async (): Promise<RefreshOutcome> => 'ok');
     const onDisconnected = vi.fn();
     open(refresh, { onDisconnected });
     FakeSource.all[0]!.readyState = 0;
@@ -67,7 +71,7 @@ describe('openEventStream', () => {
   });
 
   it('waits longer after each stream that closes again at once, and starts over once one stays open', async () => {
-    const refresh = vi.fn(async () => true);
+    const refresh = vi.fn(async (): Promise<RefreshOutcome> => 'ok');
     open(refresh);
     FakeSource.all[0]!.die();
     await vi.advanceTimersByTimeAsync(0); // first retry: at once
@@ -88,18 +92,40 @@ describe('openEventStream', () => {
   });
 
   it('does not open again when the person is signed out, or after it was closed', async () => {
-    const refresh = vi.fn(async () => false);
+    const refresh = vi.fn(async (): Promise<RefreshOutcome> => 'denied');
     const stop = open(refresh);
     FakeSource.all[0]!.die();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(FakeSource.all).toHaveLength(1);
 
-    const stopAgain = open(async () => true);
+    const stopAgain = open(async () => 'ok');
     FakeSource.all[1]!.die();
     stopAgain();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(FakeSource.all).toHaveLength(2);
     expect(FakeSource.all[1]!.closed).toBe(true);
     stop();
+  });
+
+  it('tries again with a wait when the refresh fails on the network, and reconnects once it works', async () => {
+    const answers: RefreshOutcome[] = ['network', 'network', 'ok'];
+    const refresh = vi.fn(async (): Promise<RefreshOutcome> => answers.shift() ?? 'ok');
+    open(refresh);
+    FakeSource.all[0]!.die();
+    await vi.advanceTimersByTimeAsync(0); // refresh fails: nothing opened yet
+    expect(FakeSource.all).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1000); // second try fails too
+    expect(FakeSource.all).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(2000); // third works
+    expect(refresh).toHaveBeenCalledTimes(3);
+    expect(FakeSource.all).toHaveLength(2);
+  });
+
+  it('waits out an account change instead of giving up', async () => {
+    const answers: RefreshOutcome[] = ['busy', 'ok'];
+    open(async () => answers.shift() ?? 'ok');
+    FakeSource.all[0]!.die();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(FakeSource.all).toHaveLength(2);
   });
 });

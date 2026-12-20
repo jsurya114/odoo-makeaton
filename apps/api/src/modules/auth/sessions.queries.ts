@@ -8,16 +8,21 @@ import type { Database } from '../../lib/db.ts';
 
 /** However often it is refreshed, a session stops being refreshable this many days after the sign-in. */
 export const MAX_SESSION_DAYS = 30;
-/** Two tabs can refresh at the same moment: the id that was just swapped out still counts for this long. */
-export const REFRESH_GRACE_SECONDS = 10;
+/**
+ * Two tabs can refresh at the same moment, and a phone can lose the answer to a refresh: the ids swapped out in the
+ * last normal refresh still count for this long, and each gives a fresh id again.
+ */
+export const REFRESH_GRACE_SECONDS = 120;
+/** A burst of replays in one grace period cannot grow the list of accepted ids without end. */
+const MAX_RECENT_IDS = 8;
 
 /**
- * `rotated`: the id was current and has been swapped, so new cookies are issued.
- * `repeat`: the id was swapped a moment ago by another tab, whose answer already carries the new cookies.
- * `refused`: unknown, revoked or too old. An old id that comes back (any id but the current one and, for a few
- * seconds, the one before it) is reuse, and also ends the session.
+ * `rotated`: the id was current, or was swapped out within the grace period (another tab, or an answer the phone
+ * never got), so a fresh id is issued and new cookies are sent.
+ * `refused`: unknown, revoked or too old. An old id that comes back after the grace period is reuse, and also ends
+ * the session.
  */
-export type RotateResult = 'rotated' | 'repeat' | 'refused';
+export type RotateResult = 'rotated' | 'refused';
 
 export interface SessionStore {
   /** Starts a session for a sign-in and returns its id. `tokenId` is the id inside the first refresh token. */
@@ -47,39 +52,52 @@ export function createSessionStore(db: Kysely<Database>): SessionStore {
 
     async rotate(sessionId, userId, presentedId, nextId) {
       const presented = hashOf(presentedId);
+      const live = (query: ReturnType<typeof db.updateTable<'login_session'>>) =>
+        query
+          .where('id', '=', sessionId)
+          .where('user_id', '=', userId)
+          .where('revoked_at', 'is', null)
+          .where('signed_in_at', '>', sql<Date>`now() - make_interval(days => ${MAX_SESSION_DAYS})`);
       // One statement, so two refreshes with the same id cannot both win.
-      const won = await db
-        .updateTable('login_session')
-        .set({ previous_hash: sql`token_hash`, token_hash: hashOf(nextId), rotated_at: sql`now()` })
-        .where('id', '=', sessionId)
-        .where('user_id', '=', userId)
-        .where('token_hash', '=', presented)
-        .where('revoked_at', 'is', null)
-        .where('signed_in_at', '>', sql<Date>`now() - make_interval(days => ${MAX_SESSION_DAYS})`)
+      const won = await live(
+        db
+          .updateTable('login_session')
+          .set({
+            previous_hashes: sql`ARRAY[token_hash]`,
+            token_hash: hashOf(nextId),
+            rotated_at: sql`now()`,
+          })
+          .where('token_hash', '=', presented),
+      )
         .returning('id')
         .executeTakeFirst();
       if (won) return 'rotated';
 
-      const row = await db
-        .selectFrom('login_session')
-        .select([
-          'token_hash',
-          'previous_hash',
-          sql<boolean>`rotated_at > now() - make_interval(secs => ${REFRESH_GRACE_SECONDS})`.as('is_recent'),
-        ])
-        .where('id', '=', sessionId)
-        .where('user_id', '=', userId)
-        .where('revoked_at', 'is', null)
+      // An id swapped out within the grace period: another tab got there first, or the answer was lost on the way.
+      // The old ids stay accepted, and the time of the swap does not move, so the grace period cannot be stretched.
+      const replayed = await live(
+        db
+          .updateTable('login_session')
+          .set({
+            previous_hashes: sql`previous_hashes || token_hash`,
+            token_hash: hashOf(nextId),
+          })
+          .where(sql<boolean>`${presented} = ANY (previous_hashes)`)
+          .where(sql<boolean>`rotated_at > now() - make_interval(secs => ${REFRESH_GRACE_SECONDS})`)
+          .where(sql<boolean>`cardinality(previous_hashes) < ${MAX_RECENT_IDS}`),
+      )
+        .returning('id')
         .executeTakeFirst();
-      // The signature proves the server issued this id for this session. If the session is still open and the id is not
-      // the current one, it is an old one, and a copy of it exists.
-      if (!row || row.token_hash === presented) return 'refused'; // gone, ended, or too old (the update checks that)
-      if (row.previous_hash === presented && row.is_recent) return 'repeat';
-      // An old id came back after it was swapped: someone holds a copy. End the session for everyone.
+      if (replayed) return 'rotated';
+
+      // Otherwise the session is open and the id is not the current one, so it is an old one and a copy of it exists:
+      // end the session for everyone. (A gone, ended or too old session has nothing left to end.)
       await db
         .updateTable('login_session')
         .set({ revoked_at: sql`now()` })
         .where('id', '=', sessionId)
+        .where('user_id', '=', userId)
+        .where('token_hash', '<>', presented)
         .where('revoked_at', 'is', null)
         .execute();
       return 'refused';
@@ -101,7 +119,7 @@ export function createMemorySessionStore(now: () => number = Date.now): SessionS
   type Row = {
     userId: number;
     hash: string;
-    previous: string | null;
+    previous: string[];
     rotatedAt: number;
     signedInAt: number;
     revoked: boolean;
@@ -114,7 +132,7 @@ export function createMemorySessionStore(now: () => number = Date.now): SessionS
       rows.set(id, {
         userId,
         hash: hashOf(tokenId),
-        previous: null,
+        previous: [],
         rotatedAt: 0,
         signedInAt: now(),
         revoked: false,
@@ -125,12 +143,19 @@ export function createMemorySessionStore(now: () => number = Date.now): SessionS
       const row = rows.get(sessionId);
       const presented = hashOf(presentedId);
       if (!row || row.userId !== userId || row.revoked) return 'refused';
+      if (now() - row.signedInAt > MAX_SESSION_DAYS * 86_400_000) return 'refused';
       if (row.hash === presented) {
-        if (now() - row.signedInAt > MAX_SESSION_DAYS * 86_400_000) return 'refused';
-        Object.assign(row, { previous: row.hash, hash: hashOf(nextId), rotatedAt: now() });
+        Object.assign(row, { previous: [row.hash], hash: hashOf(nextId), rotatedAt: now() });
         return 'rotated';
       }
-      if (row.previous === presented && now() - row.rotatedAt < REFRESH_GRACE_SECONDS * 1000) return 'repeat';
+      if (
+        row.previous.includes(presented) &&
+        now() - row.rotatedAt < REFRESH_GRACE_SECONDS * 1000 &&
+        row.previous.length < MAX_RECENT_IDS
+      ) {
+        Object.assign(row, { previous: [...row.previous, row.hash], hash: hashOf(nextId) });
+        return 'rotated';
+      }
       row.revoked = true;
       return 'refused';
     },

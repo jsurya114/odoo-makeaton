@@ -83,6 +83,9 @@ export function readToken(req: Request, secret: string, kind: TokenKind = 'acces
     : null;
 }
 
+/** Sent by the web app with the id of the account it is using. */
+export const ACCOUNT_HEADER = 'x-account-id';
+
 export function requireAuth(loadUser: UserLoader, secret: string): RequestHandler {
   return async (req, _res, next) => {
     let token: ReturnType<typeof readToken>;
@@ -97,6 +100,18 @@ export function requireAuth(loadUser: UserLoader, secret: string): RequestHandle
     if (!user || !user.isActive || !(USER_ROLES as readonly string[]).includes(user.role)) {
       return next(new HttpError(401, 'Your session is no longer valid. Please sign in again'));
     }
+    // The browser says whose session it believes it is using. If another tab signed in as someone else in between,
+    // the cookies are theirs now: refuse, so a request from the old account is never saved as the new one.
+    const claimed = req.header(ACCOUNT_HEADER);
+    if (claimed !== undefined && claimed !== String(user.id))
+      return next(
+        new HttpError(
+          409,
+          'Another account signed in on this device. Reloading',
+          undefined,
+          'ACCOUNT_CHANGED',
+        ),
+      );
     req.user = { id: user.id, role: user.role as UserRole };
     next();
   };

@@ -1,5 +1,6 @@
 // New booking from the board: pick the farmer and field, the service and the slot. Without a start time the
-// booking joins the waiting list. A refused slot (409) comes back as a toast with the server's own sentence.
+// booking joins the waiting list. When no machine or operator is free at the time asked (409), the form says what
+// is missing and offers the waiting list for the same booking, so the request is never lost.
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '../../../components/common/FormField';
@@ -15,6 +16,9 @@ export type BookingStart = { farmerId: number; requestId?: number };
 
 type BookingFormProps = { date: string; from?: BookingStart | undefined; onDone: () => void };
 
+/** A farmer that can be picked: from the search, or the caller a request was opened for. */
+type FarmerChoice = { id: number; fullName: string; villageName: string; villageNameHi?: string | null };
+
 export function BookingForm({ date, from, onDone }: BookingFormProps) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -22,6 +26,7 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
   const services = useServices();
   const [search, setSearch] = useState('');
   const [farmerId, setFarmerId] = useState(from ? String(from.farmerId) : '');
+  const [chosen, setChosen] = useState<FarmerChoice | null>(null);
   const [fieldId, setFieldId] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [preferredDate, setPreferredDate] = useState(date);
@@ -29,21 +34,26 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
   const [hours, setHours] = useState('3');
   const [quantity, setQuantity] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Why the slot was refused, while the office decides between another time and the waiting list.
+  const [noResource, setNoResource] = useState<string | null>(null);
 
   const farmers = useFarmers({
     q: search.trim().length >= 2 ? search.trim() : undefined,
     sort: 'name',
     page: 1,
   });
-  // The caller may not be on the first page of names, so their own option is added to the list.
+  // Opened from a request, the caller is already picked until staff type another name.
   const caller = useFarmer(from?.farmerId ?? 0);
-  const listed = farmers.data?.items ?? [];
-  const choices =
-    caller.data && !search && !listed.some((farmer) => farmer.id === caller.data.id)
-      ? [caller.data, ...listed]
-      : listed;
+  const picked: FarmerChoice | null =
+    chosen ?? (caller.data && farmerId === String(caller.data.id) ? caller.data : null);
   const fields = useFarmerFields(Number(farmerId) || 0, 1);
   const hindi = i18n.resolvedLanguage === 'hi';
+  const farmerLabel = (farmer: FarmerChoice) =>
+    `${farmer.fullName} · ${(hindi ? farmer.villageNameHi : null) ?? farmer.villageName}`;
+  const searching = !farmerId && search.trim().length >= 2;
+  // Matches only for what is typed now: while a new search loads, the old list is kept as placeholder data.
+  const current = farmers.data !== undefined && !farmers.isPlaceholderData;
+  const matches = searching && current ? farmers.data.items : [];
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
@@ -57,8 +67,14 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    send(true);
+  }
+
+  /** Books the slot when asked and one was typed; otherwise puts the booking on the waiting list. */
+  function send(withSlot: boolean) {
     const found = validate();
     setErrors(found);
+    setNoResource(null);
     if (Object.keys(found).length > 0) return;
     create.mutate(
       {
@@ -69,7 +85,9 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
         estimatedQuantity: Number(quantity),
         // Only the caller's own booking answers their request; staff may have picked someone else since.
         ...(from?.requestId && Number(farmerId) === from.farmerId ? { requestId: from.requestId } : {}),
-        ...(start ? { slot: { startsAt: `${preferredDate}T${start}:00+05:30`, hours: Number(hours) } } : {}),
+        ...(withSlot && start
+          ? { slot: { startsAt: `${preferredDate}T${start}:00+05:30`, hours: Number(hours) } }
+          : {}),
       },
       {
         onSuccess: (booking) => {
@@ -82,6 +100,8 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
           onDone();
         },
         onError: (error) => {
+          if (error instanceof ApiError && error.code === 'SLOT_NOT_FREE')
+            return setNoResource(error.message);
           if (error instanceof ApiError && Object.keys(error.fields).length > 0) setErrors(error.fields);
           toast.show('error', error instanceof ApiError ? error.message : t('common.error'));
         },
@@ -92,33 +112,56 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
   return (
     <form onSubmit={submit} noValidate className="grid gap-5">
       <div className="grid gap-4">
-        <FormField
-          label={t('board.form.findFarmer')}
-          type="search"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setFarmerId('');
-            setFieldId('');
-          }}
-          hint={t('board.form.findFarmerHint')}
-        />
-        <SelectField
-          label={t('board.form.farmer')}
-          value={farmerId}
-          error={errors.farmerId ?? ''}
-          onChange={(event) => {
-            setFarmerId(event.target.value);
-            setFieldId('');
-          }}
-          options={[
-            { value: '', label: t('board.form.choose') },
-            ...choices.map((farmer) => ({
-              value: String(farmer.id),
-              label: `${farmer.fullName} · ${(hindi ? farmer.villageNameHi : null) ?? farmer.villageName}`,
-            })),
-          ]}
-        />
+        <div className="grid gap-2">
+          <FormField
+            label={t('board.form.farmer')}
+            type="search"
+            autoComplete="off"
+            value={picked ? farmerLabel(picked) : search}
+            error={errors.farmerId ?? ''}
+            hint={picked ? undefined : t('board.form.findFarmerHint')}
+            onChange={(event) => {
+              // Typing again drops the farmer picked before, and their field.
+              setSearch(event.target.value);
+              setChosen(null);
+              setFarmerId('');
+              setFieldId('');
+            }}
+          />
+          {matches.length > 0 && (
+            <ul className="grid max-h-60 overflow-y-auto rounded-xl border border-line bg-surface">
+              {matches.map((farmer) => (
+                <li key={farmer.id}>
+                  <button
+                    type="button"
+                    className="min-h-11 w-full px-4 py-2 text-left text-sm hover:bg-brand-50"
+                    onClick={() => {
+                      setChosen(farmer);
+                      setFarmerId(String(farmer.id));
+                      setFieldId('');
+                      setSearch('');
+                    }}
+                  >
+                    {farmerLabel(farmer)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {searching && farmers.isError && (
+            <p role="alert" className="text-sm text-danger">
+              {t('common.error')}
+            </p>
+          )}
+          {searching && !farmers.isError && !current && (
+            <p role="status" className="text-sm text-muted">
+              {t('common.loading')}
+            </p>
+          )}
+          {searching && current && matches.length === 0 && (
+            <p className="text-sm text-muted">{t('board.form.noFarmer')}</p>
+          )}
+        </div>
         <SelectField
           label={t('board.form.field')}
           value={fieldId}
@@ -182,6 +225,21 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
           onChange={(event) => setHours(event.target.value)}
         />
       </div>
+      {noResource && (
+        <div role="alert" className="grid gap-3 rounded-xl border border-line bg-brand-50 p-4 text-sm">
+          <p>
+            {noResource}. {t('board.form.noResourceHelp')}
+          </p>
+          <button
+            type="button"
+            disabled={create.isPending}
+            className={ui.secondary}
+            onClick={() => send(false)}
+          >
+            {t('board.form.queueInstead')}
+          </button>
+        </div>
+      )}
       <div className="sticky bottom-0 -mx-6 -mb-5 flex flex-wrap gap-2 border-t border-line bg-surface px-6 py-4">
         <button type="submit" disabled={create.isPending} className={`${ui.primary} flex-1`}>
           {create.isPending

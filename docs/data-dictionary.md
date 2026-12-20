@@ -1262,29 +1262,29 @@ A request for a staff or operator account. No login exists until the owner appro
 
 ## Sign-in sessions
 
-One row for each sign-in, so a refresh token can be rotated and taken back (migration 0016).
+One row for each sign-in, so a refresh token can be rotated and taken back (migration 0018).
 
 ### login_session
 
 A signed-in browser. Keeps a SHA-256 of the refresh token id that may be used next; reuse of an older id, or logging out, ends it.
 
-| Column          | Type                       | Null     | Default             | Notes            |
-| --------------- | -------------------------- | -------- | ------------------- | ---------------- |
-| `id`            | `uuid`                     | NOT NULL | `gen_random_uuid()` | PK               |
-| `user_id`       | `bigint`                   | NOT NULL |                     | FK → app_user.id |
-| `token_hash`    | `text`                     | NOT NULL |                     |                  |
-| `previous_hash` | `text`                     | null     |                     |                  |
-| `rotated_at`    | `timestamp with time zone` | null     |                     |                  |
-| `signed_in_at`  | `timestamp with time zone` | NOT NULL | `now()`             |                  |
-| `revoked_at`    | `timestamp with time zone` | null     |                     |                  |
+| Column            | Type                       | Null     | Default             | Notes            |
+| ----------------- | -------------------------- | -------- | ------------------- | ---------------- |
+| `id`              | `uuid`                     | NOT NULL | `gen_random_uuid()` | PK               |
+| `user_id`         | `bigint`                   | NOT NULL |                     | FK → app_user.id |
+| `token_hash`      | `text`                     | NOT NULL |                     |                  |
+| `previous_hashes` | `text[]`                   | NOT NULL | `'{}'`              |                  |
+| `rotated_at`      | `timestamp with time zone` | null     |                     |                  |
+| `signed_in_at`    | `timestamp with time zone` | NOT NULL | `now()`             |                  |
+| `revoked_at`      | `timestamp with time zone` | null     |                     |                  |
 
 **Rules**
 
-| Name                                | Kind  | Definition                                                 |
-| ----------------------------------- | ----- | ---------------------------------------------------------- |
-| `login_session_previous_has_time`   | Check | `CHECK (((previous_hash IS NULL) = (rotated_at IS NULL)))` |
-| `login_session_previous_hash_check` | Check | `CHECK ((previous_hash ~ '^[0-9a-f]{64}$'::text))`         |
-| `login_session_token_hash_check`    | Check | `CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text))`            |
+| Name                                  | Kind  | Definition                                                                                                                   |
+| ------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `login_session_previous_has_time`     | Check | `CHECK (((cardinality(previous_hashes) = 0) = (rotated_at IS NULL)))`                                                        |
+| `login_session_previous_hashes_check` | Check | `CHECK (((array_to_string(previous_hashes, ''::text) ~ '^([0-9a-f]{64})*$'::text) AND (cardinality(previous_hashes) <= 8)))` |
+| `login_session_token_hash_check`      | Check | `CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text))`                                                                              |
 
 **Indexes**
 

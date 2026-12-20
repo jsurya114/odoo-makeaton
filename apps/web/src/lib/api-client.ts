@@ -20,11 +20,37 @@ const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout'];
 
 // Counts sign-ins and sign-outs. A request remembers the count it started under, and is never sent again, nor given a
 // refreshed session, after the count has moved: it belongs to whoever was signed in then, not to whoever is now.
+// While an account change is going on (here, or in another tab, which says so over a BroadcastChannel) nothing is
+// refreshed or sent again either. The server settles what the tabs cannot: every request says which account it
+// believes it is, and the server refuses one that does not match the cookies.
 let generation = 0;
-let refreshing: { done: Promise<boolean>; cancel: () => void } | null = null;
+let changing = 0;
+let remoteChangeUntil = 0;
+let accountId: number | null = null;
+let refreshing: { done: Promise<RefreshOutcome>; cancel: () => void } | null = null;
 
-/** Asks for a new access token. Calls made together share one request, and the answer says whether it worked. */
-export function refreshSession(): Promise<boolean> {
+/** ok: new cookies. denied: the server says sign in again. network: could not reach it. busy: an account change. */
+export type RefreshOutcome = 'ok' | 'denied' | 'network' | 'busy';
+
+const REMOTE_CHANGE_MS = 30_000;
+const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('dharti-auth');
+if (channel) {
+  channel.onmessage = (event: MessageEvent<unknown>) => {
+    generation += 1;
+    remoteChangeUntil = event.data === 'begin' ? Date.now() + REMOTE_CHANGE_MS : 0;
+  };
+}
+
+const accountChanging = () => changing > 0 || Date.now() < remoteChangeUntil;
+
+/** Which account this tab is showing, sent with every request. Null when nobody is signed in. */
+export function setAccountId(id: number | null): void {
+  accountId = id;
+}
+
+/** Asks for a new access token. Calls made together share one request. */
+export function refreshOutcome(): Promise<RefreshOutcome> {
+  if (accountChanging()) return Promise.resolve('busy');
   if (!refreshing) {
     const controller = new AbortController();
     const done = fetch('/api/auth/refresh', {
@@ -32,8 +58,11 @@ export function refreshSession(): Promise<boolean> {
       credentials: 'include',
       signal: controller.signal,
     })
-      .then((response) => response.ok)
-      .catch(() => false)
+      .then((response): RefreshOutcome => {
+        if (response.ok) return 'ok';
+        return response.status === 401 ? 'denied' : 'network';
+      })
+      .catch((): RefreshOutcome => 'network')
       .finally(() => {
         refreshing = null;
       });
@@ -42,25 +71,64 @@ export function refreshSession(): Promise<boolean> {
   return refreshing.done;
 }
 
+/** The same, as a yes or no. */
+export async function refreshSession(): Promise<boolean> {
+  return (await refreshOutcome()) === 'ok';
+}
+
 /**
- * Call before a sign-in, sign-up or sign-out. Requests already on their way will not be sent again as the next
- * account, and a refresh still in flight is cancelled and waited for, so its cookies cannot arrive after the change.
+ * Call before a sign-in, sign-up or sign-out, and `endAuthChange` after it (in a `finally`). Requests already on
+ * their way will not be sent again as the next account, no refresh starts in between, and a refresh still in flight is
+ * cancelled and waited for, so its cookies cannot arrive after the change. Other tabs are told.
  */
 export async function beginAuthChange(): Promise<void> {
+  changing += 1;
   generation += 1;
+  accountId = null;
+  channel?.postMessage('begin');
   const pending = refreshing;
   pending?.cancel();
   await pending?.done;
 }
 
+export function endAuthChange(): void {
+  changing = Math.max(0, changing - 1);
+  generation += 1; // what started during the change was started under the old or the changing account
+  channel?.postMessage('end');
+}
+
 /** fetch for the API: sends the cookies, and on a 401 refreshes the session and sends the same request again. */
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
   const started = generation;
-  const send = () => fetch(`/api${path}`, { ...init, credentials: 'include' });
+  const send = () => {
+    const headers = new Headers(init.headers);
+    if (accountId !== null) headers.set('X-Account-Id', String(accountId));
+    return fetch(`/api${path}`, { ...init, headers, credentials: 'include' });
+  };
   const response = await send();
-  if (response.status !== 401 || NO_REFRESH.includes(path) || started !== generation) return response;
+  if (response.status === 409 && accountId !== null && (await isAccountChanged(response))) {
+    // Another tab signed in as someone else: this tab is showing the wrong account. Start again from the server.
+    if (typeof window !== 'undefined') window.location.reload();
+    return response;
+  }
+  if (response.status !== 401 || NO_REFRESH.includes(path) || started !== generation || accountChanging())
+    return response;
   const refreshed = await refreshSession();
-  return refreshed && started === generation ? send() : response;
+  return refreshed && started === generation && !accountChanging() ? send() : response;
+}
+
+async function isAccountChanged(response: Response): Promise<boolean> {
+  try {
+    const payload: unknown = await response.clone().json();
+    return (
+      typeof payload === 'object' &&
+      payload !== null &&
+      'code' in payload &&
+      payload.code === 'ACCOUNT_CHANGED'
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function postJson<TResponse>(path: string, body: unknown): Promise<TResponse> {

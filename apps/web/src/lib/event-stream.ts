@@ -1,7 +1,7 @@
 // One way to listen to /api/events for every screen. The browser reconnects an EventSource by itself after a dropped
 // connection, but gives up for good on a 401, which is what an ended access token answers. So when the stream closes
 // for good, this asks for a new session and opens it again, waiting longer after each failed try.
-import { refreshSession } from './api-client';
+import { refreshOutcome, type RefreshOutcome } from './api-client';
 
 type StreamSource = {
   readyState: number;
@@ -19,7 +19,7 @@ export type StreamHooks = {
 
 export type StreamDeps = {
   create?: (url: string) => StreamSource;
-  refresh?: () => Promise<boolean>;
+  refresh?: () => Promise<RefreshOutcome>;
 };
 
 const CLOSED = 2;
@@ -31,7 +31,7 @@ export function openEventStream(
   hooks: StreamHooks = {},
   {
     create = (url) => new EventSource(url, { withCredentials: true }) as unknown as StreamSource,
-    refresh = refreshSession,
+    refresh = refreshOutcome,
   }: StreamDeps = {},
 ): () => void {
   let source: StreamSource | null = null;
@@ -39,6 +39,27 @@ export function openEventStream(
   let stopped = false;
   let opened = false;
   let failures = 0;
+
+  // Asks for a new session, then opens the stream. The first try is at once, because an ended access token is the usual
+  // reason; then 1 s, 2 s, 4 s, up to 30 s. Only a "sign in again" answer stops it: a failed network or an account
+  // change in progress is tried again, and so is the stream when the phone comes back online.
+  function retry() {
+    clearTimeout(timer);
+    const wait = failures === 0 ? 0 : Math.min(MAX_WAIT_MS, 1000 * 2 ** (failures - 1));
+    failures += 1;
+    timer = setTimeout(() => {
+      void refresh().then((outcome) => {
+        if (stopped) return;
+        if (outcome === 'ok') connect();
+        else if (outcome !== 'denied') retry();
+      });
+    }, wait);
+  }
+  const retryNow = () => {
+    if (stopped || (source && source.readyState !== CLOSED)) return;
+    failures = 0;
+    retry();
+  };
 
   function connect() {
     const next = create('/api/events');
@@ -52,21 +73,16 @@ export function openEventStream(
       if (stopped) return;
       hooks.onDisconnected?.();
       if (next.readyState !== CLOSED) return; // the browser is already trying again
-      // The first retry is at once, because an ended access token is the usual reason; then 1 s, 2 s, 4 s, up to 30 s.
-      const wait = failures === 0 ? 0 : Math.min(MAX_WAIT_MS, 1000 * 2 ** (failures - 1));
-      failures += 1;
-      timer = setTimeout(() => {
-        void refresh().then((signedIn) => {
-          if (signedIn && !stopped) connect();
-        });
-      }, wait);
+      retry();
     };
     Object.entries(handlers).forEach(([name, handler]) => next.addEventListener(name, handler));
   }
 
   connect();
+  if (typeof window !== 'undefined') window.addEventListener('online', retryNow);
   return () => {
     stopped = true;
+    if (typeof window !== 'undefined') window.removeEventListener('online', retryNow);
     clearTimeout(timer);
     source?.close();
   };

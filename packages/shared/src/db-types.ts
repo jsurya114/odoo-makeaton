@@ -337,7 +337,7 @@ export interface JobCardPhoto {
 
 export interface LoginSession {
   id: Generated<string>;
-  previous_hash: string | null;
+  previous_hashes: Generated<string[]>;
   revoked_at: Timestamp | null;
   rotated_at: Timestamp | null;
   signed_in_at: Generated<Timestamp>;
