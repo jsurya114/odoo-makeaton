@@ -21,6 +21,7 @@ const checkout: ToolCheckoutRecord = {
   toolKind: 'battery_sprayer',
   farmerId: 34,
   farmerName: 'Ramesh',
+  farmerPhone: '9811111111',
   bookingId: null,
   checkedOutAt: '2026-12-19T12:00:00.000Z',
   dueBackAt: '2026-12-22T12:00:00.000Z',
@@ -29,6 +30,8 @@ const checkout: ToolCheckoutRecord = {
   conditionIn: null,
   damageNote: null,
   dailyRate: '300.00',
+  hireDays: 3,
+  hireAmount: '900.00',
   damageCharge: '0.00',
   depositAmount: '1000.00',
   depositRefunded: null,
@@ -37,10 +40,27 @@ const checkout: ToolCheckoutRecord = {
   lateFee: '0.00',
   refundDue: '1000.00',
   shortfallToKhata: '0.00',
+  invoiceId: null,
+  invoiceNo: null,
 };
 
 function setup(overrides: Partial<ToolCheckoutRepository> = {}) {
   const repository: ToolCheckoutRepository = {
+    listAvailable: vi.fn(async (query) => ({
+      items: [
+        {
+          id: 12,
+          code: 'SPR-12',
+          kind: 'battery_sprayer',
+          condition: 'good' as const,
+          depositAmount: '1000.00',
+        },
+      ],
+      total: 1,
+      page: query.page,
+      pageSize: query.pageSize,
+      pages: 1,
+    })),
     findCheckoutTerms: vi.fn(async () => ({
       toolId: 12,
       rentalServiceId: 5,
@@ -54,7 +74,7 @@ function setup(overrides: Partial<ToolCheckoutRepository> = {}) {
     createCheckout: vi.fn(async () => checkout.id),
     listCheckouts: vi.fn(async () => ({ items: [checkout], total: 1, page: 1, pageSize: 20, pages: 1 })),
     findSettlement: vi.fn(async () => checkout),
-    returnCheckout: vi.fn(async () => undefined),
+    returnCheckout: vi.fn(async () => ({ invoiceId: 70, farmerId: 34 })),
     ...overrides,
   };
   const findRate = vi.fn<(...args: [number, number | null]) => Promise<string | undefined>>(
@@ -158,5 +178,18 @@ describe('tool checkout service', () => {
       name: 'tools.changed',
       data: { toolCheckoutId: 5, toolId: 12 },
     });
+    // The return made a bill, so khata screens refresh too.
+    expect(returned.notify).toHaveBeenCalledWith({
+      name: 'invoice.created',
+      data: { invoiceId: 70, farmerId: 34 },
+    });
+  });
+
+  it('keeps a saved return when the live event fails', async () => {
+    const { notify, service } = setup();
+    notify.mockRejectedValue(new Error('no database connection'));
+    await expect(service.returnTool(5, { conditionIn: 'good', damageCharge: '0.00' }, 8)).resolves.toEqual(
+      checkout,
+    );
   });
 });

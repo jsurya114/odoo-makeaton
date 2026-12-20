@@ -20,6 +20,7 @@ export const SCREEN_PATHS: Record<Screen, string> = {
   myFields: '/my/fields',
   myPayments: '/my/payments',
   payments: '/payments',
+  tools: '/tools',
   partners: '/partners',
   equipment: '/my-equipment',
   wallet: '/wallet',

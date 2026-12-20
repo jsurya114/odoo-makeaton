@@ -52,6 +52,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | POST   | `/bookings/:id/reschedule`            | owner, staff                   | PS-10        |
 | POST   | `/operators/:id/leave`                | owner, staff                   | PS-7         |
 | POST   | `/machines/:id/breakdown`             | owner, staff                   | PS-21        |
+| GET    | `/tools/available`                    | owner, staff                   | PS-16        |
 | GET    | `/tool-checkouts`                     | owner, staff                   | PS-16, PS-18 |
 | POST   | `/tool-checkouts`                     | owner, staff                   | PS-16        |
 | GET    | `/tool-checkouts/:id/settlement`      | owner, staff                   | PS-17        |
@@ -237,9 +238,17 @@ A job card is `{ id, bookingId, machineId, machineCode, operatorId, startedAt, e
 **`POST /fuel`** with `{ machineId, jobCardId?, litres, amount, engineHoursAtFill }` logs a diesel fill. An operator must give their own job card, and its machine must match (`400 WRONG_MACHINE`); staff may log any fill. **`GET /fuel?machineId=&page=&pageSize=`** lists fills, newest first, for staff and the owner.
 Live events: `job-card.changed` (`{ id, bookingId }`), `field-cash.changed` and `fuel.changed` (`{ id }`).
 
+### GET /tools/available
+
+Lists tools that can go out now: in use, take-home, not damaged or lost, and with nobody. **Auth:** owner, staff.
+
+**Query:** `page`, `pageSize` and optional `q` (tool code, at least 2 characters).
+
+**Response `200`:** `{ items, total, page, pageSize, pages }`. Each item is `{ id, code, kind, condition, depositAmount }`. The checkout checks again, so a tool taken meanwhile is still refused.
+
 ### GET /tool-checkouts
 
-Lists checked-out tools by due time. **Auth:** owner, staff.
+Lists checked-out tools by due time; returned ones, newest first. **Auth:** owner, staff.
 
 **Query**
 
@@ -249,7 +258,7 @@ Lists checked-out tools by due time. **Auth:** owner, staff.
 | `q` | string | Optional tool code or farmer name, at least 2 characters |
 | `status` | string | `out` by default; `overdue` or `returned` |
 
-**Response `200`:** `{ items, total, page, pageSize, pages }`. Each item includes the farmer and tool, checkout conditions, return time and settlement fields from `tool_checkout_settlement`.
+**Response `200`:** `{ items, total, page, pageSize, pages }`. Each item includes the farmer and tool, checkout conditions, return time, the farmer's phone, the hire (`hireDays`, `hireAmount`), settlement fields from `tool_checkout_settlement`, and the bill made on return (`invoiceId`, `invoiceNo`).
 
 ### POST /tool-checkouts
 
@@ -277,13 +286,13 @@ Checks a tool back in and records its return condition. **Auth:** owner, staff.
 
 **Request:** `{ "conditionIn": "damaged", "damageNote": "Cracked tank", "damageCharge": "400.00" }`. Conditions are `good`, `worn`, `damaged` or `lost`. Explain each damage charge; `damaged` and `lost` returns require a positive charge and a note.
 
-The API locks the checkout, calculates the deposit refund using the database settlement rule, and updates the tool's current condition in one transaction.
+In one transaction the API locks the checkout, calculates the deposit refund using the database settlement rule, updates the tool's current condition and bills the farmer. The bill has one line for the hire (the days agreed at checkout × the daily rate) and, when late days and damage cost more than the deposit, one line for the shortfall. What the deposit covers is kept from the deposit and is not billed. Publishes `tools.changed` and `invoice.created`.
 
 **Response `200`:** the updated checkout and settlement.
 
 **Errors:** `400` invalid fields · `401` not signed in · `403` wrong role · `404` checkout not found · `409` already returned.
 
-**Follow-ups:** Posting a settlement shortfall to khata belongs to the billing/payments service. Generating overdue messages belongs to the outbox service; this API exposes overdue checkouts until that service is available.
+**Follow-up:** Overdue reminders belong to the outbox ([issue #83](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/83)).
 
 ### Outbox
 
@@ -371,6 +380,24 @@ The office routes are for the owner and staff:
 - Both answer `404` for an unknown listing and `409 ALREADY_REVIEWED` for one already approved or rejected; the database also refuses any later change (`equipment_review_is_final`).
 - **`GET /partners?q=&page=&pageSize=`**: an offset page of partners, the largest balance first: `{ id, fullName, phone, village, upiId, isActive, earned, paidOut, balance }`. `q` matches the name or phone.
 - **`POST /partners/:id/payouts`** with `{ amount, paidOn, method, reference? }` records money paid to the partner and returns `201` with the wallet after it. `method` is `cash`, `upi` or `bank_transfer`; anything but cash needs a reference. More than the balance gives `409 OVER_BALANCE`, checked with the partner locked so two payouts cannot overdraw. Writes `audit_log` and sends `partner_wallet.changed`.
+
+### Read-only share links
+
+The owner shares one report with someone who has no login (PS-30, issue #71). The `report_share` table is from migration `0001`; no migration was needed. Every response sends `Cache-Control: no-store`.
+
+**`POST /dashboard/shares`** (owner only) with `{ report?, days }` makes a link and returns `201` with `{ token, report, createdAt, expiresAt }`. `report` is `owner_summary` (the default), `machine_profit` or `dues_by_village`; `days` is 1 to 30. The link is the page `/share/<token>`. It writes `audit_log` (`report_share.create`).
+
+**`GET /dashboard/shares?page=&pageSize=`** (owner only) returns an offset page of the links that still work, newest first.
+
+**`DELETE /dashboard/shares/:token`** (owner only) revokes a link at once and returns `204`; an unknown link gives `404`. It writes `audit_log` (`report_share.revoke`).
+
+The shared routes need no sign-in and also send `Referrer-Policy: no-referrer`, so the token does not leak to other sites. They always cover the season running today, and show only what the report allows:
+
+- **`GET /shared/:token`**: `{ report, expiresAt, summary }`. `summary` is the `GET /dashboard?period=season` answer for `owner_summary`, and `null` for the other reports.
+- **`GET /shared/:token/machines?page=&pageSize=`**: the `GET /dashboard/machines` page, for `owner_summary` and `machine_profit`.
+- **`GET /shared/:token/dues?page=&pageSize=`**: the `GET /dashboard/dues` page, for `owner_summary` and `dues_by_village`.
+
+They show totals by machine and by village only, never farmer names or phone numbers. A link that is unknown, malformed, expired, revoked, or asked for a part its report does not show gets the same `404 LINK_NOT_FOUND`, so the answer never tells a guesser which links exist.
 
 ## Errors from database rules
 

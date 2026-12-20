@@ -12,6 +12,7 @@ const OFFICE_SCREENS: Screen[] = [
   'workshop',
   'review',
   'payments',
+  'tools',
 ];
 
 describe('screen access', () => {

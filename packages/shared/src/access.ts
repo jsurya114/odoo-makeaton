@@ -18,6 +18,8 @@ export const SCREEN_ROLES = {
   review: ['owner', 'staff'],
   // Accepting or rejecting a payment a farmer reported.
   payments: ['owner', 'staff'],
+  // Lending tools, taking them back and settling the deposit.
+  tools: ['owner', 'staff'],
   jobs: ['operator'],
   // Approving partner equipment and recording payouts are owner and staff routes.
   partners: ['owner', 'staff'],

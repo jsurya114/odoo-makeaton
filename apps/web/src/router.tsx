@@ -10,6 +10,7 @@ import { FarmerSignUpPage } from './features/farmer-portal/pages/FarmerSignUpPag
 import { MyBookingPage } from './features/farmer-portal/pages/MyBookingPage';
 import { MyBookingsPage } from './features/farmer-portal/pages/MyBookingsPage';
 import { MyFieldsPage } from './features/farmer-portal/pages/MyFieldsPage';
+import { SharedReportPage } from './features/dashboard/pages/SharedReportPage';
 import { FarmerNewPage } from './features/farmers/pages/FarmerNewPage';
 import { FarmerProfilePage } from './features/farmers/pages/FarmerProfilePage';
 import { FarmersPage } from './features/farmers/pages/FarmersPage';
@@ -24,6 +25,7 @@ import { PaymentClaimsPage } from './features/payment-claims/pages/PaymentClaims
 import { OverviewPage } from './features/home/pages/OverviewPage';
 import { MyEquipmentPage } from './features/partners/pages/MyEquipmentPage';
 import { PartnersPage } from './features/partners/pages/PartnersPage';
+import { ToolsPage } from './features/tools/pages/ToolsPage';
 import { WalletPage } from './features/partners/pages/WalletPage';
 import { MachinesPage } from './features/machines/pages/MachinesPage';
 import { ServiceDuePage } from './features/workshop/pages/ServiceDuePage';
@@ -32,6 +34,8 @@ import { SparePartsPage } from './features/workshop/pages/SparePartsPage';
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   { path: '/signup', element: <FarmerSignUpPage /> },
+  // A share link opens without a sign-in, outside the shell.
+  { path: '/share/:token', element: <SharedReportPage /> },
   {
     path: '/',
     element: <AppShell />,
@@ -84,6 +88,7 @@ export const router = createBrowserRouter([
           { path: 'workshop/parts', element: <SparePartsPage /> },
         ],
       },
+      { element: <RequireScreen screen="tools" />, children: [{ path: 'tools', element: <ToolsPage /> }] },
       {
         element: <RequireScreen screen="myBookings" />,
         children: [
