@@ -3,6 +3,8 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from './components/common/AppShell';
 import { RequireScreen } from './components/common/RequireScreen';
 import { LoginPage } from './features/auth/pages/LoginPage';
+import { KhataListPage } from './features/billing/pages/KhataListPage';
+import { KhataPage } from './features/billing/pages/KhataPage';
 import { BookingBoardPage } from './features/bookings/pages/BookingBoardPage';
 import { DashboardPage } from './features/dashboard/pages/DashboardPage';
 import { BookMachinePage } from './features/farmer-portal/pages/BookMachinePage';
@@ -66,6 +68,13 @@ export const router = createBrowserRouter([
         children: [
           { path: 'review', element: <ReviewListPage /> },
           { path: 'review/:bookingId', element: <ReviewJobPage /> },
+        ],
+      },
+      {
+        element: <RequireScreen screen="billing" />,
+        children: [
+          { path: 'khata', element: <KhataListPage /> },
+          { path: 'khata/:farmerId', element: <KhataPage /> },
         ],
       },
       { element: <RequireScreen screen="outbox" />, children: [{ path: 'outbox', element: <OutboxPage /> }] },

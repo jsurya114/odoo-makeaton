@@ -137,20 +137,67 @@ SELECT pg_temp.expect_ok('Complete job card: 4.5 meter hours, 1 hour stuck in mu
 
 -- ---------- Scene 4: tools ----------
 SELECT pg_temp.expect_ok('SPR-01 goes out to Ramesh', $q$
-    INSERT INTO tool_checkout (tool_id, farmer_id, checked_out_at, due_back_at, daily_rate, deposit_amount, condition_out, checked_out_by)
-    SELECT t.id, f.id, '2026-08-10 08:00+05:30', '2026-08-12 08:00+05:30', 300, 1000, 'good', u.id
+    INSERT INTO tool_checkout (tool_id, farmer_id, checked_out_at, due_back_at, daily_rate, deposit_amount, condition_out,
+                               checked_out_by, deposit_method)
+    SELECT t.id, f.id, '2026-08-10 08:00+05:30', '2026-08-12 08:00+05:30', 300, 1000, 'good', u.id, 'cash'
     FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-01' AND f.phone = '9000000010' AND u.phone = '9000000001' $q$);
 
 SELECT pg_temp.expect_error('SPR-01 cannot go out again before it is back', $q$
+    INSERT INTO tool_checkout (tool_id, farmer_id, due_back_at, daily_rate, deposit_amount, condition_out, checked_out_by,
+                               deposit_method)
+    SELECT t.id, f.id, now() + interval '1 day', 300, 1000, 'good', u.id, 'cash'
+    FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-01' AND f.phone = '9000000011' AND u.phone = '9000000001' $q$, '23505');
+
+-- Migration 0014: the deposit is paid, the refund handed back, and the tool checked item by item.
+SELECT pg_temp.expect_error('A tool cannot go out without saying how its deposit was paid', $q$
     INSERT INTO tool_checkout (tool_id, farmer_id, due_back_at, daily_rate, deposit_amount, condition_out, checked_out_by)
     SELECT t.id, f.id, now() + interval '1 day', 300, 1000, 'good', u.id
-    FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-01' AND f.phone = '9000000011' AND u.phone = '9000000001' $q$, '23505');
+    FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-02' AND f.phone = '9000000011' AND u.phone = '9000000001' $q$, '23514');
+
+SELECT pg_temp.expect_error('A deposit paid by UPI needs its reference', $q$
+    INSERT INTO tool_checkout (tool_id, farmer_id, due_back_at, daily_rate, deposit_amount, condition_out, checked_out_by,
+                               deposit_method, deposit_reference)
+    SELECT t.id, f.id, now() + interval '1 day', 300, 1000, 'good', u.id, 'upi', ' '
+    FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-02' AND f.phone = '9000000011' AND u.phone = '9000000001' $q$, '23514');
+
+SELECT pg_temp.expect_ok('SPR-01 leaves with every item checked', $q$
+    INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok)
+    SELECT tc.id, 'out', item, true
+    FROM tool_checkout tc CROSS JOIN unnest(enum_range(NULL::tool_check_item)) AS item
+    WHERE tc.tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$);
+
+SELECT pg_temp.expect_error('An item cannot be checked twice at the same stage', $q$
+    INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok)
+    SELECT tc.id, 'out', 'body', true FROM tool_checkout tc
+    WHERE tc.tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23505');
+
+SELECT pg_temp.expect_error('A failed item needs a note', $q$
+    INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok, note)
+    SELECT tc.id, 'in', 'tank_hose', false, '  ' FROM tool_checkout tc
+    WHERE tc.tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23514');
+
+SELECT pg_temp.expect_ok('The cracked tank is noted when SPR-01 comes back', $q$
+    INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok, note)
+    SELECT tc.id, 'in', 'tank_hose', false, 'Cracked tank' FROM tool_checkout tc
+    WHERE tc.tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$);
 
 SELECT pg_temp.expect_ok('SPR-01 back 3 days late with a cracked tank', $q$
     UPDATE tool_checkout SET returned_at = '2026-08-15 08:00+05:30', condition_in = 'damaged',
         damage_note = 'Cracked tank', damage_charge = 400, deposit_refunded = 0,
         checked_in_by = (SELECT id FROM app_user WHERE phone = '9000000001')
     WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$);
+
+SELECT pg_temp.expect_error('A refund owed must say how it was handed back', $q$
+    UPDATE tool_checkout SET deposit_refunded = 100
+    WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23514');
+
+SELECT pg_temp.expect_error('No refund method when nothing was refunded', $q$
+    UPDATE tool_checkout SET refund_method = 'cash'
+    WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23514');
+
+SELECT pg_temp.expect_error('A refund by UPI needs its reference', $q$
+    UPDATE tool_checkout SET deposit_refunded = 100, refund_method = 'upi'
+    WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23514');
 
 -- ---------- Scene 5: service hours and travel (migration 0003) ----------
 -- TR-03 has run 245 of its 250 hours since the last service: 5 hours left.

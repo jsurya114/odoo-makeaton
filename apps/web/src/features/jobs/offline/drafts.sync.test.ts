@@ -272,8 +272,35 @@ describe('syncDrafts when the person changes', () => {
     const result = await syncDrafts(store, api);
 
     expect(api.start).toHaveBeenCalledTimes(1);
-    expect(result).toMatchObject({ sent: 1, interrupted: true });
+    expect(result).toMatchObject({ sent: 0, interrupted: true });
     // The late answer changed nothing: A's drafts stay A's, untouched.
     expect(store.left()).toEqual([1, 2]);
+  });
+  it('never finishes a combined draft under a different session after the start returns', async () => {
+    const store = fakeStore([draft(1, { start, finish })]);
+    const api = fakeApi({
+      start: vi.fn(async () => {
+        store.signOut();
+        return card(10);
+      }),
+    });
+
+    expect(await syncDrafts(store, api)).toEqual({ sent: 0, failed: 0, interrupted: true });
+    expect(api.finish).not.toHaveBeenCalled();
+    expect(store.left()).toEqual([1]);
+  });
+
+  it('does not fetch the old card after a refused finish if the session changed', async () => {
+    const store = fakeStore([draft(1, { cardId: 10, finish })]);
+    const api = fakeApi({
+      finish: vi.fn(async () => {
+        store.signOut();
+        throw new ApiError(409, 'Already finished');
+      }),
+    });
+
+    expect(await syncDrafts(store, api)).toEqual({ sent: 0, failed: 0, interrupted: true });
+    expect(api.card).not.toHaveBeenCalled();
+    expect(store.left()).toEqual([1]);
   });
 });

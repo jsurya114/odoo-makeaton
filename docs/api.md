@@ -50,9 +50,11 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | GET    | `/schedule`                           | owner, staff                   | PS-6         |
 | POST   | `/bookings/:id/cancel`                | owner, staff                   | PS-10        |
 | POST   | `/bookings/:id/reschedule`            | owner, staff                   | PS-10        |
+| GET    | `/operators`                          | owner, staff                   | PS-7         |
 | POST   | `/operators/:id/leave`                | owner, staff                   | PS-7         |
 | POST   | `/machines/:id/breakdown`             | owner, staff                   | PS-21        |
 | GET    | `/tools/available`                    | owner, staff                   | PS-16        |
+| GET    | `/tools/:id/quote`                    | owner, staff                   | PS-16, PS-17 |
 | GET    | `/tool-checkouts`                     | owner, staff                   | PS-16, PS-18 |
 | POST   | `/tool-checkouts`                     | owner, staff                   | PS-16        |
 | GET    | `/tool-checkouts/:id/settlement`      | owner, staff                   | PS-17        |
@@ -189,13 +191,17 @@ Body: `{ reason }` (at least 5 characters). Cancels a booking that has not start
 
 Body: `{ slot: { startsAt, hours }, reason? }`. Moves a scheduled booking, or places a queued one, in one transaction. The old blocks are marked cancelled (kept as history) and new ones are booked with the same rules as `POST /bookings`. If the new slot is refused (`409 SLOT_NOT_FREE` and the other booking errors) nothing changes. The farmer gets the booking-confirmed text in the outbox. Returns `{ id, status, blocks, operatorId }`. `409 JOB_STARTED` once the job has begun.
 
+### GET /operators
+
+Query: `q` (part of the name), `page`, `pageSize`. Returns an offset page of active operators by name: `{ id, fullName, phone }`.
+
 ### POST /operators/:id/leave
 
 Body: `{ from, to, note?, reassign? }`. Puts leave on the operator's calendar, so the database refuses any booking over it. If the operator already has jobs in that time the answer is `409 OPERATOR_HAS_JOBS` naming the bookings. With `reassign: true` each job goes to another free operator, and `409 NO_REPLACEMENT_OPERATOR` (nothing saved) if one cannot be found. Returns `201 { leaveId, operatorId, reassigned: [{ bookingId, toOperatorId }] }`.
 
 ### POST /machines/:id/breakdown
 
-Body: `{ description, startsAt?, hours? }` (starts now, 24 hours by default, at most 240). Records a breakdown in the workshop log and blocks the machine's calendar. Every booked job in that time moves to a free machine of the same type for the same hours (and the farmer gets the breakdown text in the outbox); a job with no replacement goes back in the queue at its original place and is listed in `backInQueue` with the farmer's name and phone so staff can call. Every active owner and staff member gets the `breakdown_alert` text in English, naming the machine, the village of its last job that day (or the yard), what broke and the engine hours, once per breakdown. Returns `201 { maintenanceEventId, machine, from, to, moved, backInQueue, alerted }`, where `alerted` counts those alerts. `409 JOB_IN_PROGRESS` if the machine is in the middle of a job.
+Body: `{ description, startsAt?, hours? }` (starts now, 24 hours by default, at most 240). Records a breakdown in the workshop log and blocks the machine's calendar. Every booked job in that time moves to a free machine of the same type for the same hours (and the farmer gets the breakdown text in the outbox); a job with no replacement goes back in the queue at its original place and is listed in `backInQueue`. Both lists name the farmer and their phone, so staff can call. Every active owner and staff member gets the `breakdown_alert` text in English, naming the machine, the village of its last job that day (or the yard), what broke and the engine hours, once per breakdown. Returns `201 { maintenanceEventId, machine, from, to, moved, backInQueue, alerted }`, where `alerted` counts those alerts. `409 JOB_IN_PROGRESS` if the machine is in the middle of a job.
 
 Messages are queued in `notification_outbox`; sending them is issue #12. Cancel and reschedule send `schedule.changed` and `queue.changed`, leave and breakdown send the same (breakdown also sends `outbox.changed`), on `GET /events`.
 
@@ -246,6 +252,16 @@ Lists tools that can go out now: in use, take-home, not damaged or lost, and wit
 
 **Response `200`:** `{ items, total, page, pageSize, pages }`. Each item is `{ id, code, kind, condition, depositAmount }`. The checkout checks again, so a tool taken meanwhile is still refused.
 
+### GET /tools/:id/quote
+
+Says what lending this tool to this farmer until then comes to, before it goes out (issue #89). **Auth:** owner, staff.
+
+**Query:** `farmerId` and `dueBackAt` (ISO time with an offset).
+
+**Response `200`:** `{ dailyRate, hireDays, hireAmount, depositAmount }`. `hireAmount` is billed to the khata when the tool comes back; `depositAmount` is taken now. The days and the amount are worked out in SQL with the same rule as the checkout.
+
+**Errors:** the same as `POST /tool-checkouts`.
+
 ### GET /tool-checkouts
 
 Lists checked-out tools by due time; returned ones, newest first. **Auth:** owner, staff.
@@ -258,13 +274,15 @@ Lists checked-out tools by due time; returned ones, newest first. **Auth:** owne
 | `q` | string | Optional tool code or farmer name, at least 2 characters |
 | `status` | string | `out` by default; `overdue` or `returned` |
 
-**Response `200`:** `{ items, total, page, pageSize, pages }`. Each item includes the farmer and tool, checkout conditions, return time, the farmer's phone, the hire (`hireDays`, `hireAmount`), settlement fields from `tool_checkout_settlement`, and the bill made on return (`invoiceId`, `invoiceNo`).
+**Response `200`:** `{ items, total, page, pageSize, pages }`. Each item includes the farmer and tool, checkout conditions, return time, the farmer's phone, the hire (`hireDays`, `hireAmount`), settlement fields from `tool_checkout_settlement`, how the deposit was paid and the refund handed back (`depositMethod`, `depositReference`, `refundMethod`, `refundReference`), the checklist (`inspection`: `{ stage, item, isOk, note }`, `out` first), and the bill made on return (`invoiceId`, `invoiceNo`).
 
 ### POST /tool-checkouts
 
 Checks out an active take-home tool. **Auth:** owner, staff.
 
-**Request:** `{ "toolId": 1, "farmerId": 1, "bookingId": 1, "dueBackAt": "2026-12-22T12:00:00+05:30", "conditionOut": "good" }`. `bookingId` is optional and, when present, must belong to the farmer. `conditionOut` is `good` or `worn`.
+**Request:** `{ "toolId": 1, "farmerId": 1, "bookingId": 1, "dueBackAt": "2026-12-22T12:00:00+05:30", "conditionOut": "good", "inspection": [{ "item": "body", "isOk": true }, …], "depositMethod": "upi", "depositReference": "UTR555" }`. `bookingId` is optional and, when present, must belong to the farmer. `conditionOut` is `good` or `worn`.
+
+`inspection` lists every item of the checklist once (`body`, `blade_nozzle`, `tank_hose`, `accessories`, `clean`); an item that is not fine needs a `note`. `depositMethod` is `cash` (the default), `upi` or `bank_transfer`; UPI needs `depositReference`. A tool that takes no deposit keeps no method. The checklist and an `audit_log` row (`tool_checkout.lend`) are written in the same transaction.
 
 The API snapshots the current group rate (then the standard rate) and the rental service deposit. The partial unique index prevents a second open checkout for the same tool.
 
@@ -284,15 +302,15 @@ Returns the checkout and database-calculated settlement. **Auth:** owner, staff.
 
 Checks a tool back in and records its return condition. **Auth:** owner, staff.
 
-**Request:** `{ "conditionIn": "damaged", "damageNote": "Cracked tank", "damageCharge": "400.00" }`. Conditions are `good`, `worn`, `damaged` or `lost`. Explain each damage charge; `damaged` and `lost` returns require a positive charge and a note.
+**Request:** `{ "conditionIn": "damaged", "damageNote": "Cracked tank", "damageCharge": "400.00", "inspection": [ … ], "refundMethod": "cash" }`. Conditions are `good`, `worn`, `damaged` or `lost`. Explain each damage charge; `damaged` and `lost` returns require a positive charge and a note. `inspection` follows the same rules as at check-out. `refundMethod` (`cash` by default) and `refundReference` (needed for UPI) say how the rest of the deposit is handed back; they are kept only when the refund is above ₹0.
 
-In one transaction the API locks the checkout, calculates the deposit refund using the database settlement rule, updates the tool's current condition and bills the farmer. The bill has one line for the hire (the days agreed at checkout × the daily rate) and, when late days and damage cost more than the deposit, one line for the shortfall. What the deposit covers is kept from the deposit and is not billed. Publishes `tools.changed` and `invoice.created`.
+In one transaction the API locks the checkout, calculates the deposit refund using the database settlement rule, saves the return checklist, updates the tool's current condition, writes `audit_log` (`tool_checkout.return`) and bills the farmer. The bill has one line for the hire (the days agreed at checkout × the daily rate) and, when late days and damage cost more than the deposit, one line for the shortfall. What the deposit covers is kept from the deposit and is not billed. Publishes `tools.changed` and `invoice.created`.
 
 **Response `200`:** the updated checkout and settlement.
 
 **Errors:** `400` invalid fields · `401` not signed in · `403` wrong role · `404` checkout not found · `409` already returned.
 
-**Follow-up:** Overdue reminders belong to the outbox ([issue #83](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/83)).
+Staff remind the holder of a late tool with `POST /tool-checkouts/:id/reminder` (see Billing, payments and khata).
 
 ### Outbox
 
@@ -405,23 +423,25 @@ The error handler (`apps/api/src/lib/db-errors.ts`) maps each constraint name to
 
 ## Billing, payments and khata
 
-| Method | Path                         | Auth         | Refs         |
-| ------ | ---------------------------- | ------------ | ------------ |
-| GET    | `/invoices`                  | owner, staff | PS-23        |
-| POST   | `/invoices`                  | owner, staff | PS-23, PS-25 |
-| GET    | `/invoices/:id`              | owner, staff | PS-23        |
-| GET    | `/invoices/:id/print`        | owner, staff | PS-23, PS-25 |
-| GET    | `/payments`                  | owner, staff | PS-24        |
-| POST   | `/payments`                  | owner, staff | PS-24        |
-| GET    | `/my/invoices/:id`           | farmer       | PS-23        |
-| GET    | `/my/payments/due`           | farmer       | PS-24        |
-| GET    | `/my/payments`               | farmer       | PS-24        |
-| POST   | `/my/payments`               | farmer       | PS-24        |
-| GET    | `/payment-claims`            | owner, staff | PS-24        |
-| POST   | `/payment-claims/:id/accept` | owner, staff | PS-24        |
-| POST   | `/payment-claims/:id/reject` | owner, staff | PS-24        |
-| GET    | `/khata`                     | owner, staff | PS-23, PS-24 |
-| GET    | `/khata/:farmerId`           | owner, staff | PS-23, PS-24 |
+| Method | Path                           | Auth         | Refs         |
+| ------ | ------------------------------ | ------------ | ------------ |
+| GET    | `/invoices`                    | owner, staff | PS-23        |
+| POST   | `/invoices`                    | owner, staff | PS-23, PS-25 |
+| GET    | `/invoices/:id`                | owner, staff | PS-23        |
+| GET    | `/invoices/:id/print`          | owner, staff | PS-23, PS-25 |
+| GET    | `/payments`                    | owner, staff | PS-24        |
+| POST   | `/payments`                    | owner, staff | PS-24        |
+| GET    | `/my/invoices/:id`             | farmer       | PS-23        |
+| GET    | `/my/payments/due`             | farmer       | PS-24        |
+| GET    | `/my/payments`                 | farmer       | PS-24        |
+| POST   | `/my/payments`                 | farmer       | PS-24        |
+| GET    | `/payment-claims`              | owner, staff | PS-24        |
+| POST   | `/payment-claims/:id/accept`   | owner, staff | PS-24        |
+| POST   | `/payment-claims/:id/reject`   | owner, staff | PS-24        |
+| GET    | `/khata`                       | owner, staff | PS-23, PS-24 |
+| GET    | `/khata/:farmerId`             | owner, staff | PS-23, PS-24 |
+| POST   | `/khata/:farmerId/reminder`    | owner, staff | PS-24        |
+| POST   | `/tool-checkouts/:id/reminder` | owner, staff | PS-18        |
 
 ### GET /invoices
 
@@ -497,7 +517,7 @@ Lists current farmer balances, highest amount due first. **Auth:** owner, staff.
 
 **Query:** standard `page` and `pageSize`; optional `q` (farmer name or phone), `villageId`, and `owing=true|false`.
 
-**Response `200`:** `{ items, total, page, pageSize, pages }`, with billed, paid and due totals as decimal strings. Balances come from `farmer_balance`.
+**Response `200`:** `{ items, total, page, pageSize, pages }`, with the farmer's phone and village (`villageName`, `villageNameHi`), and billed, paid and due totals as decimal strings. Balances come from `farmer_balance`.
 
 ### GET /khata/:farmerId
 
@@ -507,4 +527,18 @@ Returns one farmer's current balance summary from `farmer_balance`. **Auth:** ow
 
 **Errors:** `400` invalid id · `401` not signed in · `403` wrong role · `404` farmer not found.
 
-**Follow-up:** Sending unpaid dues reminders belongs to the outbox module. This API exposes balances and receipts for that dependent work.
+### POST /khata/:farmerId/reminder
+
+Leaves the `dues_reminder` message in the outbox for the farmer, in their language, with the balance from `farmer_balance`. **Auth:** owner, staff. Refs: PS-24. No body.
+
+**Response:** `201 { created: true }`, or `200 { created: false }` when this farmer was already reminded today. The outbox keeps one message per farmer and day in India, also when two people press the button at once. A new message sends `outbox.changed`.
+
+**Errors:** `400` invalid id · `401` not signed in · `403` wrong role · `404` farmer not found · `409 NOTHING_DUE` the farmer owes nothing.
+
+### POST /tool-checkouts/:id/reminder
+
+Leaves the `tool_overdue` message in the outbox for the farmer who holds a late tool, with the tool, the day it was due and the daily rate. **Auth:** owner, staff. Refs: PS-18. No body.
+
+**Response:** as above, once per checkout and day in India.
+
+**Errors:** `400` invalid id · `401` not signed in · `403` wrong role · `404` checkout not found · `409 TOOL_NOT_LATE` the tool is back or not due yet.

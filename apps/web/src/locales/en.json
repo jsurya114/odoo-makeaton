@@ -132,8 +132,7 @@
     "dueAt": "Comes back on",
     "conditionOut": "Condition now",
     "lend": "Lend the tool",
-    "lent": "{{code}} lent. Take a deposit of ₹{{deposit}}.",
-    "depositNote": "Take a deposit of",
+    "lent": "{{code}} lent. Deposit of ₹{{deposit}} received.",
     "noneFree": "No free tool matches.",
     "conditionIn": "Condition now",
     "damageNote": "What is damaged?",
@@ -151,7 +150,44 @@
     "shortfall": "Late and damage beyond the deposit",
     "addedToKhata": "Added to the khata",
     "bill": "Bill {{number}}",
-    "done": "Done"
+    "done": "Done",
+    "checklist": {
+      "title": "Checklist",
+      "item": "Item",
+      "ok": "Fine",
+      "problem": "Problem",
+      "note": "What is wrong with the {{item}}?",
+      "notePlaceholder": "For example: cracked, missing, leaking",
+      "fineWhenLent": "Fine when lent",
+      "problemWhenLent": "When lent: {{note}}",
+      "whenLent": "When lent",
+      "whenBack": "When back",
+      "items": {
+        "body": "Body and handle",
+        "blade_nozzle": "Blade or nozzle",
+        "tank_hose": "Tank and hose",
+        "accessories": "Battery, charger and parts",
+        "clean": "Clean"
+      }
+    },
+    "quote": {
+      "hireLater": "Billed to the khata when it comes back",
+      "depositNow": "Deposit to take now",
+      "depositBack": "Late days and damage come out of it; the rest is given back"
+    },
+    "depositMethod": "Deposit paid by",
+    "refundMethod": "Refund given by",
+    "refundHint": "Late days and damage come out of the deposit. The rest is given back to the farmer.",
+    "methods": {
+      "cash": "Cash",
+      "upi": "UPI",
+      "bank_transfer": "Bank transfer"
+    },
+    "reference": "Reference (UTR)",
+    "paidBy": "Paid by {{method}}",
+    "remind": "Remind",
+    "remindOf": "Remind {{name}} to bring back {{code}}",
+    "notBilled": "Not billed, so not in the khata"
   },
   "shell": {
     "workspace": "Rental workspace",
@@ -559,7 +595,57 @@
       "hoursError": "Enter 0.5 to 12 hours"
     },
     "hour": "{{hour}} {{period}}",
-    "legendTravel": "Travel"
+    "legendTravel": "Travel",
+    "actions": {
+      "manageFor": "Give a slot or change the booking of {{name}}",
+      "giveSlot": "Give slot",
+      "slotTitle": "Give a slot",
+      "moveTitle": "Move to another time",
+      "start": "Work starts",
+      "reason": "Reason",
+      "reasonOptional": "Reason (optional)",
+      "move": "Move the job",
+      "placed": "Slot given. The farmer gets a text.",
+      "moved": "Job moved. The farmer gets a text.",
+      "jumpTitle": "Move up the list",
+      "priority": "Priority",
+      "priorityHint": "Higher goes first. The reason is kept on record.",
+      "jump": "Move up",
+      "jumped": "Moved to number {{position}}.",
+      "cancelTitle": "Cancel the booking",
+      "cancelHint": "Call the farmer too: no text is sent.",
+      "cancel": "Cancel the booking",
+      "cancelled": "Booking cancelled."
+    },
+    "leave": {
+      "title": "Operator leave",
+      "operator": "Operator",
+      "from": "From",
+      "to": "To",
+      "note": "Note (optional)",
+      "reassign": "Hand their jobs to other operators",
+      "save": "Save leave",
+      "saved": "Leave saved.",
+      "reassigned_one": "Leave saved. {{count}} job has a new operator.",
+      "reassigned_other": "Leave saved. {{count}} jobs have a new operator."
+    },
+    "breakdown": {
+      "title": "Report breakdown",
+      "machine": "Machine",
+      "description": "What broke?",
+      "start": "Since (optional)",
+      "startHint": "Leave empty if it broke just now",
+      "hours": "Hours out of work",
+      "report": "Report breakdown",
+      "blocked": "{{machine}} is off the board until it is repaired or the time is over.",
+      "none": "No jobs were booked in that time.",
+      "moved": "Moved to another machine",
+      "movedHint": "These farmers get a text.",
+      "toMachine": "Now {{machine}}",
+      "call": "Call these farmers",
+      "callHint": "No other machine was free. They are back on the waiting list.",
+      "callFarmer": "Call {{name}}"
+    }
   },
   "home": {
     "greeting": {
@@ -724,6 +810,48 @@
     "farmerDue": "Farmer still owes",
     "nothingDue": "Nothing due",
     "paid": "This job is paid. The farmer owes nothing."
+  },
+  "khata": {
+    "title": "Billing and khata",
+    "description": "What each farmer was billed, what they paid and what is still due.",
+    "search": "Search",
+    "searchHint": "Farmer name or phone",
+    "show": "Show",
+    "everyone": "Everyone",
+    "owing": "Farmers who owe",
+    "clear": "Nothing due",
+    "farmer": "Farmer",
+    "none": "No farmers here yet.",
+    "noMatch": "No farmer matches. Try another search or clear the filters.",
+    "open": "Open",
+    "openOf": "Open the khata of {{name}}",
+    "profile": "Farmer profile",
+    "bills": "Bills",
+    "bill": "Bill",
+    "issued": "Made on",
+    "dueOn": "Pay by",
+    "amount": "Amount",
+    "print": "Open bill",
+    "printOf": "Open bill {{number}} to print, in a new tab",
+    "noBills": "No bills yet.",
+    "payments": "Payments",
+    "receivedOn": "Received on",
+    "method": "Paid by",
+    "methods": {
+      "cash": "Cash",
+      "upi": "UPI",
+      "bank_transfer": "Bank transfer"
+    },
+    "receivedBy": "Taken by",
+    "noPayments": "No payments yet.",
+    "more": "Show more",
+    "recordPayment": "Record a payment",
+    "paymentSaved": "Payment saved.",
+    "remindDues": "Remind about dues",
+    "reminded": "The reminder is in the outbox. Pass it on from there.",
+    "remindedAlready": "Already reminded today. No second message was made.",
+    "notFound": "Khata not found",
+    "notFoundText": "There is no such farmer."
   },
   "machines": {
     "title": "Machines",

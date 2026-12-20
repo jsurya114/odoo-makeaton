@@ -25,6 +25,7 @@ type GridBlock = {
   startsAt: string;
   endsAt: string;
   travelMinutes: number;
+  bookingId: number | null;
 };
 type GridRow = {
   key: string;
@@ -57,6 +58,7 @@ function buildRows(schedule: DaySchedule, t: Translate): GridRow[] {
         startsAt: block.startsAt,
         endsAt: block.endsAt,
         travelMinutes: block.travelMinutes,
+        bookingId: block.bookingId,
       })),
   }));
 
@@ -79,6 +81,7 @@ function buildRows(schedule: DaySchedule, t: Translate): GridRow[] {
       startsAt: block.startsAt,
       endsAt: block.endsAt,
       travelMinutes: 0,
+      bookingId: block.bookingId,
     });
     byOperator.set(block.operatorId, row);
   }
@@ -98,7 +101,9 @@ function useNowPosition(date: string): number | null {
   return position && position.left > 0 && position.left < 100 ? position.left : null;
 }
 
-export function DayGrid({ schedule }: { schedule: DaySchedule }) {
+type DayGridProps = { schedule: DaySchedule; onOpenJob: (bookingId: number) => void };
+
+export function DayGrid({ schedule, onOpenJob }: DayGridProps) {
   const { t } = useTranslation();
   const now = useNowPosition(schedule.date);
   if (schedule.machines.length === 0)
@@ -177,7 +182,7 @@ export function DayGrid({ schedule }: { schedule: DaySchedule }) {
               </div>
               <div className="relative h-14" role="cell">
                 {row.blocks.map((block) => (
-                  <Block key={block.id} block={block} date={schedule.date} />
+                  <Block key={block.id} block={block} date={schedule.date} onOpenJob={onOpenJob} />
                 ))}
               </div>
             </div>
@@ -188,7 +193,10 @@ export function DayGrid({ schedule }: { schedule: DaySchedule }) {
   );
 }
 
-function Block({ block, date }: { block: GridBlock; date: string }) {
+type BlockProps = { block: GridBlock; date: string; onOpenJob: DayGridProps['onOpenJob'] };
+
+/** A job opens its actions; a repair or leave block only shows its time. */
+function Block({ block, date, onOpenJob }: BlockProps) {
   const { t } = useTranslation();
   const position = blockPosition(block.startsAt, block.endsAt, date);
   if (!position) return null;
@@ -197,13 +205,15 @@ function Block({ block, date }: { block: GridBlock; date: string }) {
   const title = `${block.label} · ${formatIstTime(block.startsAt)} – ${formatIstTime(block.endsAt)}${where}${drive}`;
   const minutes = (Date.parse(block.endsAt) - Date.parse(block.startsAt)) / 60_000;
   const travelShare = minutes > 0 ? Math.min(60, (block.travelMinutes / minutes) * 100) : 0;
-  return (
-    <div
-      title={title}
-      aria-label={title}
-      className={`group absolute inset-y-2 flex overflow-hidden rounded-lg border-l-[3px] ring-1 ring-inset transition hover:z-20 hover:shadow-lift ${KIND_CLASSES[block.kind] ?? FALLBACK_CLASS}`}
-      style={{ left: `${position.left}%`, width: `${position.width}%` }}
-    >
+  const { bookingId } = block;
+  const look = {
+    title,
+    'aria-label': title,
+    className: `group absolute inset-y-2 flex overflow-hidden rounded-lg border-l-[3px] text-left ring-1 ring-inset transition hover:z-20 hover:shadow-lift ${KIND_CLASSES[block.kind] ?? FALLBACK_CLASS}`,
+    style: { left: `${position.left}%`, width: `${position.width}%` },
+  };
+  const content = (
+    <>
       {travelShare > 0 && (
         <span
           aria-hidden="true"
@@ -215,7 +225,14 @@ function Block({ block, date }: { block: GridBlock; date: string }) {
         <span className="truncate font-semibold">{block.label}</span>
         <span className="truncate opacity-80">{block.place ?? formatIstTime(block.startsAt)}</span>
       </span>
-    </div>
+    </>
+  );
+  return bookingId === null ? (
+    <div {...look}>{content}</div>
+  ) : (
+    <button type="button" {...look} onClick={() => onOpenJob(bookingId)}>
+      {content}
+    </button>
   );
 }
 

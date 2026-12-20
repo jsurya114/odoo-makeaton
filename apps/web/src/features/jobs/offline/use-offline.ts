@@ -32,7 +32,16 @@ export function useDrafts(): JobDraft[] {
   const [drafts, setDrafts] = useState<JobDraft[]>([]);
   useEffect(() => {
     let current = true;
-    const load = () => void draftStore.list().then((list) => current && setDrafts(list));
+    let request = 0;
+    const load = () => {
+      const latest = ++request;
+      void draftStore
+        .list()
+        .then((list) => {
+          if (current && latest === request) setDrafts(list);
+        })
+        .catch(() => undefined);
+    };
     load();
     const stop = onDraftsChanged(load);
     return () => {

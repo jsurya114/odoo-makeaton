@@ -48,24 +48,33 @@ const SHARED_DATABASE = 'dharti-offline';
 const databaseName = (userId: number | string) => `dharti-offline-u${userId}`;
 
 /** The signed-in person and their database. Every read and write goes through it; with no one signed in, none do. */
-let active: { userId: number; db: OfflineDatabase } | null = null;
+export type OfflineSession = Readonly<{ userId: number; generation: number }>;
+let active: { session: OfflineSession; db: OfflineDatabase } | null = null;
+let generation = 0;
+// Serialise database deletion/opening: asynchronous operations must not reopen a stale account.
+let transitions = Promise.resolve();
+
+function enqueue(work: () => Promise<void>): Promise<void> {
+  const result = transitions.then(work);
+  transitions = result.catch(() => undefined);
+  return result;
+}
 const listeners = new Set<() => void>();
 
 /** The person whose offline data is open, or null. A request records it when it starts, to compare on return. */
 export function offlineUserId(): number | null {
-  return active?.userId ?? null;
+  return active?.session.userId ?? null;
 }
 
 /** The database of `userId` if that person is still the one signed in, else null (they signed out or switched). */
 function databaseOf(userId?: number): OfflineDatabase | null {
-  if (!active || (userId !== undefined && active.userId !== userId)) return null;
+  if (!active || (userId !== undefined && active.session.userId !== userId)) return null;
   return active.db;
 }
 
-function signedIn(): OfflineDatabase {
-  const db = databaseOf();
-  if (!db) throw new Error('No one is signed in on this phone');
-  return db;
+/** A token for this particular session, not just the user's id. */
+export function offlineSession(): OfflineSession | null {
+  return active?.session ?? null;
 }
 
 /** Screens listen here to redraw when a draft is saved, sent or discarded. */
@@ -82,16 +91,20 @@ export const draftStore = {
   /** Oldest first, so jobs are sent in the order the work was done. */
   list: async () => {
     const db = databaseOf();
-    return db ? (await db.drafts.toArray()).sort((a, b) => a.savedAt.localeCompare(b.savedAt)) : [];
+    if (!db) return [];
+    const drafts = await db.drafts.toArray();
+    return databaseOf() === db ? drafts.sort((a, b) => a.savedAt.localeCompare(b.savedAt)) : [];
   },
   get: (bookingId: number) => databaseOf()?.drafts.get(bookingId),
 
   /** Saves or adds to the draft of one job. Starting and then finishing offline makes one draft with both. */
   async save(
+    session: OfflineSession | null,
     bookingId: number,
     change: Partial<Omit<JobDraft, 'bookingId' | 'savedAt' | 'revision'>>,
-  ): Promise<void> {
-    const db = signedIn();
+  ): Promise<boolean> {
+    const db = session && active?.session === session ? active.db : null;
+    if (!db) return false;
     // One transaction, so a save that lands while a draft is being sent is not mixed up with the sender's update.
     await db.transaction('rw', db.drafts, async () => {
       const existing = await db.drafts.get(bookingId);
@@ -104,7 +117,9 @@ export const draftStore = {
         failed: undefined,
       });
     });
+    if (active?.session !== session) return false;
     notify();
+    return true;
   },
 
   async remove(bookingId: number): Promise<void> {
@@ -118,9 +133,11 @@ export const draftStore = {
    * drafts or carry on under their account.
    */
   forUser(userId: number) {
+    const db = databaseOf(userId);
+    const stillActive = () => db !== null && databaseOf(userId) === db;
     return {
-      active: () => databaseOf(userId) !== null,
-      list: async () => (databaseOf(userId) ? draftStore.list() : []),
+      active: stillActive,
+      list: async () => (stillActive() ? draftStore.list() : []),
       /**
        * Reads the draft and replaces it (or deletes it, when `change` gives null) in one transaction. The sender
        * uses this to acknowledge what it sent while the operator may have changed the draft meanwhile.
@@ -129,8 +146,7 @@ export const draftStore = {
         bookingId: number,
         change: (current: JobDraft | undefined) => JobDraft | null | undefined,
       ): Promise<void> {
-        const db = databaseOf(userId);
-        if (!db) return;
+        if (!db || !stillActive()) return;
         await db.transaction('rw', db.drafts, async () => {
           const next = change(await db.drafts.get(bookingId));
           if (next === null) await db.drafts.delete(bookingId);
@@ -155,7 +171,11 @@ export const dayStore = {
     await db.days.put(snapshot);
   },
   /** The saved day of `userId`, only while that person is the one signed in. */
-  get: async (userId: number, date: string) => databaseOf(userId)?.days.get(date),
+  async get(userId: number, date: string) {
+    const db = databaseOf(userId);
+    const day = await db?.days.get(date);
+    return databaseOf(userId) === db ? day : undefined;
+  },
 };
 
 /**
@@ -163,26 +183,37 @@ export const dayStore = {
  * again as the same person after a session ran out keeps their unsent work. Another person's data, and the old
  * shared database, are deleted first, so one person's farmers never reach the next.
  */
-export async function openOfflineData(userId: number): Promise<void> {
-  if (active?.userId === userId) return;
+export async function openOfflineData(userId: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted || active?.session.userId === userId) return;
+  suspendOfflineData();
+  const requested = generation;
+  const current = () => requested === generation && !signal?.aborted;
+  await enqueue(async () => {
+    if (!current()) return;
+    const previous = localStorage.getItem(OWNER_KEY);
+    if (previous !== null && previous !== String(userId)) await Dexie.delete(databaseName(previous));
+    await Dexie.delete(SHARED_DATABASE);
+    if (!current()) return;
+    localStorage.setItem(OWNER_KEY, String(userId));
+    active = { session: { userId, generation: requested }, db: new OfflineDatabase(databaseName(userId)) };
+    notify();
+  });
+}
+
+/** Invalidates in-flight work immediately when authentication changes, without deleting same-user drafts. */
+export function suspendOfflineData(): void {
+  generation += 1;
   active?.db.close();
   active = null;
-  const previous = localStorage.getItem(OWNER_KEY);
-  if (previous !== null && previous !== String(userId)) await Dexie.delete(databaseName(previous));
-  await Dexie.delete(SHARED_DATABASE);
-  localStorage.setItem(OWNER_KEY, String(userId));
-  active = { userId, db: new OfflineDatabase(databaseName(userId)) };
   notify();
 }
 
 /** Deletes the signed-in person's offline data and closes it. Called on sign-out. */
 export async function clearOfflineData(): Promise<void> {
-  const current = active;
-  active = null;
-  localStorage.removeItem(OWNER_KEY);
-  if (current) {
-    current.db.close();
-    await Dexie.delete(databaseName(current.userId));
-  }
-  notify();
+  suspendOfflineData();
+  await enqueue(async () => {
+    const previous = localStorage.getItem(OWNER_KEY);
+    localStorage.removeItem(OWNER_KEY);
+    if (previous !== null) await Dexie.delete(databaseName(previous));
+  });
 }

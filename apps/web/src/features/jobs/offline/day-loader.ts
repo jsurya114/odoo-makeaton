@@ -33,6 +33,7 @@ export async function loadDay(request: DayRequest, deps: DayDeps): Promise<PageR
   const stillTheirs = () => userId !== null && deps.currentUser() === userId;
   try {
     const result = await deps.fetchPage();
+    if (deps.currentUser() !== userId) throw new Error('Session changed');
     if (request.keepDay && stillTheirs())
       void deps.save(userId!, { date: request.date, jobs: result.items }).catch(() => undefined);
     return result;
@@ -40,7 +41,7 @@ export async function loadDay(request: DayRequest, deps: DayDeps): Promise<PageR
     // An answer from the server, even an error, is shown as it is. Only a missing connection falls back.
     if (error instanceof ApiError || !stillTheirs()) throw error;
     const saved = await deps.read(userId!, request.date);
-    if (!saved) throw error;
+    if (!stillTheirs() || !saved) throw error;
     return pageOf(saved.jobs, request);
   }
 }

@@ -1,11 +1,14 @@
-// Takes a tool back: its condition, and the damage with its charge. Saving shows the settlement slip.
+// Takes a tool back: the checklist beside what was seen when it went out, its condition, the damage with its
+// charge, and how the rest of the deposit is handed back. Saving shows the settlement slip.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import {
   TOOL_CONDITIONS,
   toolCheckoutReturnSchema,
+  type PaymentMethod,
+  type ToolCheckInput,
   type ToolCheckoutItem,
   type ToolCheckoutReturnInput,
 } from '@dharti/shared';
@@ -16,13 +19,18 @@ import { ApiError } from '../../../lib/api-client';
 import { showServerErrors } from '../../../lib/form-errors';
 import { ui } from '../../../lib/ui';
 import { useReturnTool } from '../tools.api';
+import { ChecklistFields, freshChecklist } from './ChecklistFields';
+import { MoneyMethodFields } from './MoneyMethodFields';
 
-const FIELDS = ['conditionIn', 'damageNote', 'damageCharge'] as const;
+const FIELDS = ['conditionIn', 'damageNote', 'damageCharge', 'refundReference'] as const;
 
 type ReturnFormValues = {
   conditionIn: ToolCheckoutReturnInput['conditionIn'];
   damageNote?: string | undefined;
   damageCharge?: string | undefined;
+  inspection: ToolCheckInput[];
+  refundMethod?: PaymentMethod;
+  refundReference?: string;
 };
 
 type ReturnToolFormProps = { checkout: ToolCheckoutItem; onSettled: (checkout: ToolCheckoutItem) => void };
@@ -33,9 +41,17 @@ export function ReturnToolForm({ checkout, onSettled }: ReturnToolFormProps) {
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<ReturnFormValues, unknown, ToolCheckoutReturnInput>({
     resolver: zodResolver(toolCheckoutReturnSchema),
-    defaultValues: { conditionIn: 'good', damageNote: '', damageCharge: '0' },
+    defaultValues: {
+      conditionIn: 'good',
+      damageNote: '',
+      damageCharge: '0',
+      inspection: freshChecklist(),
+      refundMethod: 'cash',
+      refundReference: '',
+    },
   });
   const { errors } = form.formState;
+  const refundMethod = useWatch({ control: form.control, name: 'refundMethod' });
 
   async function submit(values: ToolCheckoutReturnInput) {
     setFormError(null);
@@ -61,7 +77,23 @@ export function ReturnToolForm({ checkout, onSettled }: ReturnToolFormProps) {
             {t('tools.late', { count: checkout.lateDays })}: <MoneyText amount={checkout.lateFee} />
           </p>
         )}
+        <p className="text-muted">
+          {t('tools.deposit')}: <MoneyText amount={checkout.depositAmount} />
+          {checkout.depositMethod && ` · ${t(`tools.methods.${checkout.depositMethod}`)}`}
+        </p>
       </div>
+      <Controller
+        control={form.control}
+        name="inspection"
+        render={({ field }) => (
+          <ChecklistFields
+            value={field.value}
+            onChange={field.onChange}
+            noteError={(index) => errors.inspection?.[index]?.note?.message}
+            lent={checkout.inspection}
+          />
+        )}
+      />
       <SelectField
         label={t('tools.conditionIn')}
         error={errors.conditionIn?.message}
@@ -82,6 +114,19 @@ export function ReturnToolForm({ checkout, onSettled }: ReturnToolFormProps) {
         error={errors.damageCharge?.message}
         {...form.register('damageCharge')}
       />
+      {Number(checkout.depositAmount) > 0 && (
+        <>
+          <p className="text-sm text-muted">{t('tools.refundHint')}</p>
+          <MoneyMethodFields
+            label={t('tools.refundMethod')}
+            method={refundMethod}
+            methodField={form.register('refundMethod')}
+            referenceField={form.register('refundReference')}
+            methodError={errors.refundMethod?.message}
+            referenceError={errors.refundReference?.message}
+          />
+        </>
+      )}
       {formError && (
         <p role="alert" className="text-sm text-danger">
           {formError}

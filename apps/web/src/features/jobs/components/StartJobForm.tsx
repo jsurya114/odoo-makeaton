@@ -9,7 +9,7 @@ import { FormField } from '../../../components/common/FormField';
 import { showServerErrors } from '../../../lib/form-errors';
 import { ApiError } from '../../../lib/api-client';
 import { useStartJob } from '../jobs.api';
-import { draftStore, type StartDraft } from '../offline/offline.db';
+import { draftStore, offlineSession, type StartDraft } from '../offline/offline.db';
 import { isNetworkError } from '../offline/use-offline';
 
 const meterOnly = jobCardStartSchema.pick({ hourMeterStart: true });
@@ -31,6 +31,7 @@ export function StartJobForm({ job }: { job: OperatorJob }) {
 
   async function submit(values: Valid) {
     setFormError(null);
+    const session = offlineSession();
     // One payload per tap, used for the request and for the draft alike, so a start sent again after a lost answer
     // is the same one (the uuid also makes the server answer with the card it already made).
     const payload: StartDraft = {
@@ -39,8 +40,13 @@ export function StartJobForm({ job }: { job: OperatorJob }) {
       startedAt: new Date().toISOString(),
     };
     const saveOnPhone = async () => {
-      await draftStore.save(job.bookingId, { start: payload });
-      setSaved(true);
+      try {
+        const kept = await draftStore.save(session, job.bookingId, { start: payload });
+        if (kept) setSaved(true);
+        else setFormError(t('common.error'));
+      } catch {
+        setFormError(t('common.error'));
+      }
     };
     if (!navigator.onLine) return saveOnPhone();
     try {

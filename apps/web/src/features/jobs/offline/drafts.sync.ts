@@ -44,12 +44,16 @@ export async function syncDrafts(store: DraftStore, api: SyncApi): Promise<SyncR
       return result;
     }
     try {
-      const cardId = await sendOne(draft, api);
+      const cardId = await sendOne(draft, api, store.active);
+      if (!store.active()) {
+        result.interrupted = true;
+        return result;
+      }
       // The operator may have saved more on this job while it was being sent: only what was sent is taken off.
       await store.settle(draft.bookingId, (current) => afterSent(current, draft, cardId));
       result.sent += 1;
     } catch (error: unknown) {
-      if (!isRefusal(error)) {
+      if (!store.active() || !isRefusal(error)) {
         // No signal, a server error or a signed-out session: keep everything and try again later, in order.
         result.interrupted = true;
         return result;
@@ -87,14 +91,14 @@ export function afterSent(
   };
 }
 
-async function sendOne(draft: JobDraft, api: SyncApi): Promise<number | undefined> {
+async function sendOne(draft: JobDraft, api: SyncApi, active: () => boolean): Promise<number | undefined> {
   // The same uuid makes a start that already reached the server (its answer was lost) return its card again.
   const cardId = draft.start ? (await api.start(draft.bookingId, draft.start)).id : draft.cardId;
-  if (cardId === undefined || !draft.finish) return cardId;
+  if (!active() || cardId === undefined || !draft.finish) return cardId;
   try {
     await api.finish(cardId, draft.finish);
   } catch (error: unknown) {
-    if (!(error instanceof ApiError) || error.status !== 409) throw error;
+    if (!active() || !(error instanceof ApiError) || error.status !== 409) throw error;
     // Already finished. Only if the saved card holds every value in this draft did an earlier try get through.
     if (!sameFinish(await api.card(cardId), draft.finish)) throw error;
   }

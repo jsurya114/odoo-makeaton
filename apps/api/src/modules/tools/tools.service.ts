@@ -7,6 +7,8 @@ import type {
   ToolCheckoutCreateInput,
   ToolCheckoutListQuery,
   ToolCheckoutReturnInput,
+  ToolQuote,
+  ToolQuoteQuery,
 } from '@dharti/shared';
 import { announce, type Notifier } from '../../lib/announce.ts';
 import { HttpError } from '../../lib/http-error.ts';
@@ -18,6 +20,7 @@ import { assertToolUsable } from './tools.rules.ts';
 export interface ToolCheckoutRepository {
   listAvailable(query: AvailableToolsQuery): Promise<PageResult<AvailableTool>>;
   findCheckoutTerms(toolId: number, farmerId: number): Promise<ToolCheckoutTerms | undefined>;
+  quote(dueBackAt: string, dailyRate: string, depositAmount: string): Promise<ToolQuote>;
   bookingBelongsToFarmer(bookingId: number, farmerId: number): Promise<boolean>;
   createCheckout(
     input: ToolCheckoutCreateInput,
@@ -48,34 +51,46 @@ export function createToolCheckoutService(
     return checkout;
   }
 
-  return {
-    async create(input: ToolCheckoutCreateInput, checkedOutBy: number): Promise<ToolCheckoutRecord> {
-      if (Date.parse(input.dueBackAt) <= now().getTime()) {
-        throw new HttpError(
-          400,
-          'Choose a return time in the future',
-          { dueBackAt: 'Choose a future time' },
-          'VALIDATION',
-        );
-      }
+  /** The rate and deposit for lending this tool to this farmer until then, or why it cannot go. */
+  async function lendTerms(toolId: number, farmerId: number, dueBackAt: string) {
+    if (Date.parse(dueBackAt) <= now().getTime()) {
+      throw new HttpError(
+        400,
+        'Choose a return time in the future',
+        { dueBackAt: 'Choose a future time' },
+        'VALIDATION',
+      );
+    }
 
-      const terms = await repository.findCheckoutTerms(input.toolId, input.farmerId);
-      if (!terms) throw new HttpError(404, 'Tool or farmer not found');
+    const terms = await repository.findCheckoutTerms(toolId, farmerId);
+    if (!terms) throw new HttpError(404, 'Tool or farmer not found');
+    if (!terms.isActive || !terms.isTakeHome) {
+      throw new HttpError(409, 'This tool is not available for checkout', undefined, 'TOOL_UNAVAILABLE');
+    }
+
+    assertToolUsable(terms.condition);
+
+    const dailyRate = await getRate(findRate, terms.rentalServiceId, terms.farmerGroupId);
+    if (!dailyRate) {
+      throw new HttpError(409, 'No current rate is configured for this tool', undefined, 'RATE_NOT_FOUND');
+    }
+    return { terms, dailyRate };
+  }
+
+  return {
+    /** What lending costs: the hire, billed on return, and the deposit taken now. */
+    async quote(toolId: number, query: ToolQuoteQuery): Promise<ToolQuote> {
+      const { terms, dailyRate } = await lendTerms(toolId, query.farmerId, query.dueBackAt);
+      return repository.quote(query.dueBackAt, dailyRate, terms.depositAmount);
+    },
+
+    async create(input: ToolCheckoutCreateInput, checkedOutBy: number): Promise<ToolCheckoutRecord> {
+      const { terms, dailyRate } = await lendTerms(input.toolId, input.farmerId, input.dueBackAt);
       if (
         input.bookingId !== undefined &&
         !(await repository.bookingBelongsToFarmer(input.bookingId, input.farmerId))
       ) {
         throw new HttpError(404, 'Booking not found for this farmer');
-      }
-      if (!terms.isActive || !terms.isTakeHome) {
-        throw new HttpError(409, 'This tool is not available for checkout', undefined, 'TOOL_UNAVAILABLE');
-      }
-
-      assertToolUsable(terms.condition);
-
-      const dailyRate = await getRate(findRate, terms.rentalServiceId, terms.farmerGroupId);
-      if (!dailyRate) {
-        throw new HttpError(409, 'No current rate is configured for this tool', undefined, 'RATE_NOT_FOUND');
       }
 
       const id = await repository.createCheckout(input, checkedOutBy, dailyRate, terms.depositAmount);

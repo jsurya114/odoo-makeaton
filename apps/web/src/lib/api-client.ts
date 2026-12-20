@@ -53,8 +53,8 @@ export async function postForm<TResponse>(path: string, form: FormData): Promise
   return (await response.json()) as TResponse;
 }
 
-export async function getJson<TResponse>(path: string): Promise<TResponse> {
-  const response = await fetch(`/api${path}`, { credentials: 'include' });
+export async function getJson<TResponse>(path: string, signal?: AbortSignal): Promise<TResponse> {
+  const response = await fetch(`/api${path}`, { credentials: 'include', ...(signal ? { signal } : {}) });
   if (!response.ok) throw await readApiError(response);
   return (await response.json()) as TResponse;
 }

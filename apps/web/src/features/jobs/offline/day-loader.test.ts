@@ -72,7 +72,7 @@ describe('loadDay', () => {
 
     device.switchTo(2); // A signs out, B signs in, while A's request is still on its way.
     answer(page([job(26, 'Ramesh')]));
-    await pending;
+    await expect(pending).rejects.toThrow('Session changed');
     await Promise.resolve();
 
     expect(device.saved(1)).toBeUndefined();
