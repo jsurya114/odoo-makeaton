@@ -49,9 +49,9 @@ describe.skipIf(!url)('reminders against PostgreSQL', () => {
       RETURNING id`);
     const checkout = await one(sql`
       INSERT INTO tool_checkout (tool_id, farmer_id, checked_out_at, due_back_at, daily_rate, deposit_amount,
-                                 condition_out, checked_out_by)
+                                 condition_out, checked_out_by, deposit_method)
       VALUES (${Number(tool.id)}, ${farmerId}, now() - interval '5 days',
-              now() - make_interval(hours => ${dueHoursAgo}), 300, 1000, 'good', ${staffId}) RETURNING id`);
+              now() - make_interval(hours => ${dueHoursAgo}), 300, 1000, 'good', ${staffId}, 'cash') RETURNING id`);
     return Number(checkout.id);
   }
 
