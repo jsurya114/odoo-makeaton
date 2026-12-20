@@ -6,10 +6,13 @@ import {
   toolCheckoutIdParamsSchema,
   toolCheckoutListQuerySchema,
   toolCheckoutReturnSchema,
+  toolIdParamsSchema,
+  toolQuoteQuerySchema,
   type AvailableToolsQuery,
   type ToolCheckoutCreateInput,
   type ToolCheckoutListQuery,
   type ToolCheckoutReturnInput,
+  type ToolQuoteQuery,
 } from '@dharti/shared';
 import { Router } from 'express';
 import { requireAuth, requireRole, type UserLoader } from '../../middleware/auth.ts';
@@ -26,6 +29,16 @@ export function toolsRouter(service: ToolCheckoutService, loadUser: UserLoader, 
   router.get('/tools/available', validate(availableToolsQuerySchema, 'query'), async (req, res) => {
     res.json(await service.listAvailable(req.validated?.query as AvailableToolsQuery));
   });
+
+  router.get(
+    '/tools/:id/quote',
+    validate(toolIdParamsSchema, 'params'),
+    validate(toolQuoteQuerySchema, 'query'),
+    async (req, res) => {
+      const { id } = req.validated?.params as { id: number };
+      res.json(await service.quote(id, req.validated?.query as ToolQuoteQuery));
+    },
+  );
 
   router.get('/tool-checkouts', validate(toolCheckoutListQuerySchema, 'query'), async (req, res) => {
     const query = req.validated?.query as ToolCheckoutListQuery;

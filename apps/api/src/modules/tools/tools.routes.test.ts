@@ -1,6 +1,7 @@
 // Proves tool routes validate requests and restrict operations to owner and staff sessions.
 
 import request from 'supertest';
+import { TOOL_CHECK_ITEMS } from '@dharti/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../app.ts';
 import { createRateLimiter } from '../../lib/rate-limit.ts';
@@ -9,6 +10,7 @@ import { AUTH_COOKIE, signSession } from '../../middleware/auth.ts';
 import type { ToolCheckoutRecord } from './tool-checkouts.queries.ts';
 import { createToolCheckoutService, type ToolCheckoutRepository } from './tools.service.ts';
 
+const allFine = TOOL_CHECK_ITEMS.map((item) => ({ item, isOk: true }));
 const secret = 'test-secret-with-enough-length-32chars';
 const checkout: ToolCheckoutRecord = {
   id: 5,
@@ -31,6 +33,11 @@ const checkout: ToolCheckoutRecord = {
   damageCharge: '0.00',
   depositAmount: '1000.00',
   depositRefunded: null,
+  depositMethod: 'cash',
+  depositReference: null,
+  refundMethod: null,
+  refundReference: null,
+  inspection: [],
   isOverdueNow: false,
   lateDays: 0,
   lateFee: '0.00',
@@ -77,6 +84,12 @@ function build() {
     })),
     findSettlement: vi.fn(async () => checkout),
     returnCheckout: vi.fn(async () => ({ invoiceId: 70, farmerId: 34 })),
+    quote: vi.fn(async (_due: string, dailyRate: string, depositAmount: string) => ({
+      dailyRate,
+      depositAmount,
+      hireDays: 3,
+      hireAmount: '900.00',
+    })),
   };
   const service = createToolCheckoutService(
     repository,
@@ -158,7 +171,7 @@ describe('tool checkout routes', () => {
     const badReturn = await request(app)
       .post('/api/tool-checkouts/5/return')
       .set('Cookie', cookie(1))
-      .send({ conditionIn: 'damaged', damageCharge: '400.00' });
+      .send({ conditionIn: 'damaged', damageCharge: '400.00', inspection: allFine });
     expect(badReturn.status).toBe(400);
     expect(badReturn.body.fields.damageNote).toBeDefined();
     expect(repository.returnCheckout).not.toHaveBeenCalled();
@@ -166,21 +179,32 @@ describe('tool checkout routes', () => {
 
   it('creates checkouts, returns checkouts and reads settlement details', async () => {
     const { app, repository } = build();
-    const created = await request(app)
-      .post('/api/tool-checkouts')
-      .set('Cookie', cookie(1))
-      .send({ toolId: 12, farmerId: 34, dueBackAt: '2099-12-22T12:00:00Z', conditionOut: 'good' });
+    const created = await request(app).post('/api/tool-checkouts').set('Cookie', cookie(1)).send({
+      toolId: 12,
+      farmerId: 34,
+      dueBackAt: '2099-12-22T12:00:00Z',
+      conditionOut: 'good',
+      inspection: allFine,
+    });
     expect(created.status).toBe(201);
     expect(repository.createCheckout).toHaveBeenCalled();
 
-    const returned = await request(app)
-      .post('/api/tool-checkouts/5/return')
-      .set('Cookie', cookie(2))
-      .send({ conditionIn: 'damaged', damageNote: 'Cracked tank', damageCharge: '400.00' });
+    const returned = await request(app).post('/api/tool-checkouts/5/return').set('Cookie', cookie(2)).send({
+      conditionIn: 'damaged',
+      damageNote: 'Cracked tank',
+      damageCharge: '400.00',
+      inspection: allFine,
+    });
     expect(returned.status).toBe(200);
     expect(repository.returnCheckout).toHaveBeenCalledWith(
       5,
-      { conditionIn: 'damaged', damageNote: 'Cracked tank', damageCharge: '400.00' },
+      {
+        conditionIn: 'damaged',
+        damageNote: 'Cracked tank',
+        damageCharge: '400.00',
+        inspection: allFine,
+        refundMethod: 'cash',
+      },
       2,
     );
 
@@ -191,5 +215,27 @@ describe('tool checkout routes', () => {
       lateFee: '0.00',
       refundDue: '1000.00',
     });
+  });
+
+  it('quotes the hire and the deposit before lending, and refuses a lend without its checklist', async () => {
+    const { app, repository } = build();
+    const quote = await request(app)
+      .get('/api/tools/12/quote')
+      .query({ farmerId: 34, dueBackAt: '2099-12-22T12:00:00Z' })
+      .set('Cookie', cookie(2));
+    expect(quote.status).toBe(200);
+    expect(quote.body).toEqual({
+      dailyRate: '300.00',
+      depositAmount: '1000.00',
+      hireDays: 3,
+      hireAmount: '900.00',
+    });
+
+    const unchecked = await request(app)
+      .post('/api/tool-checkouts')
+      .set('Cookie', cookie(2))
+      .send({ toolId: 12, farmerId: 34, dueBackAt: '2099-12-22T12:00:00Z', conditionOut: 'good' });
+    expect(unchecked.status).toBe(400);
+    expect(repository.createCheckout).not.toHaveBeenCalled();
   });
 });

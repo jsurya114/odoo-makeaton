@@ -1,17 +1,20 @@
 // Proves checkout business rules, rate snapshots, settlement delegation and change events.
 
 import { describe, expect, it, vi } from 'vitest';
-import type { ToolCheckoutCreateInput } from '@dharti/shared';
+import { TOOL_CHECK_ITEMS, type ToolCheckoutCreateInput } from '@dharti/shared';
 import { HttpError } from '../../lib/http-error.ts';
 import type { ToolCheckoutRecord } from './tool-checkouts.queries.ts';
 import { createToolCheckoutService, type ToolCheckoutRepository } from './tools.service.ts';
 
 const NOW = new Date('2026-12-19T12:00:00.000Z');
+const allFine = TOOL_CHECK_ITEMS.map((item) => ({ item, isOk: true }));
 const input: ToolCheckoutCreateInput = {
   toolId: 12,
   farmerId: 34,
   dueBackAt: '2026-12-22T12:00:00.000Z',
   conditionOut: 'good',
+  inspection: allFine,
+  depositMethod: 'cash',
 };
 
 const checkout: ToolCheckoutRecord = {
@@ -35,6 +38,11 @@ const checkout: ToolCheckoutRecord = {
   damageCharge: '0.00',
   depositAmount: '1000.00',
   depositRefunded: null,
+  depositMethod: 'cash',
+  depositReference: null,
+  refundMethod: null,
+  refundReference: null,
+  inspection: [],
   isOverdueNow: false,
   lateDays: 0,
   lateFee: '0.00',
@@ -75,6 +83,12 @@ function setup(overrides: Partial<ToolCheckoutRepository> = {}) {
     listCheckouts: vi.fn(async () => ({ items: [checkout], total: 1, page: 1, pageSize: 20, pages: 1 })),
     findSettlement: vi.fn(async () => checkout),
     returnCheckout: vi.fn(async () => ({ invoiceId: 70, farmerId: 34 })),
+    quote: vi.fn(async (_due, dailyRate, depositAmount) => ({
+      dailyRate,
+      depositAmount,
+      hireDays: 3,
+      hireAmount: '900.00',
+    })),
     ...overrides,
   };
   const findRate = vi.fn<(...args: [number, number | null]) => Promise<string | undefined>>(
@@ -171,6 +185,8 @@ describe('tool checkout service', () => {
       conditionIn: 'damaged' as const,
       damageNote: 'Cracked tank',
       damageCharge: '400.00',
+      inspection: allFine,
+      refundMethod: 'cash' as const,
     };
     await expect(returned.service.returnTool(5, returnInput, 8)).resolves.toEqual(checkout);
     expect(returned.repository.returnCheckout).toHaveBeenCalledWith(5, returnInput, 8);
@@ -188,8 +204,12 @@ describe('tool checkout service', () => {
   it('keeps a saved return when the live event fails', async () => {
     const { notify, service } = setup();
     notify.mockRejectedValue(new Error('no database connection'));
-    await expect(service.returnTool(5, { conditionIn: 'good', damageCharge: '0.00' }, 8)).resolves.toEqual(
-      checkout,
-    );
+    await expect(
+      service.returnTool(
+        5,
+        { conditionIn: 'good', damageCharge: '0.00', inspection: allFine, refundMethod: 'cash' },
+        8,
+      ),
+    ).resolves.toEqual(checkout);
   });
 });
