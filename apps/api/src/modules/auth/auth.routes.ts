@@ -7,6 +7,7 @@ import { HttpError } from '../../lib/http-error.ts';
 import type { RateLimiter } from '../../lib/rate-limit.ts';
 import {
   ACCESS_MINUTES,
+  ACCOUNT_HEADER,
   AUTH_COOKIE,
   REFRESH_COOKIE,
   REFRESH_DAYS,
@@ -129,6 +130,14 @@ export function authRouter(options: AuthRouterOptions): Router {
     const user = token ? await loadUser(token.id, token.sessionVersion) : undefined;
     if (!token?.sessionId || !token.tokenId || !user || !user.isActive)
       throw new HttpError(401, 'Please sign in again');
+    const claimed = req.header(ACCOUNT_HEADER);
+    if (claimed !== undefined && claimed !== String(user.id))
+      throw new HttpError(
+        409,
+        'Another account signed in on this device. Reloading',
+        undefined,
+        'ACCOUNT_CHANGED',
+      );
     const nextId = randomUUID();
     const outcome = await sessions.rotate(token.sessionId, user.id, token.tokenId, nextId);
     if (outcome === 'refused') throw new HttpError(401, 'Please sign in again');
@@ -144,6 +153,14 @@ export function authRouter(options: AuthRouterOptions): Router {
     } catch {
       // A token that is expired or altered has nothing to end.
     }
+    const claimed = req.header(ACCOUNT_HEADER);
+    if (token && claimed !== undefined && claimed !== String(token.id))
+      throw new HttpError(
+        409,
+        'Another account signed in on this device. Reloading',
+        undefined,
+        'ACCOUNT_CHANGED',
+      );
     // Outside the try: if the store fails, say so and keep the cookies, so the person can try again.
     if (token?.sessionId) await sessions.revoke(token.sessionId);
     const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookie } as const;

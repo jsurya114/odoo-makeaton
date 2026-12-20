@@ -7,7 +7,7 @@ import type {
   SignupRequestInput,
   UserRole,
 } from '@dharti/shared';
-import { beginAuthChange, endAuthChange, getJson, postJson, setAccountId } from '../../lib/api-client';
+import { getJson, postJson, setAccountId, withAuthChange } from '../../lib/api-client';
 import { clearOfflineData, openOfflineData, suspendOfflineData } from '../jobs/offline/offline.db';
 
 export type { UserRole } from '@dharti/shared';
@@ -37,36 +37,26 @@ async function fetchCurrentUser({ signal }: { signal: AbortSignal }) {
 }
 
 async function createSession(credentials: LoginInput) {
-  await beginAuthChange();
-  try {
+  return withAuthChange(async () => {
     beginLogin();
     const user = await postJson<AuthUser>('/auth/login', credentials);
-    setAccountId(user.id);
     return { user };
-  } finally {
-    endAuthChange();
-  }
+  });
 }
 
 async function createPartner(input: PartnerSignupInput) {
-  await beginAuthChange();
-  try {
+  return withAuthChange(async () => {
     beginLogin();
     const user = await postJson<AuthUser>('/auth/register', input);
-    setAccountId(user.id);
     return { user };
-  } finally {
-    endAuthChange();
-  }
+  });
 }
 
 async function destroySession() {
-  await beginAuthChange();
-  try {
-    return await postJson<void>('/auth/logout', {});
-  } finally {
-    endAuthChange();
-  }
+  return withAuthChange(async () => {
+    beginLogin();
+    return postJson<void>('/auth/logout', {});
+  });
 }
 
 export function useCurrentUser() {
@@ -86,6 +76,7 @@ function useStartSession() {
     queryClient.clear();
     // Opens this person's offline data; another person's is deleted first.
     await openOfflineData(session.user.id);
+    setAccountId(session.user.id);
     queryClient.setQueryData(authKeys.currentUser(), session);
   };
 }
@@ -124,6 +115,7 @@ export function useLogout() {
       authGeneration += 1;
       queryClient.clear();
       await clearOfflineData();
+      setAccountId(null);
     },
   });
 }

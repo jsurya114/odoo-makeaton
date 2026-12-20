@@ -16,7 +16,8 @@ export class ApiError extends Error {
 }
 
 /** Paths that must not trigger a refresh: a wrong sign-in is a real 401, and refresh itself cannot refresh. */
-const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout'];
+const AUTH_CHANGE_PATHS = ['/auth/login', '/auth/register', '/auth/logout'];
+const NO_REFRESH = [...AUTH_CHANGE_PATHS, '/auth/refresh'];
 
 // Counts sign-ins and sign-outs. A request remembers the count it started under, and is never sent again, nor given a
 // refreshed session, after the count has moved: it belongs to whoever was signed in then, not to whoever is now.
@@ -38,10 +39,28 @@ if (channel) {
   channel.onmessage = (event: MessageEvent<unknown>) => {
     generation += 1;
     remoteChangeUntil = event.data === 'begin' ? Date.now() + REMOTE_CHANGE_MS : 0;
+    if (event.data === 'begin' && !hasCookieLock()) refreshing?.cancel();
   };
 }
 
 const accountChanging = () => changing > 0 || Date.now() < remoteChangeUntil;
+
+// Cookie-setting requests must finish in order even when different tabs use the same cookie jar.
+// Web Locks provide this ordering in supported secure contexts; the channel/identity fence is the fallback.
+const hasCookieLock = () =>
+  typeof window !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.locks;
+function withCookieLock<T>(work: () => Promise<T>): Promise<T> {
+  return hasCookieLock() ? navigator.locks.request('dharti-auth-cookies', work) : work();
+}
+
+export async function withAuthChange<T>(work: () => Promise<T>): Promise<T> {
+  await beginAuthChange();
+  try {
+    return await withCookieLock(work);
+  } finally {
+    endAuthChange();
+  }
+}
 
 /** Which account this tab is showing, sent with every request. Null when nobody is signed in. */
 export function setAccountId(id: number | null): void {
@@ -53,15 +72,21 @@ export function refreshOutcome(): Promise<RefreshOutcome> {
   if (accountChanging()) return Promise.resolve('busy');
   if (!refreshing) {
     const controller = new AbortController();
-    const done = fetch('/api/auth/refresh', {
-      method: 'POST',
-      credentials: 'include',
-      signal: controller.signal,
+    const started = generation;
+    const expected = accountId;
+    const done = withCookieLock(async (): Promise<RefreshOutcome> => {
+      if (accountChanging() || started !== generation) return 'busy';
+      const headers = new Headers();
+      if (expected !== null) headers.set('X-Account-Id', String(expected));
+      const response = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        credentials: 'include',
+        signal: controller.signal,
+        headers,
+      });
+      if (response.ok) return 'ok';
+      return response.status === 401 || response.status === 409 ? 'denied' : 'network';
     })
-      .then((response): RefreshOutcome => {
-        if (response.ok) return 'ok';
-        return response.status === 401 ? 'denied' : 'network';
-      })
       .catch((): RefreshOutcome => 'network')
       .finally(() => {
         refreshing = null;
@@ -84,10 +109,9 @@ export async function refreshSession(): Promise<boolean> {
 export async function beginAuthChange(): Promise<void> {
   changing += 1;
   generation += 1;
-  accountId = null;
   channel?.postMessage('begin');
   const pending = refreshing;
-  pending?.cancel();
+  if (!hasCookieLock()) pending?.cancel();
   await pending?.done;
 }
 
@@ -99,10 +123,17 @@ export function endAuthChange(): void {
 
 /** fetch for the API: sends the cookies, and on a 401 refreshes the session and sends the same request again. */
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
+  // Do not even send a background write while a cookie-setting account transition is pending.
+  if (accountChanging() && !(changing > 0 && AUTH_CHANGE_PATHS.includes(path)))
+    return new Response(JSON.stringify({ error: 'Session changing', code: 'SESSION_CHANGING' }), {
+      status: 409,
+      headers: { 'Content-Type': 'application/json' },
+    });
   const started = generation;
+  const expected = accountId;
   const send = () => {
     const headers = new Headers(init.headers);
-    if (accountId !== null) headers.set('X-Account-Id', String(accountId));
+    if (expected !== null) headers.set('X-Account-Id', String(expected));
     return fetch(`/api${path}`, { ...init, headers, credentials: 'include' });
   };
   const response = await send();
@@ -114,7 +145,9 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
   if (response.status !== 401 || NO_REFRESH.includes(path) || started !== generation || accountChanging())
     return response;
   const refreshed = await refreshSession();
-  return refreshed && started === generation && !accountChanging() ? send() : response;
+  return refreshed && started === generation && expected === accountId && !accountChanging()
+    ? send()
+    : response;
 }
 
 async function isAccountChanged(response: Response): Promise<boolean> {

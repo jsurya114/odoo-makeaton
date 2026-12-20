@@ -88,7 +88,7 @@ describe('api client', () => {
     endAuthChange();
   });
 
-  it('does not refresh or send again while a sign-in is still going on, even for a request that began during it', async () => {
+  it('does not send a protected request while a sign-in is still going on', async () => {
     // The change has begun, B's sign-in is pending, and a background request of A's comes back 401.
     const calls: string[] = [];
     vi.stubGlobal(
@@ -99,8 +99,11 @@ describe('api client', () => {
       }),
     );
     await beginAuthChange();
-    await expect(postJson('/jobs', { note: 'from A' })).rejects.toMatchObject({ status: 401 });
-    expect(calls).toEqual(['/api/jobs']);
+    await expect(postJson('/jobs', { note: 'from A' })).rejects.toMatchObject({
+      status: 409,
+      code: 'SESSION_CHANGING',
+    });
+    expect(calls).toEqual([]);
     endAuthChange();
   });
 

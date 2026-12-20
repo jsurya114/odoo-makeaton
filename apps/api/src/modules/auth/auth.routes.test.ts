@@ -261,6 +261,18 @@ describe('access and refresh tokens', () => {
     expect((await request(app).get('/api/auth/me').set('Cookie', cookie)).status).toBe(200);
   });
 
+  it('does not refresh or revoke a different account from a stale tab', async () => {
+    const app = appWithClock();
+    const signed = await signIn(app);
+    const cookie = `${REFRESH_COOKIE}=${signed[REFRESH_COOKIE]}`;
+    for (const path of ['/api/auth/refresh', '/api/auth/logout']) {
+      const response = await request(app).post(path).set('Cookie', cookie).set('X-Account-Id', '2');
+      expect([response.status, response.body.code]).toEqual([409, 'ACCOUNT_CHANGED']);
+      expect(response.headers['set-cookie']).toBeUndefined();
+    }
+    expect((await refreshWith(app, signed[REFRESH_COOKIE])).status).toBe(204);
+  });
+
   it('logout ends the session on the server, so a copied refresh token stops working', async () => {
     const app = appWithClock();
     const signed = await signIn(app);
