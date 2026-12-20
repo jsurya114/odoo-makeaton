@@ -49,6 +49,20 @@ export const bookingCreateSchema = z.object({
   requestId: idSchema.optional(),
 });
 
+/**
+ * The office corrects what the farmer asked for: the day they want the work, the crop, and the hours or acres. Only
+ * what is sent changes. The slot, machine and field are changed in other ways (move, cancel, a new booking).
+ */
+export const bookingUpdateSchema = z
+  .object({
+    preferredDate: bookingCreateSchema.shape.preferredDate.optional(),
+    crop: bookingCreateSchema.shape.crop,
+    estimatedQuantity: bookingCreateSchema.shape.estimatedQuantity.optional(),
+  })
+  .refine((changes) => Object.values(changes).some((value) => value !== undefined), {
+    error: 'Change at least one detail',
+  });
+
 export const MAX_QUEUE_PRIORITY = 9;
 
 export const queueJumpSchema = z.object({
@@ -117,6 +131,7 @@ export const breakdownSchema = z.object({
     .default(24),
 });
 
+export type BookingUpdateInput = z.infer<typeof bookingUpdateSchema>;
 export type CancelInput = z.infer<typeof cancelSchema>;
 export type RescheduleInput = z.infer<typeof rescheduleSchema>;
 export type LeaveInput = z.infer<typeof leaveSchema>;

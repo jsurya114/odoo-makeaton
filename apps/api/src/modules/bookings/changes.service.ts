@@ -4,7 +4,7 @@
 
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
-import type { CancelInput, RescheduleInput } from '@dharti/shared';
+import type { BookingUpdateInput, CancelInput, RescheduleInput } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
 import { HttpError } from '../../lib/http-error.ts';
 import { placeBookingInSlot, type BookingResult } from './bookings.service.ts';
@@ -65,6 +65,43 @@ export async function cancelBooking(
       previousStatus: booking.status,
     });
     return { bookingId, status: 'cancelled' as const };
+  });
+}
+
+/**
+ * Corrects what the farmer asked for (the day they want the work, the crop, the hours or acres). It does not touch the
+ * slot, the machine or the queue place, so a booking that is already scheduled keeps its slot. Once the job has
+ * started the details belong to the job card and the bill, so they are closed.
+ */
+export async function updateBooking(
+  db: Kysely<Database>,
+  bookingId: number,
+  input: BookingUpdateInput,
+  actor: { id: number },
+) {
+  return db.transaction().execute(async (trx) => {
+    const booking = await lockBooking(trx, bookingId);
+    if (booking.status === 'cancelled')
+      throw new HttpError(409, 'That booking is cancelled', undefined, 'ALREADY_CANCELLED');
+    if (booking.status !== 'queued' && booking.status !== 'scheduled')
+      throw new HttpError(
+        409,
+        'The job has started, so its details can no longer be changed',
+        undefined,
+        'JOB_STARTED',
+      );
+    await sql`
+      UPDATE booking SET
+        preferred_date = COALESCE(${input.preferredDate ?? null}::date, preferred_date),
+        crop = COALESCE(${input.crop ?? null}::crop, crop),
+        estimated_quantity = COALESCE(${input.estimatedQuantity ?? null}::numeric, estimated_quantity)
+      WHERE id = ${bookingId}`.execute(trx);
+    await audit(trx, actor.id, 'booking_edited', bookingId, {
+      changed: Object.entries(input)
+        .filter(([, value]) => value !== undefined)
+        .map(([name]) => name),
+    });
+    return { bookingId, status: String(booking.status) };
   });
 }
 

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useForm } from 'react-hook-form';
 import {
   MAX_QUEUE_PRIORITY,
+  bookingUpdateSchema,
   cancelSchema,
   indiaLocalToInstant,
   instantToIndiaLocal,
@@ -17,7 +18,7 @@ import { useToast } from '../../../components/common/Toast';
 import { ApiError } from '../../../lib/api-client';
 import { checkInput } from '../../../lib/form-errors';
 import { ui } from '../../../lib/ui';
-import { useCancelBooking, useQueueJump, useReschedule } from '../bookings.api';
+import { useCancelBooking, useQueueJump, useReschedule, useUpdateBooking } from '../bookings.api';
 
 export type BoardBooking = {
   id: number;
@@ -28,6 +29,8 @@ export type BoardBooking = {
   slot: { startsAt: string; hours: number } | null;
   preferredDate: string;
   priority: number;
+  /** What the farmer asked for. Given where the details can be changed (a farmer's profile), not on the board. */
+  details?: { crop: string | null; estimatedQuantity: string };
 };
 type ActionProps = { booking: BoardBooking; onDone: () => void };
 
@@ -38,6 +41,7 @@ export function BookingActions({ booking, onDone }: ActionProps) {
   return (
     <div className="grid gap-8">
       {booking.detail && <p className="text-sm text-muted">{booking.detail}</p>}
+      {booking.details && <DetailsForm booking={booking} details={booking.details} onDone={onDone} />}
       <SlotForm booking={booking} onDone={onDone} />
       {!booking.slot && booking.priority < MAX_QUEUE_PRIORITY && (
         <JumpForm booking={booking} onDone={onDone} />
@@ -93,6 +97,76 @@ function ActionSection({ title, hint, refusal, onSubmit, children }: SectionProp
         </p>
       )}
     </form>
+  );
+}
+
+const CROPS = ['soybean', 'wheat', 'other'] as const;
+
+function DetailsForm({
+  booking,
+  details,
+  onDone,
+}: ActionProps & { details: NonNullable<BoardBooking['details']> }) {
+  const { t } = useTranslation();
+  const update = useUpdateBooking(booking.id);
+  const { refusal, run } = useAction(onDone);
+  const form = useForm({
+    defaultValues: {
+      preferredDate: booking.preferredDate,
+      crop: details.crop ?? '',
+      estimatedQuantity: details.estimatedQuantity,
+    },
+  });
+  const { errors } = form.formState;
+
+  const submit = form.handleSubmit(async ({ preferredDate, crop, estimatedQuantity }) => {
+    // Only what changed is sent, so the record of the change names only what the office really edited.
+    const changes = {
+      ...(preferredDate !== booking.preferredDate ? { preferredDate } : {}),
+      ...(crop && crop !== details.crop ? { crop } : {}),
+      ...(Number(estimatedQuantity) !== Number(details.estimatedQuantity)
+        ? { estimatedQuantity: Number(estimatedQuantity) }
+        : {}),
+    };
+    if (Object.keys(changes).length === 0)
+      return form.setError('preferredDate', { type: 'validate', message: t('board.actions.nothingChanged') });
+    const input = checkInput(bookingUpdateSchema, changes, form.setError);
+    if (!input) return;
+    await run(async () => {
+      await update.mutateAsync(input);
+      return t('board.actions.detailsSaved');
+    });
+  });
+
+  return (
+    <ActionSection title={t('board.actions.detailsTitle')} refusal={refusal} onSubmit={() => void submit()}>
+      <FormField
+        label={t('board.form.date')}
+        type="date"
+        error={errors.preferredDate?.message}
+        {...form.register('preferredDate')}
+      />
+      <SelectField
+        label={t('board.actions.crop')}
+        options={[
+          { value: '', label: t('board.actions.cropKeep') },
+          ...CROPS.map((value) => ({ value, label: t(`board.actions.crops.${value}`) })),
+        ]}
+        {...form.register('crop')}
+      />
+      <FormField
+        label={t('board.form.quantity')}
+        type="number"
+        inputMode="decimal"
+        min="0.5"
+        step="0.5"
+        error={errors.estimatedQuantity?.message}
+        {...form.register('estimatedQuantity')}
+      />
+      <button type="submit" disabled={update.isPending} className={ui.secondary}>
+        {t(update.isPending ? 'common.saving' : 'board.actions.saveDetails')}
+      </button>
+    </ActionSection>
   );
 }
 

@@ -693,6 +693,35 @@ SELECT pg_temp.expect_error('A decided request is final',
 SELECT pg_temp.expect_ok('A rejected phone can ask again',
     $$INSERT INTO signup_request (full_name, phone, role) VALUES ('Request Staff', '9100000011', 'staff')$$);
 
+-- ---------- Migration 0017: the machine's engine hours follow the meter the operator reads ----------
+INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, crop, preferred_date, queued_at, quoted_rate, estimated_quantity, created_by)
+SELECT f.id, fl.id, rs.id, s.id, 'soybean', DATE '2026-06-29', TIMESTAMPTZ '2026-06-28 07:00+05:30', 1000, 2,
+       (SELECT id FROM app_user WHERE phone = '9000000001')
+FROM farmer f JOIN field fl ON fl.farmer_id = f.id
+JOIN rental_service rs ON rs.code = 'tractor_rotavator'
+JOIN season s ON s.name = 'Kharif 2026'
+WHERE f.phone = '9000000011';
+
+SELECT pg_temp.expect_error('A start reading 500 hours above the machine meter is refused as a typing slip', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
+    SELECT b.id, m.id, u.id, '2026-06-29 06:00+05:30', '2026-06-29 09:00+05:30', m.engine_hours + 501, m.engine_hours + 504
+    FROM booking b, machine m, app_user u
+    WHERE b.queued_at = '2026-06-28 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' $q$, '23514');
+
+SELECT pg_temp.expect_ok('After a job the machine record equals the meter the operator read at the end', $q$
+    DO $do$
+    DECLARE after numeric; typed numeric;
+    BEGIN
+        INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
+        SELECT b.id, m.id, u.id, '2026-06-29 06:00+05:30', '2026-06-29 09:00+05:30', m.engine_hours + 50, m.engine_hours + 53
+        FROM booking b, machine m, app_user u
+        WHERE b.queued_at = '2026-06-28 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002';
+        SELECT jc.hour_meter_end INTO typed FROM job_card jc JOIN machine m ON m.id = jc.machine_id
+        WHERE m.code = 'TR-05' AND jc.started_at = '2026-06-29 06:00+05:30';
+        SELECT engine_hours INTO after FROM machine WHERE code = 'TR-05';
+        IF after <> typed THEN RAISE EXCEPTION 'record is %, the operator read %', after, typed; END IF;
+    END $do$ $q$);
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='

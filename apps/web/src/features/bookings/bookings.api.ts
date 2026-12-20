@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  BookingUpdateInput,
   BreakdownInput,
   BreakdownResult,
   CancelInput,
@@ -13,7 +14,8 @@ import type {
   RescheduleInput,
   SlotOffer,
 } from '@dharti/shared';
-import { getJson, postJson } from '../../lib/api-client';
+import { getJson, patchJson, postJson } from '../../lib/api-client';
+import { farmerKeys } from '../farmers/farmers.api';
 import { requestKeys } from '../requests/requests.api';
 
 export type Machine = { id: number; code: string; type: string; status: string };
@@ -137,13 +139,24 @@ function useBoardAction<Input, Result>(send: (input: Input) => Promise<Result>) 
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: send,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+    // A farmer's profile lists their bookings, so it is read again too.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+        queryClient.invalidateQueries({ queryKey: farmerKeys.all }),
+      ]),
   });
 }
 
 /** Moves a booking to another time, or gives a waiting one its first slot. */
 export const useReschedule = (bookingId: number) =>
   useBoardAction((input: RescheduleInput) => postJson<void>(`/bookings/${bookingId}/reschedule`, input));
+
+/** Corrects the day, crop or size the farmer asked for. */
+export const useUpdateBooking = (bookingId: number) =>
+  useBoardAction((input: BookingUpdateInput) =>
+    patchJson<{ bookingId: number; status: string }>(`/bookings/${bookingId}`, input),
+  );
 
 export const useCancelBooking = (bookingId: number) =>
   useBoardAction((input: CancelInput) => postJson<void>(`/bookings/${bookingId}/cancel`, input));

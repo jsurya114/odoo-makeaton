@@ -1,13 +1,15 @@
 // One farmer: contact details, khata, recent bookings, tools out and fields.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronLeft, Languages, MapPin, Phone, UsersRound } from 'lucide-react';
+import { ChevronLeft, Languages, MapPin, Pencil, Phone, UsersRound } from 'lucide-react';
+import { Drawer } from '../../../components/common/Drawer';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { ApiError } from '../../../lib/api-client';
 import { localizedName } from '../../../lib/localized';
 import { initials, ui } from '../../../lib/ui';
 import { FarmerAccessCard } from '../components/FarmerAccessCard';
+import { FarmerEditForm } from '../components/FarmerEditForm';
 import { FarmerActivity } from '../components/FarmerActivity';
 import { FieldsSection } from '../components/FieldsSection';
 import { KhataCard } from '../components/KhataCard';
@@ -21,6 +23,7 @@ export function FarmerProfilePage() {
   const refused =
     farmer.error instanceof ApiError && (farmer.error.status === 401 || farmer.error.status === 403);
   const profile = refused ? undefined : farmer.data;
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     document.title = `${profile?.fullName ?? t('farmers.title')} · ${t('app.name')}`;
@@ -97,6 +100,10 @@ export function FarmerProfilePage() {
                 )}
               </ul>
             </div>
+            <button type="button" className={`${ui.secondary} ml-auto`} onClick={() => setEditing(true)}>
+              <Pencil className="size-4" aria-hidden />
+              {t('farmers.edit')}
+            </button>
           </div>
         </header>
       </div>
@@ -104,6 +111,9 @@ export function FarmerProfilePage() {
       <FarmerActivity profile={profile} />
       <FieldsSection profile={profile} />
       <FarmerAccessCard farmerId={profile.id} />
+      <Drawer open={editing} title={t('farmers.editTitle')} onClose={() => setEditing(false)}>
+        <FarmerEditForm key={profile.id} profile={profile} onDone={() => setEditing(false)} />
+      </Drawer>
     </section>
   );
 }
