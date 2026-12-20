@@ -11,6 +11,7 @@ const OFFICE_SCREENS: Screen[] = [
   'machines',
   'workshop',
   'review',
+  'billing',
   'payments',
   'tools',
 ];
