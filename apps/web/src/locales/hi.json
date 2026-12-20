@@ -132,8 +132,7 @@
     "dueAt": "कब लौटेगा",
     "conditionOut": "अभी की हालत",
     "lend": "औज़ार दें",
-    "lent": "{{code}} दिया गया। ₹{{deposit}} जमा राशि लें।",
-    "depositNote": "जमा राशि लें",
+    "lent": "{{code}} दिया गया। ₹{{deposit}} जमा राशि मिली।",
     "noneFree": "कोई खाली औज़ार नहीं मिला।",
     "conditionIn": "अभी की हालत",
     "damageNote": "क्या टूटा है?",
@@ -152,6 +151,40 @@
     "addedToKhata": "खाते में जुड़ा",
     "bill": "बिल {{number}}",
     "done": "हो गया",
+    "checklist": {
+      "title": "जाँच सूची",
+      "item": "हिस्सा",
+      "ok": "ठीक",
+      "problem": "खराबी",
+      "note": "{{item}} में क्या खराबी है?",
+      "notePlaceholder": "जैसे: टूटा, गायब, रिसाव",
+      "fineWhenLent": "देते समय ठीक था",
+      "problemWhenLent": "देते समय: {{note}}",
+      "whenLent": "देते समय",
+      "whenBack": "लौटाते समय",
+      "items": {
+        "body": "ढाँचा और हैंडल",
+        "blade_nozzle": "ब्लेड या नोज़ल",
+        "tank_hose": "टंकी और पाइप",
+        "accessories": "बैटरी, चार्जर और पुर्ज़े",
+        "clean": "साफ़"
+      }
+    },
+    "quote": {
+      "hireLater": "लौटने पर खाते में जुड़ेगा",
+      "depositNow": "अभी लेनी है जमा राशि",
+      "depositBack": "देरी और नुकसान इसी से कटेंगे; बाकी लौटाई जाएगी"
+    },
+    "depositMethod": "जमा राशि किससे दी",
+    "refundMethod": "वापसी किससे दी",
+    "refundHint": "देरी और नुकसान जमा राशि से कटते हैं। बाकी किसान को लौटाई जाती है।",
+    "methods": {
+      "cash": "नकद",
+      "upi": "UPI",
+      "bank_transfer": "बैंक ट्रांसफ़र"
+    },
+    "reference": "संदर्भ (UTR)",
+    "paidBy": "{{method}} से दी",
     "remind": "याद दिलाएँ",
     "remindOf": "{{name}} को {{code}} लौटाने की याद दिलाएँ",
     "notBilled": "बिल नहीं बना, इसलिए खाते में नहीं है"

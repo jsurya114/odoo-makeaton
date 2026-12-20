@@ -1,9 +1,15 @@
-// Lends a free tool to a farmer until a day and time, with its condition as it leaves.
+// Lends a free tool to a farmer until a day and time: the checklist as it leaves, what the hire and the deposit
+// come to (quoted by the API), and how the farmer paid the deposit.
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm, useWatch } from 'react-hook-form';
-import { toolCheckoutCreateSchema, type ToolCheckoutCreateInput } from '@dharti/shared';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import {
+  toolCheckoutCreateSchema,
+  type PaymentMethod,
+  type ToolCheckInput,
+  type ToolCheckoutCreateInput,
+} from '@dharti/shared';
 import { FormField } from '../../../components/common/FormField';
 import { MoneyText } from '../../../components/common/FormattedValue';
 import { SelectField } from '../../../components/common/SelectField';
@@ -13,9 +19,11 @@ import { showServerErrors } from '../../../lib/form-errors';
 import { ui } from '../../../lib/ui';
 import { useDebouncedValue } from '../../../lib/use-debounced-value';
 import { useFarmers } from '../../farmers/farmers.api';
-import { useAvailableTools, useLendTool } from '../tools.api';
+import { useAvailableTools, useLendTool, useToolQuote } from '../tools.api';
+import { ChecklistFields, freshChecklist } from './ChecklistFields';
+import { MoneyMethodFields } from './MoneyMethodFields';
 
-const FIELDS = ['toolId', 'farmerId', 'dueBackAt', 'conditionOut'] as const;
+const FIELDS = ['toolId', 'farmerId', 'dueBackAt', 'conditionOut', 'depositReference'] as const;
 const MIN_SEARCH = 2;
 
 /** What is picked in the form; the shared schema reads it into a ToolCheckoutCreateInput. */
@@ -24,6 +32,9 @@ type LendFormValues = {
   farmerId: unknown;
   dueBackAt: string;
   conditionOut: ToolCheckoutCreateInput['conditionOut'];
+  inspection: ToolCheckInput[];
+  depositMethod?: PaymentMethod;
+  depositReference?: string;
 };
 
 export function LendToolForm({ onDone }: { onDone: () => void }) {
@@ -43,10 +54,22 @@ export function LendToolForm({ onDone }: { onDone: () => void }) {
   });
   const form = useForm<LendFormValues, unknown, ToolCheckoutCreateInput>({
     resolver: zodResolver(toolCheckoutCreateSchema),
-    defaultValues: { toolId: '', farmerId: '', dueBackAt: '', conditionOut: 'good' },
+    defaultValues: {
+      toolId: '',
+      farmerId: '',
+      dueBackAt: '',
+      conditionOut: 'good',
+      inspection: freshChecklist(),
+      depositMethod: 'cash',
+      depositReference: '',
+    },
   });
   const { errors } = form.formState;
-  const toolId = useWatch({ control: form.control, name: 'toolId' });
+  const [toolId, farmerId, dueBackAt, depositMethod] = useWatch({
+    control: form.control,
+    name: ['toolId', 'farmerId', 'dueBackAt', 'depositMethod'],
+  });
+  const quote = useToolQuote(Number(toolId) || 0, Number(farmerId) || 0, dueBackAt);
   const freeTools = tools.data?.items ?? [];
   const tool = freeTools.find((option) => String(option.id) === String(toolId));
 
@@ -132,11 +155,53 @@ export function LendToolForm({ onDone }: { onDone: () => void }) {
         }))}
         {...form.register('conditionOut')}
       />
-      {tool && (
-        <p className="flex justify-between gap-4 rounded-2xl bg-canvas p-4 text-sm font-semibold">
-          {t('tools.depositNote')}
-          <MoneyText amount={tool.depositAmount} />
+      <Controller
+        control={form.control}
+        name="inspection"
+        render={({ field }) => (
+          <ChecklistFields
+            value={field.value}
+            onChange={field.onChange}
+            noteError={(index) => errors.inspection?.[index]?.note?.message}
+          />
+        )}
+      />
+      {quote.data && (
+        <dl className="divide-y divide-line rounded-2xl bg-canvas px-4 text-sm">
+          <div className="flex justify-between gap-4 py-3">
+            <dt>
+              {t('tools.hire', { count: quote.data.hireDays })}
+              <span className="block text-xs text-muted">{t('tools.quote.hireLater')}</span>
+            </dt>
+            <dd>
+              <MoneyText amount={quote.data.hireAmount} />
+            </dd>
+          </div>
+          <div className="flex justify-between gap-4 py-3 text-base font-bold">
+            <dt>
+              {t('tools.quote.depositNow')}
+              <span className="block text-xs font-normal text-muted">{t('tools.quote.depositBack')}</span>
+            </dt>
+            <dd>
+              <MoneyText amount={quote.data.depositAmount} />
+            </dd>
+          </div>
+        </dl>
+      )}
+      {quote.error && (
+        <p role="alert" className="text-sm text-danger">
+          {quote.error instanceof ApiError ? quote.error.message : t('common.error')}
         </p>
+      )}
+      {tool && Number(tool.depositAmount) > 0 && (
+        <MoneyMethodFields
+          label={t('tools.depositMethod')}
+          method={depositMethod}
+          methodField={form.register('depositMethod')}
+          referenceField={form.register('depositReference')}
+          methodError={errors.depositMethod?.message}
+          referenceError={errors.depositReference?.message}
+        />
       )}
       {formError && (
         <p role="alert" className="text-sm text-danger">

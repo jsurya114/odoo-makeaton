@@ -54,6 +54,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | POST   | `/operators/:id/leave`                | owner, staff                   | PS-7         |
 | POST   | `/machines/:id/breakdown`             | owner, staff                   | PS-21        |
 | GET    | `/tools/available`                    | owner, staff                   | PS-16        |
+| GET    | `/tools/:id/quote`                    | owner, staff                   | PS-16, PS-17 |
 | GET    | `/tool-checkouts`                     | owner, staff                   | PS-16, PS-18 |
 | POST   | `/tool-checkouts`                     | owner, staff                   | PS-16        |
 | GET    | `/tool-checkouts/:id/settlement`      | owner, staff                   | PS-17        |
@@ -251,6 +252,16 @@ Lists tools that can go out now: in use, take-home, not damaged or lost, and wit
 
 **Response `200`:** `{ items, total, page, pageSize, pages }`. Each item is `{ id, code, kind, condition, depositAmount }`. The checkout checks again, so a tool taken meanwhile is still refused.
 
+### GET /tools/:id/quote
+
+Says what lending this tool to this farmer until then comes to, before it goes out (issue #89). **Auth:** owner, staff.
+
+**Query:** `farmerId` and `dueBackAt` (ISO time with an offset).
+
+**Response `200`:** `{ dailyRate, hireDays, hireAmount, depositAmount }`. `hireAmount` is billed to the khata when the tool comes back; `depositAmount` is taken now. The days and the amount are worked out in SQL with the same rule as the checkout.
+
+**Errors:** the same as `POST /tool-checkouts`.
+
 ### GET /tool-checkouts
 
 Lists checked-out tools by due time; returned ones, newest first. **Auth:** owner, staff.
@@ -263,13 +274,15 @@ Lists checked-out tools by due time; returned ones, newest first. **Auth:** owne
 | `q` | string | Optional tool code or farmer name, at least 2 characters |
 | `status` | string | `out` by default; `overdue` or `returned` |
 
-**Response `200`:** `{ items, total, page, pageSize, pages }`. Each item includes the farmer and tool, checkout conditions, return time, the farmer's phone, the hire (`hireDays`, `hireAmount`), settlement fields from `tool_checkout_settlement`, and the bill made on return (`invoiceId`, `invoiceNo`).
+**Response `200`:** `{ items, total, page, pageSize, pages }`. Each item includes the farmer and tool, checkout conditions, return time, the farmer's phone, the hire (`hireDays`, `hireAmount`), settlement fields from `tool_checkout_settlement`, how the deposit was paid and the refund handed back (`depositMethod`, `depositReference`, `refundMethod`, `refundReference`), the checklist (`inspection`: `{ stage, item, isOk, note }`, `out` first), and the bill made on return (`invoiceId`, `invoiceNo`).
 
 ### POST /tool-checkouts
 
 Checks out an active take-home tool. **Auth:** owner, staff.
 
-**Request:** `{ "toolId": 1, "farmerId": 1, "bookingId": 1, "dueBackAt": "2026-12-22T12:00:00+05:30", "conditionOut": "good" }`. `bookingId` is optional and, when present, must belong to the farmer. `conditionOut` is `good` or `worn`.
+**Request:** `{ "toolId": 1, "farmerId": 1, "bookingId": 1, "dueBackAt": "2026-12-22T12:00:00+05:30", "conditionOut": "good", "inspection": [{ "item": "body", "isOk": true }, …], "depositMethod": "upi", "depositReference": "UTR555" }`. `bookingId` is optional and, when present, must belong to the farmer. `conditionOut` is `good` or `worn`.
+
+`inspection` lists every item of the checklist once (`body`, `blade_nozzle`, `tank_hose`, `accessories`, `clean`); an item that is not fine needs a `note`. `depositMethod` is `cash` (the default), `upi` or `bank_transfer`; UPI needs `depositReference`. A tool that takes no deposit keeps no method. The checklist and an `audit_log` row (`tool_checkout.lend`) are written in the same transaction.
 
 The API snapshots the current group rate (then the standard rate) and the rental service deposit. The partial unique index prevents a second open checkout for the same tool.
 
@@ -289,9 +302,9 @@ Returns the checkout and database-calculated settlement. **Auth:** owner, staff.
 
 Checks a tool back in and records its return condition. **Auth:** owner, staff.
 
-**Request:** `{ "conditionIn": "damaged", "damageNote": "Cracked tank", "damageCharge": "400.00" }`. Conditions are `good`, `worn`, `damaged` or `lost`. Explain each damage charge; `damaged` and `lost` returns require a positive charge and a note.
+**Request:** `{ "conditionIn": "damaged", "damageNote": "Cracked tank", "damageCharge": "400.00", "inspection": [ … ], "refundMethod": "cash" }`. Conditions are `good`, `worn`, `damaged` or `lost`. Explain each damage charge; `damaged` and `lost` returns require a positive charge and a note. `inspection` follows the same rules as at check-out. `refundMethod` (`cash` by default) and `refundReference` (needed for UPI) say how the rest of the deposit is handed back; they are kept only when the refund is above ₹0.
 
-In one transaction the API locks the checkout, calculates the deposit refund using the database settlement rule, updates the tool's current condition and bills the farmer. The bill has one line for the hire (the days agreed at checkout × the daily rate) and, when late days and damage cost more than the deposit, one line for the shortfall. What the deposit covers is kept from the deposit and is not billed. Publishes `tools.changed` and `invoice.created`.
+In one transaction the API locks the checkout, calculates the deposit refund using the database settlement rule, saves the return checklist, updates the tool's current condition, writes `audit_log` (`tool_checkout.return`) and bills the farmer. The bill has one line for the hire (the days agreed at checkout × the daily rate) and, when late days and damage cost more than the deposit, one line for the shortfall. What the deposit covers is kept from the deposit and is not billed. Publishes `tools.changed` and `invoice.created`.
 
 **Response `200`:** the updated checkout and settlement.
 

@@ -7,8 +7,10 @@ import type {
   ToolCondition,
   ToolCheckoutItem,
   ToolCheckoutCreateInput,
+  ToolCheckInput,
   ToolCheckoutListQuery,
   ToolCheckoutReturnInput,
+  ToolQuote,
 } from '@dharti/shared';
 import { createPageResult, getOffset } from '@dharti/shared';
 import type { Kysely } from 'kysely';
@@ -47,6 +49,40 @@ export function toToolCheckoutRecord(row: Record<string, unknown>): ToolCheckout
     bookingId: row.bookingId === null ? null : Number(row.bookingId),
     invoiceId: row.invoiceId === null ? null : Number(row.invoiceId),
   };
+}
+
+/** Saves one stage of the checklist, inside the checkout's or the return's transaction. */
+async function insertInspection(
+  transaction: Kysely<Database>,
+  checkoutId: number,
+  stage: 'out' | 'in',
+  checks: ToolCheckInput[],
+) {
+  await transaction
+    .insertInto('tool_inspection')
+    .values(
+      checks.map((check) => ({
+        tool_checkout_id: checkoutId,
+        stage,
+        item: check.item,
+        is_ok: check.isOk,
+        note: check.isOk ? null : (check.note ?? null),
+      })),
+    )
+    .execute();
+}
+
+async function audit(
+  transaction: Kysely<Database>,
+  actorId: number,
+  action: string,
+  checkoutId: number,
+  details: Record<string, unknown>,
+) {
+  await sql`INSERT INTO audit_log (actor_id, action, entity, entity_id, details)
+            VALUES (${actorId}, ${action}, 'tool_checkout', ${checkoutId}, ${JSON.stringify(details)}::jsonb)`.execute(
+    transaction,
+  );
 }
 
 // The days agreed at check-out. Late days are the settlement view's, and are charged on their own.
@@ -91,6 +127,14 @@ function checkoutRows(db: Kysely<Database>) {
       'tc.damage_charge as damageCharge',
       'tc.deposit_amount as depositAmount',
       'tc.deposit_refunded as depositRefunded',
+      'tc.deposit_method as depositMethod',
+      'tc.deposit_reference as depositReference',
+      'tc.refund_method as refundMethod',
+      'tc.refund_reference as refundReference',
+      sql<ToolCheckoutItem['inspection']>`coalesce((
+        SELECT json_agg(json_build_object('stage', ti.stage, 'item', ti.item, 'isOk', ti.is_ok, 'note', ti.note)
+                        ORDER BY ti.stage DESC, ti.item)
+        FROM tool_inspection ti WHERE ti.tool_checkout_id = tc.id), '[]'::json)`.as('inspection'),
       's.is_overdue_now as isOverdueNow',
       's.late_days as lateDays',
       's.late_fee as lateFee',
@@ -171,6 +215,16 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
         : undefined;
     },
 
+    /** The hire for the days up to the return time, and the deposit, worked out here so the slip agrees. */
+    async quote(dueBackAt: string, dailyRate: string, depositAmount: string): Promise<ToolQuote> {
+      const { rows } = await sql<{ hireDays: number; hireAmount: string }>`
+        SELECT d.days AS "hireDays", (d.days * ${dailyRate}::numeric)::numeric(10,2)::text AS "hireAmount"
+        FROM (SELECT ceil(extract(epoch FROM (${dueBackAt}::timestamptz - now())) / 86400)::int AS days) AS d`.execute(
+        db,
+      );
+      return { dailyRate, depositAmount, ...rows[0]! };
+    },
+
     async bookingBelongsToFarmer(bookingId: number, farmerId: number): Promise<boolean> {
       const booking = await db
         .selectFrom('booking')
@@ -199,9 +253,18 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
             deposit_amount: depositAmount,
             condition_out: input.conditionOut,
             checked_out_by: checkedOutBy,
+            // A tool with no deposit takes no payment, so it has no method to record.
+            deposit_method: Number(depositAmount) > 0 ? input.depositMethod : null,
+            deposit_reference: Number(depositAmount) > 0 ? (input.depositReference ?? null) : null,
           })
           .returning('id')
           .executeTakeFirstOrThrow();
+        const checkoutId = Number(row.id);
+        await insertInspection(transaction, checkoutId, 'out', input.inspection);
+        await audit(transaction, checkedOutBy, 'tool_checkout.lend', checkoutId, {
+          deposit: depositAmount,
+          method: input.depositMethod,
+        });
 
         // The one-open-checkout index makes this insert wait for a return in progress, so only
         // a read after it is sure to see the condition that return recorded.
@@ -212,7 +275,7 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
           .executeTakeFirstOrThrow();
         assertToolUsable(tool.condition as ToolCondition);
 
-        return Number(row.id);
+        return checkoutId;
       });
     },
 
@@ -296,6 +359,8 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
         if (existing.returned_at !== null)
           throw new HttpError(409, 'This tool has already been checked in', undefined, 'ALREADY_RETURNED');
 
+        // What the deposit leaves after late days and damage: the same sum as tool_checkout_settlement.
+        const refund = sql`greatest(deposit_amount - greatest(ceil(extract(epoch FROM (now() - due_back_at)) / 86400), 0) * daily_rate - ${input.damageCharge}::numeric, 0)`;
         const updated = await transaction
           .updateTable('tool_checkout')
           .set({
@@ -303,7 +368,10 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
             condition_in: input.conditionIn,
             damage_note: input.damageNote || null,
             damage_charge: input.damageCharge,
-            deposit_refunded: sql`greatest(deposit_amount - greatest(ceil(extract(epoch FROM (now() - due_back_at)) / 86400), 0) * daily_rate - ${input.damageCharge}, 0)`,
+            deposit_refunded: refund,
+            // The method is kept only when money is handed back (refund_is_handed_back).
+            refund_method: sql`CASE WHEN ${refund} > 0 THEN ${input.refundMethod}::payment_method END`,
+            refund_reference: sql`CASE WHEN ${refund} > 0 THEN ${input.refundReference ?? null}::text END`,
             checked_in_by: checkedInBy,
           })
           .where('id', '=', id)
@@ -313,6 +381,8 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
 
         if (!updated)
           throw new HttpError(409, 'This tool has already been checked in', undefined, 'ALREADY_RETURNED');
+
+        await insertInspection(transaction, id, 'in', input.inspection);
 
         await transaction
           .updateTable('tool')
@@ -339,6 +409,12 @@ export function createToolCheckoutQueries(db: Kysely<Database>) {
             unit: 'item',
             rate: String(settled.shortfallToKhata),
           });
+        await audit(transaction, checkedInBy, 'tool_checkout.return', id, {
+          damageCharge: input.damageCharge,
+          refunded: settled.depositRefunded,
+          method: settled.refundMethod,
+          toKhata: settled.shortfallToKhata,
+        });
         const farmerId = Number(settled.farmerId);
         const today = await readToday(transaction);
         const invoiceId = await insertInvoice(transaction, {

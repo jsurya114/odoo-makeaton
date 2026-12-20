@@ -12,6 +12,9 @@ export type LanguageCode = (typeof LANGUAGE_CODES)[number];
 
 export const TOOL_CONDITIONS = ['good', 'worn', 'damaged', 'lost'] as const;
 export type ToolCondition = (typeof TOOL_CONDITIONS)[number];
+/** What staff check on a tool when it goes out and when it comes back (migration 0014). */
+export const TOOL_CHECK_ITEMS = ['body', 'blade_nozzle', 'tank_hose', 'accessories', 'clean'] as const;
+export type ToolCheckItem = (typeof TOOL_CHECK_ITEMS)[number];
 export const OUTBOX_STATUSES = ['queued', 'sent', 'failed'] as const;
 export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
 export const REQUEST_CHANNELS = [

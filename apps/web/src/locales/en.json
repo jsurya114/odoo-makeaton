@@ -132,8 +132,7 @@
     "dueAt": "Comes back on",
     "conditionOut": "Condition now",
     "lend": "Lend the tool",
-    "lent": "{{code}} lent. Take a deposit of ₹{{deposit}}.",
-    "depositNote": "Take a deposit of",
+    "lent": "{{code}} lent. Deposit of ₹{{deposit}} received.",
     "noneFree": "No free tool matches.",
     "conditionIn": "Condition now",
     "damageNote": "What is damaged?",
@@ -152,6 +151,40 @@
     "addedToKhata": "Added to the khata",
     "bill": "Bill {{number}}",
     "done": "Done",
+    "checklist": {
+      "title": "Checklist",
+      "item": "Item",
+      "ok": "Fine",
+      "problem": "Problem",
+      "note": "What is wrong with the {{item}}?",
+      "notePlaceholder": "For example: cracked, missing, leaking",
+      "fineWhenLent": "Fine when lent",
+      "problemWhenLent": "When lent: {{note}}",
+      "whenLent": "When lent",
+      "whenBack": "When back",
+      "items": {
+        "body": "Body and handle",
+        "blade_nozzle": "Blade or nozzle",
+        "tank_hose": "Tank and hose",
+        "accessories": "Battery, charger and parts",
+        "clean": "Clean"
+      }
+    },
+    "quote": {
+      "hireLater": "Billed to the khata when it comes back",
+      "depositNow": "Deposit to take now",
+      "depositBack": "Late days and damage come out of it; the rest is given back"
+    },
+    "depositMethod": "Deposit paid by",
+    "refundMethod": "Refund given by",
+    "refundHint": "Late days and damage come out of the deposit. The rest is given back to the farmer.",
+    "methods": {
+      "cash": "Cash",
+      "upi": "UPI",
+      "bank_transfer": "Bank transfer"
+    },
+    "reference": "Reference (UTR)",
+    "paidBy": "Paid by {{method}}",
     "remind": "Remind",
     "remindOf": "Remind {{name}} to bring back {{code}}",
     "notBilled": "Not billed, so not in the khata"

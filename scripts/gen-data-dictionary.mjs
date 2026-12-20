@@ -83,7 +83,9 @@ const AREAS = [
     {
       tool: 'One tool that can be checked out, such as a sprayer or a pump.',
       tool_checkout:
-        'One loan of a tool: condition out and back, due date, deposit and the late and damage charges. A tool has at most one open checkout.',
+        'One loan of a tool: condition out and back, due date, the deposit and how it was paid, the late and damage charges, and how the refund was handed back. A tool has at most one open checkout.',
+      tool_inspection:
+        'One checklist item seen when a tool went out or came back: fine, or what was wrong with it.',
     },
   ],
   [
