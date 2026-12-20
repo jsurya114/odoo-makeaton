@@ -1,5 +1,5 @@
 -- =====================================================================
--- Migration 0017: the machine's engine hours follow the meter the
+-- Migration 0016: the machine's engine hours follow the meter the
 -- operator reads.
 --
 -- Migration 0004 moved a machine's engine_hours only by the hours a job card

@@ -1,5 +1,5 @@
 -- =====================================================================
--- Migration 0018: an end reading is judged by the meter, not the clock.
+-- Migration 0017: an end reading is judged by the meter, not the clock.
 --
 -- Migration 0003 refused an end reading when the meter hours it added were
 -- more than the clock time between start and end (plus half an hour). The
@@ -13,7 +13,7 @@
 -- by a limit on how far one job can move the meter that does not depend on
 -- the clock: 100 hours (about a fortnight of long days on one booking). An
 -- end reading still needs an end time, and the start reading is still held
--- near the machine's record (migration 0017).
+-- near the machine's record (migration 0016).
 -- =====================================================================
 
 ALTER TABLE job_card DROP CONSTRAINT meter_within_elapsed_time;
