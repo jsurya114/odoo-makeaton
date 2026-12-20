@@ -13,12 +13,18 @@ export type BookingStatus = 'cancelled' | 'completed' | 'in_progress' | 'queued'
 
 export type Crop = 'other' | 'soybean' | 'wheat';
 
+export type EquipmentCondition = 'fair' | 'good' | 'needs_repair' | 'new';
+
+export type EquipmentStatus = 'approved' | 'pending' | 'rejected';
+
 export type ExpenseCategory = 'insurance' | 'loan_emi' | 'other' | 'repair' | 'salary';
 
 export type Generated<T> =
   T extends ColumnType<infer S, infer I, infer U>
     ? ColumnType<S, I | undefined, U>
     : ColumnType<T, T | undefined, T>;
+
+export type InspectionStage = 'in' | 'out';
 
 export type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
 
@@ -54,6 +60,8 @@ export type OutboxStatus = 'failed' | 'queued' | 'sent';
 
 export type PartMovementKind = 'adjustment' | 'purchase' | 'used';
 
+export type PaymentClaimStatus = 'accepted' | 'pending' | 'rejected';
+
 export type PaymentMethod = 'bank_transfer' | 'cash' | 'upi';
 
 export type RequestChannel =
@@ -61,15 +69,19 @@ export type RequestChannel =
 
 export type RequestStatus = 'booked' | 'called_back' | 'declined' | 'new';
 
+export type SignupStatus = 'approved' | 'pending' | 'rejected';
+
 export type SubsidyStatus = 'approved' | 'draft' | 'received' | 'rejected' | 'submitted';
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export type ToolCheckItem = 'accessories' | 'blade_nozzle' | 'body' | 'clean' | 'tank_hose';
 
 export type ToolCondition = 'damaged' | 'good' | 'lost' | 'worn';
 
 export type ToolKind = 'battery_sprayer' | 'water_pump';
 
-export type UserRole = 'operator' | 'owner' | 'partner' | 'staff';
+export type UserRole = 'farmer' | 'operator' | 'owner' | 'partner' | 'staff';
 
 export interface AppUser {
   created_at: Generated<Timestamp>;
@@ -80,6 +92,7 @@ export interface AppUser {
   password_hash: string;
   phone: string;
   role: UserRole;
+  session_version: Generated<number>;
 }
 
 export interface AuditLog {
@@ -93,6 +106,11 @@ export interface AuditLog {
 }
 
 export interface Booking {
+  /**
+   * Who booked for the farmer (sarpanch, son, neighbour). Null when the farmer booked.
+   */
+  booked_by_name: string | null;
+  booked_by_phone: string | null;
   booking_request_id: Int8 | null;
   cancel_reason: string | null;
   created_at: Generated<Timestamp>;
@@ -102,6 +120,10 @@ export interface Booking {
   farmer_id: Int8;
   field_id: Int8 | null;
   id: Generated<Int8>;
+  /**
+   * The service's minimum charge when booked. Set by trigger, so a later change to the service does not move old bills.
+   */
+  minimum_charge: Generated<Numeric>;
   preferred_date: Timestamp;
   queue_override_by: Int8 | null;
   queue_override_reason: string | null;
@@ -173,6 +195,14 @@ export interface Farmer {
   phone: string;
   preferred_language: Generated<LanguageCode>;
   village_id: number;
+}
+
+export interface FarmerAccount {
+  created_at: Generated<Timestamp>;
+  farmer_id: Int8;
+  granted_by: Int8 | null;
+  user_id: Int8;
+  user_role: Generated<UserRole>;
 }
 
 export interface FarmerBalance {
@@ -257,6 +287,10 @@ export interface JobCard {
   area_covered_acres: Numeric | null;
   booking_id: Int8;
   /**
+   * Id the operator's phone gave the card offline. Unique, so a second sync of the same card is refused. Null for cards made online.
+   */
+  client_uuid: string | null;
+  /**
    * Hours this card has added to machine.engine_hours. Set by trigger only; never edited by hand.
    */
   counted_engine_hours: Generated<Numeric>;
@@ -265,6 +299,10 @@ export interface JobCard {
   ended_at: Timestamp | null;
   farmer_confirmed_at: Timestamp | null;
   farmer_dispute_note: string | null;
+  /**
+   * When the farmer refused to confirm. Kept after the dispute is settled and the farmer confirms.
+   */
+  farmer_disputed_at: Timestamp | null;
   finished_field_photo_path: string | null;
   hour_meter_end: Numeric | null;
   hour_meter_start: Numeric;
@@ -276,6 +314,7 @@ export interface JobCard {
 }
 
 export interface JobCardBillable {
+  billable_amount: Numeric | null;
   billable_quantity: Numeric | null;
   billing_unit: BillingUnit | null;
   booking_id: Int8 | null;
@@ -283,7 +322,17 @@ export interface JobCardBillable {
   farmer_id: Int8 | null;
   job_card_id: Int8 | null;
   meter_hours: Numeric | null;
+  minimum_charge: Numeric | null;
+  minimum_charge_adjustment: Numeric | null;
   quoted_rate: Numeric | null;
+}
+
+export interface JobCardPhoto {
+  id: Generated<Int8>;
+  job_card_id: Int8;
+  photo_path: string;
+  taken_at: Generated<Timestamp>;
+  uploaded_by: Int8;
 }
 
 export interface Machine {
@@ -293,8 +342,10 @@ export interface Machine {
   last_service_engine_hours: Generated<Numeric>;
   machine_type_id: number;
   make_model: string | null;
+  partner_equipment_id: number | null;
   purchase_cost: Numeric | null;
   purchased_on: Timestamp | null;
+  service_interval_hours: number | null;
   status: Generated<MachineStatus>;
 }
 
@@ -465,6 +516,66 @@ export interface OperatorSchedule {
   starts_at: Timestamp;
 }
 
+export interface Partner {
+  upi_id: string | null;
+  user_id: Int8;
+  user_role: Generated<UserRole>;
+  village_id: number | null;
+}
+
+export interface PartnerEquipment {
+  condition: EquipmentCondition;
+  created_at: Generated<Timestamp>;
+  engine_hours: Numeric | null;
+  id: Generated<number>;
+  last_service_engine_hours: Numeric | null;
+  last_service_on: Timestamp | null;
+  machine_type_id: number;
+  make_model: string;
+  notes: string | null;
+  partner_id: Int8;
+  partner_share_percent: Numeric | null;
+  purchase_year: number | null;
+  quantity: number;
+  registration_no: string | null;
+  reject_reason: string | null;
+  reviewed_at: Timestamp | null;
+  reviewed_by: Int8 | null;
+  status: Generated<EquipmentStatus>;
+}
+
+export interface PartnerPayout {
+  amount: Numeric;
+  id: Generated<Int8>;
+  method: PaymentMethod;
+  paid_on: Timestamp;
+  partner_id: Int8;
+  recorded_at: Generated<Timestamp>;
+  recorded_by: Int8;
+  reference: string | null;
+}
+
+export interface PartnerWallet {
+  balance: Numeric | null;
+  earned: Numeric | null;
+  paid_out: Numeric | null;
+  partner_id: Int8 | null;
+}
+
+export interface PartnerWalletLine {
+  description: string | null;
+  invoice_line_id: Int8 | null;
+  invoice_no: string | null;
+  issued_on: Timestamp | null;
+  line_amount: Numeric | null;
+  machine_code: string | null;
+  machine_id: number | null;
+  machines: Int8 | null;
+  partner_amount: Numeric | null;
+  partner_id: Int8 | null;
+  partner_share_percent: Numeric | null;
+}
+
 export interface Payment {
   amount: Numeric;
   farmer_id: Int8;
@@ -473,6 +584,19 @@ export interface Payment {
   received_at: Generated<Timestamp>;
   received_by: Int8;
   reference: string | null;
+}
+
+export interface PaymentClaim {
+  amount: Numeric;
+  farmer_id: Int8;
+  id: Generated<Int8>;
+  payment_id: Int8 | null;
+  reference: string;
+  reject_reason: string | null;
+  reviewed_at: Timestamp | null;
+  reviewed_by: Int8 | null;
+  status: Generated<PaymentClaimStatus>;
+  submitted_at: Generated<Timestamp>;
 }
 
 export interface RateCard {
@@ -491,6 +615,10 @@ export interface RentalService {
   engine_hours_per_acre: Numeric | null;
   id: Generated<number>;
   is_take_home: Generated<boolean>;
+  /**
+   * Smallest bill for one job of this service, whatever the hours or acres. 0 means no minimum.
+   */
+  minimum_charge: Generated<Numeric>;
   name: string;
   name_hi: string;
   needs_operator: boolean;
@@ -525,6 +653,20 @@ export interface ServiceRequirement {
   machine_type_id: number;
   quantity: Generated<number>;
   rental_service_id: number;
+}
+
+export interface SignupRequest {
+  created_at: Generated<Timestamp>;
+  full_name: string;
+  hourly_wage: Numeric | null;
+  id: Generated<number>;
+  phone: string;
+  reject_reason: string | null;
+  reviewed_at: Timestamp | null;
+  reviewed_by: Int8 | null;
+  role: UserRole;
+  status: Generated<SignupStatus>;
+  user_id: Int8 | null;
 }
 
 export interface SparePart {
@@ -591,10 +733,14 @@ export interface ToolCheckout {
   damage_charge: Generated<Numeric>;
   damage_note: string | null;
   deposit_amount: Numeric;
+  deposit_method: PaymentMethod | null;
+  deposit_reference: string | null;
   deposit_refunded: Numeric | null;
   due_back_at: Timestamp;
   farmer_id: Int8;
   id: Generated<Int8>;
+  refund_method: PaymentMethod | null;
+  refund_reference: string | null;
   returned_at: Timestamp | null;
   tool_id: number;
 }
@@ -612,6 +758,14 @@ export interface ToolCheckoutSettlement {
   shortfall_to_khata: Numeric | null;
   tool_checkout_id: Int8 | null;
   tool_id: number | null;
+}
+
+export interface ToolInspection {
+  is_ok: boolean;
+  item: ToolCheckItem;
+  note: string | null;
+  stage: InspectionStage;
+  tool_checkout_id: Int8;
 }
 
 export interface Village {
@@ -633,6 +787,7 @@ export interface DB {
   dues_by_village: DuesByVillage;
   expense: Expense;
   farmer: Farmer;
+  farmer_account: FarmerAccount;
   farmer_balance: FarmerBalance;
   farmer_group: FarmerGroup;
   field: Field;
@@ -642,6 +797,7 @@ export interface DB {
   invoice_line: InvoiceLine;
   job_card: JobCard;
   job_card_billable: JobCardBillable;
+  job_card_photo: JobCardPhoto;
   machine: Machine;
   machine_diesel_check: MachineDieselCheck;
   machine_loan: MachineLoan;
@@ -657,7 +813,13 @@ export interface DB {
   operator_job: OperatorJob;
   operator_payout: OperatorPayout;
   operator_schedule: OperatorSchedule;
+  partner: Partner;
+  partner_equipment: PartnerEquipment;
+  partner_payout: PartnerPayout;
+  partner_wallet: PartnerWallet;
+  partner_wallet_line: PartnerWalletLine;
   payment: Payment;
+  payment_claim: PaymentClaim;
   rate_card: RateCard;
   rental_service: RentalService;
   report_share: ReportShare;
@@ -665,6 +827,7 @@ export interface DB {
   season: Season;
   seed_applied: SeedApplied;
   service_requirement: ServiceRequirement;
+  signup_request: SignupRequest;
   spare_part: SparePart;
   spare_part_movement: SparePartMovement;
   spare_part_stock: SparePartStock;
@@ -672,5 +835,6 @@ export interface DB {
   tool: Tool;
   tool_checkout: ToolCheckout;
   tool_checkout_settlement: ToolCheckoutSettlement;
+  tool_inspection: ToolInspection;
   village: Village;
 }

@@ -3,9 +3,11 @@
 
 import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname;
+// fileURLToPath, not .pathname: on Windows that gives "/D:/..." and keeps a space in a folder name as %20.
+const root = fileURLToPath(new URL('..', import.meta.url));
 const url = process.env.DATABASE_URL ?? 'postgres://localhost:5432/agri_rental';
 const sqlFiles = (dir) =>
   readdirSync(join(root, dir)).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort().map((f) => join(root, dir, f));
@@ -40,6 +42,8 @@ function connectionEnv() {
     ...(u.password ? { PGPASSWORD: decodeURIComponent(u.password) } : {}),
     ...extra,
     PGOPTIONS: '-c client_min_messages=warning',
+    // The SQL files are UTF-8 (Hindi names). On Windows psql would otherwise read them in the system code page.
+    PGCLIENTENCODING: 'UTF8',
   };
 }
 
@@ -53,7 +57,8 @@ function psql(args, input) {
 }
 
 function applied(table) {
-  return new Set(psql(['-At', '-c', `SELECT file FROM ${table}`]).split('\n').filter(Boolean));
+  // psql ends its lines with \r\n on Windows.
+  return new Set(psql(['-At', '-c', `SELECT file FROM ${table}`]).split(/\r?\n/).filter(Boolean));
 }
 
 function run(dir, table) {
@@ -61,7 +66,7 @@ function run(dir, table) {
   const done = applied(table);
   let count = 0;
   for (const file of sqlFiles(dir)) {
-    const name = file.split('/').pop();
+    const name = basename(file);
     if (done.has(name)) continue;
     psql(['-f', file]);
     psql(['-c', `INSERT INTO ${table} (file) VALUES ('${name}')`]);

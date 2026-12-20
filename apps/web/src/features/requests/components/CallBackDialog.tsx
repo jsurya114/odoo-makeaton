@@ -5,8 +5,9 @@ import { Link } from 'react-router-dom';
 import type { RequestItem, VillageItem } from '@dharti/shared';
 import { FormField } from '../../../components/common/FormField';
 import { ApiError } from '../../../lib/api-client';
+import { ui } from '../../../lib/ui';
 import { VillagePicker } from '../../farmers/components/VillagePicker';
-import { useCallBack } from '../requests.api';
+import { bookRequestPath, useCallBack } from '../requests.api';
 
 type CallBackDialogProps = { request: RequestItem; onClose: () => void };
 
@@ -46,7 +47,7 @@ export function CallBackDialog({ request, onClose }: CallBackDialogProps) {
       onClose={onClose}
       className="m-auto w-11/12 max-w-md overflow-visible rounded-card bg-surface p-6 text-ink shadow-xl backdrop:bg-ink/40"
     >
-      <h2 className="text-lg font-semibold">{t('requests.callBackTitle')}</h2>
+      <h2 className="text-lg font-bold">{t('requests.callBackTitle')}</h2>
       <p className="mt-1 text-sm text-muted">
         <span className="tabular-nums">{request.callerPhone}</span>
         {request.farmerName && ` · ${request.farmerName}`}
@@ -75,7 +76,7 @@ export function CallBackDialog({ request, onClose }: CallBackDialogProps) {
           <div className="flex flex-wrap justify-end gap-3">
             <button
               type="button"
-              className="min-h-11 rounded-lg border border-line px-4 text-sm font-medium"
+              className="min-h-11 rounded-xl border border-line bg-surface transition hover:bg-brand-50 px-4 text-sm font-medium"
               onClick={onClose}
             >
               {t('common.cancel')}
@@ -83,7 +84,7 @@ export function CallBackDialog({ request, onClose }: CallBackDialogProps) {
             <button
               type="button"
               disabled={callBack.isPending}
-              className="min-h-11 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white disabled:opacity-60"
+              className="min-h-11 rounded-xl bg-brand-600 shadow-button transition hover:bg-brand-700 px-4 text-sm font-semibold text-white disabled:opacity-60"
               onClick={() => void submit()}
             >
               {callBack.isPending ? t('common.saving') : t('requests.markCalledBack')}
@@ -97,18 +98,17 @@ export function CallBackDialog({ request, onClose }: CallBackDialogProps) {
           </p>
           <div className="flex flex-wrap justify-end gap-3">
             <Link
-              className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm font-medium"
+              className="inline-flex min-h-11 items-center rounded-xl border border-line bg-surface px-4 transition hover:bg-brand-50 text-sm font-medium"
               to={`/farmers/${farmerId}`}
             >
               {t('requests.openFarmer')}
             </Link>
-            <button
-              type="button"
-              className="min-h-11 rounded-lg bg-brand-600 px-4 text-sm font-semibold text-white"
-              onClick={onClose}
-            >
+            <button type="button" className={ui.secondary} onClick={onClose}>
               {t('requests.done')}
             </button>
+            <Link className={ui.primary} to={bookRequestPath(farmerId, request.id)}>
+              {t('requests.bookNow')}
+            </Link>
           </div>
         </div>
       )}

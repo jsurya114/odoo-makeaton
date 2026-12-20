@@ -152,6 +152,16 @@ FROM (VALUES
     ('Harish Mukati',      '9000000039', 'operator', 180,  true)
 ) AS u(full_name, phone, role, wage, active);
 
+-- The partner Mahesh lends his tractor through us; it waits for the office to approve it (migration 0010).
+INSERT INTO partner (user_id, village_id, upi_id)
+SELECT pg_temp.demo_user('9000000023'), v.id, 'mahesh.patidar@upi' FROM village v WHERE v.name = 'Rau';
+
+INSERT INTO partner_equipment (partner_id, machine_type_id, make_model, quantity, purchase_year, registration_no,
+                               condition, engine_hours, last_service_on, last_service_engine_hours, notes)
+SELECT pg_temp.demo_user('9000000023'), mt.id, 'Mahindra 575 DI', 1, 2021, 'MP09 AB 4521',
+       'good', 2150.0, pg_temp.demo_today() - 20, 2010.0, 'Comes with a trolley hitch'
+FROM machine_type mt WHERE mt.code = 'tractor';
+
 -- ---------- Farmers ----------
 -- The demo script's farmers first, by name and field.
 INSERT INTO farmer (full_name, phone, village_id, preferred_language, created_at)
@@ -550,14 +560,15 @@ WHERE h.machine_code = m.code;
 -- count against the machine's service budget.
 INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end,
                       downtime_minutes, downtime_reason, area_covered_acres, finished_field_photo_path,
-                      farmer_confirmed_at, farmer_dispute_note)
+                      farmer_confirmed_at, farmer_dispute_note, farmer_disputed_at)
 SELECT j.booking_id, m.id, pg_temp.demo_user(j.operator_phone), j.started_at, j.ended_at,
        j.hour_meter_end - j.meter_hours, j.hour_meter_end,
        j.downtime_minutes, CASE WHEN j.downtime_minutes > 0 THEN 'Stuck in wet black soil' END,
        coalesce(j.acres, least(fl.area_acres, j.meter_hours)),
        format('uploads/job-cards/%s.jpg', j.booking_id),
        CASE WHEN j.outcome = 'confirmed' THEN j.ended_at + interval '10 minutes' END,
-       CASE WHEN j.outcome = 'disputed' THEN 'Farmer says one corner of the field was left' END
+       CASE WHEN j.outcome = 'disputed' THEN 'Farmer says one corner of the field was left' END,
+       CASE WHEN j.outcome = 'disputed' THEN j.ended_at END
 FROM demo_job j
 JOIN machine m ON m.code = j.machine_code
 JOIN field fl ON fl.id = j.field_id
@@ -631,11 +642,12 @@ charged AS (
 )
 INSERT INTO tool_checkout (tool_id, farmer_id, checked_out_at, due_back_at, daily_rate, deposit_amount,
                            condition_out, checked_out_by, returned_at, condition_in, damage_note, damage_charge,
-                           deposit_refunded, checked_in_by)
+                           deposit_refunded, checked_in_by, deposit_method, refund_method)
 SELECT c.tool_id, c.farmer_id, c.checked_out_at, c.due_back_at,
        pg_temp.demo_rate('small_tools', c.farmer_id, c.checked_out_at::date), 1000, 'good',
        pg_temp.demo_user('9000000022'), c.returned_at, c.condition_in::tool_condition, c.damage_note,
-       c.damage_charge, greatest(1000 - c.late_days * 300 - c.damage_charge, 0), pg_temp.demo_user('9000000022')
+       c.damage_charge, greatest(1000 - c.late_days * 300 - c.damage_charge, 0), pg_temp.demo_user('9000000022'),
+       'cash', CASE WHEN 1000 - c.late_days * 300 - c.damage_charge > 0 THEN 'cash'::payment_method END
 FROM charged c
 ORDER BY c.checked_out_at, c.tool_id;
 
@@ -948,8 +960,8 @@ ORDER BY x.day_offset, x.at_time;
 -- Tools out now. SPR-07 (scene 5) was due back at the end of the day three days
 -- ago, so returning it today is 3 late days, ₹900. SPR-01 stays in for the checks.
 INSERT INTO tool_checkout (tool_id, farmer_id, checked_out_at, due_back_at, daily_rate, deposit_amount,
-                           condition_out, checked_out_by)
-SELECT t.id, f.id, x.checked_out_at, x.due_back_at, 300, 1000, t.condition, pg_temp.demo_user('9000000022')
+                           condition_out, checked_out_by, deposit_method)
+SELECT t.id, f.id, x.checked_out_at, x.due_back_at, 300, 1000, t.condition, pg_temp.demo_user('9000000022'), 'cash'
 FROM (
     SELECT 'SPR-07' AS code, '7000000002' AS farmer_phone,
            pg_temp.demo_at(pg_temp.demo_today() - 6, TIME '08:00') AS checked_out_at,
@@ -969,6 +981,24 @@ FROM (
 ) AS x
 JOIN tool t ON t.code = x.code
 JOIN farmer f ON f.phone = x.farmer_phone;
+
+-- The checklists (migration 0014). Every tool left in order; a tool that came back worn,
+-- damaged or lost failed the item its damage note names.
+INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok, note)
+SELECT tc.id, 'out', item, true, NULL
+FROM tool_checkout tc CROSS JOIN unnest(enum_range(NULL::tool_check_item)) AS item;
+
+INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok, note)
+SELECT tc.id, 'in', checked.item, checked.item IS DISTINCT FROM failed.item,
+       CASE WHEN checked.item = failed.item THEN tc.damage_note END
+FROM tool_checkout tc
+CROSS JOIN unnest(enum_range(NULL::tool_check_item)) AS checked (item)
+CROSS JOIN LATERAL (
+    SELECT CASE tc.condition_in WHEN 'lost'    THEN 'body'::tool_check_item
+                                WHEN 'damaged' THEN 'tank_hose'::tool_check_item
+                                WHEN 'worn'    THEN 'blade_nozzle'::tool_check_item END AS item
+) AS failed
+WHERE tc.returned_at IS NOT NULL;
 
 -- The outbox: what each farmer was told, in their language.
 INSERT INTO notification_outbox (channel, to_phone, template_code, language, body, dedupe_key, status, created_at, sent_at)
@@ -1087,5 +1117,11 @@ ORDER BY br.received_at;
 -- The owner's read-only link for the partner, valid for a week.
 INSERT INTO report_share (report, created_by, created_at, expires_at)
 SELECT 'owner_summary', pg_temp.demo_user('9000000020'), now(), now() + interval '7 days';
+
+-- Each demo job card's finished-field photo is also its first row in job_card_photo (migration 0008).
+INSERT INTO job_card_photo (job_card_id, photo_path, taken_at, uploaded_by)
+SELECT id, finished_field_photo_path, coalesce(ended_at, started_at), operator_id
+FROM job_card
+WHERE finished_field_photo_path IS NOT NULL;
 
 COMMIT;

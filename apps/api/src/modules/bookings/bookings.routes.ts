@@ -10,6 +10,7 @@ import {
   cancelSchema,
   idParamsSchema,
   leaveSchema,
+  listQuerySchema,
   queueJumpSchema,
   queueQuerySchema,
   rescheduleSchema,
@@ -19,6 +20,7 @@ import {
   type BreakdownInput,
   type CancelInput,
   type LeaveInput,
+  type ListQuery,
   type QueueJumpInput,
   type QueueQuery,
   type RescheduleInput,
@@ -31,7 +33,8 @@ import { findAvailability } from './availability.service.ts';
 import { reportBreakdown } from './breakdown.service.ts';
 import { createBooking } from './bookings.service.ts';
 import { cancelBooking, rescheduleBooking } from './changes.service.ts';
-import { addLeave } from './leave.service.ts';
+import { addLeave, listOperators } from './leave.service.ts';
+import { listSlotOffers } from './offers.service.ts';
 import { jumpQueue, listQueue } from './queue.service.ts';
 import { getDaySchedule } from './schedule.service.ts';
 
@@ -52,7 +55,8 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
   });
 
   // The rental services a booking can be made for, for the booking form's choice list.
-  router.get('/services', ...office, async (_req, res) => {
+  // A farmer chooses from the same list in the portal.
+  router.get('/services', auth, requireRole('owner', 'staff', 'farmer'), async (_req, res) => {
     const rows = (
       await sql<{
         id: string;
@@ -85,12 +89,20 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
     res.json(await listQueue(db, req.validated?.query as QueueQuery));
   });
 
+  // Freed slots with the waiting farmers who fit them, in queue order. Staff pick; nothing is booked here.
+  router.get('/queue/offers', ...office, async (_req, res) => {
+    res.json({ items: await listSlotOffers(db) });
+  });
+
   router.post('/bookings', ...office, validate(bookingCreateSchema), async (req, res) => {
-    const booking = await createBooking(db, req.validated?.body as BookingCreateInput, { id: req.user!.id });
+    const input = req.validated?.body as BookingCreateInput;
+    const booking = await createBooking(db, input, { id: req.user!.id });
     await publish(db, {
       name: booking.status === 'scheduled' ? 'schedule.changed' : 'queue.changed',
       data: { bookingId: booking.id },
     });
+    if (booking.status === 'scheduled') await publish(db, { name: 'outbox.changed', data: {} });
+    if (input.requestId) await publish(db, { name: 'request.changed', data: { id: input.requestId } });
     res.status(201).json(booking);
   });
 
@@ -133,9 +145,14 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
       });
       await publish(db, { name: 'schedule.changed', data: { bookingId: id } });
       await publish(db, { name: 'queue.changed', data: { bookingId: id } });
+      await publish(db, { name: 'outbox.changed', data: {} });
       res.json(result);
     },
   );
+
+  router.get('/operators', ...office, validate(listQuerySchema, 'query'), async (req, res) => {
+    res.json(await listOperators(db, req.validated?.query as ListQuery));
+  });
 
   router.post(
     '/operators/:id/leave',
@@ -162,6 +179,7 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
       });
       await publish(db, { name: 'schedule.changed', data: { machineId: id } });
       await publish(db, { name: 'queue.changed', data: { machineId: id } });
+      await publish(db, { name: 'outbox.changed', data: {} });
       res.status(201).json(result);
     },
   );

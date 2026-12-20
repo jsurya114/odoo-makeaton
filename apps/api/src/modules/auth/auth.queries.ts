@@ -9,6 +9,7 @@ export interface LoginUser {
   role: string;
   isActive: boolean;
   passwordHash: string;
+  sessionVersion: number;
 }
 
 export type UserFinder = (phone: string) => Promise<LoginUser | undefined>;
@@ -17,7 +18,7 @@ export function createUserFinder(db: Kysely<Database>): UserFinder {
   return async (phone) => {
     const row = await db
       .selectFrom('app_user')
-      .select(['id', 'full_name', 'role', 'is_active', 'password_hash'])
+      .select(['id', 'full_name', 'role', 'is_active', 'password_hash', 'session_version'])
       .where('phone', '=', phone)
       .executeTakeFirst();
     return row
@@ -27,6 +28,7 @@ export function createUserFinder(db: Kysely<Database>): UserFinder {
           role: String(row.role),
           isActive: row.is_active,
           passwordHash: row.password_hash,
+          sessionVersion: row.session_version,
         }
       : undefined;
   };

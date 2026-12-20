@@ -4,17 +4,30 @@ import { useTranslation } from 'react-i18next';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
 import { Pagination } from '../../../components/common/Pagination';
 import { StatusBadge } from '../../../components/common/StatusBadge';
+import { ui } from '../../../lib/ui';
 import { useQueue, type QueueEntry } from '../bookings.api';
 
 type QueueRow = QueueEntry & { id: number };
 
-export function QueueTable() {
+export function QueueTable({ onManage }: { onManage: (entry: QueueEntry) => void }) {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const queue = useQueue(page);
   const columns: DataColumn<QueueRow>[] = [
-    { key: 'position', header: t('board.queue.position'), render: (row) => row.position },
-    { key: 'farmer', header: t('board.queue.farmer'), render: (row) => row.farmerName },
+    {
+      key: 'position',
+      header: t('board.queue.position'),
+      render: (row) => (
+        <span className="grid size-8 place-items-center rounded-full bg-canvas text-sm font-bold tabular-nums">
+          {row.position}
+        </span>
+      ),
+    },
+    {
+      key: 'farmer',
+      header: t('board.queue.farmer'),
+      render: (row) => <span className="font-semibold">{row.farmerName}</span>,
+    },
     { key: 'village', header: t('board.queue.village'), render: (row) => row.villageName },
     { key: 'service', header: t('board.queue.service'), render: (row) => row.serviceName },
     { key: 'date', header: t('board.queue.preferredDate'), render: (row) => row.preferredDate },
@@ -23,10 +36,29 @@ export function QueueTable() {
       header: t('board.queue.priority'),
       render: (row) =>
         row.priority > 0 ? (
-          <StatusBadge tone="warning" label={row.overrideReason ?? t('board.queue.jumped')} />
+          <span className="grid justify-items-start gap-1 max-xl:justify-items-end">
+            <StatusBadge tone="accent" dot label={t('board.queue.jumped')} />
+            {row.overrideReason && (
+              <span className="max-w-48 whitespace-normal text-xs text-muted">{row.overrideReason}</span>
+            )}
+          </span>
         ) : (
           <StatusBadge label={t('board.queue.normal')} />
         ),
+    },
+    {
+      key: 'actions',
+      header: '',
+      render: (row) => (
+        <button
+          type="button"
+          className={ui.secondary}
+          aria-label={t('board.actions.manageFor', { name: row.farmerName })}
+          onClick={() => onManage(row)}
+        >
+          {t('board.actions.giveSlot')}
+        </button>
+      ),
     },
   ];
   const rows: QueueRow[] = (queue.data?.items ?? []).map((entry) => ({ ...entry, id: entry.bookingId }));
@@ -36,6 +68,7 @@ export function QueueTable() {
   return (
     <div className="grid gap-3">
       <DataTable
+        dense
         columns={columns}
         rows={rows}
         isLoading={queue.isPending}

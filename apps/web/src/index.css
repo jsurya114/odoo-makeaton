@@ -18,7 +18,21 @@
   --color-status-neutral-bg: #f1f5f9;
   --color-status-neutral-text: #334155;
   --color-focus: #6b9a55;
+  --color-brand-200: #bfd6b1;
+  --color-brand-800: #1f3d1f;
+  --color-brand-900: #142a15;
+  --color-gold: #e0a526;
+  --color-gold-50: #fdf6e3;
+  --color-gold-100: #f9e7b8;
+  --color-gold-700: #8b5e12;
   --radius-card: 1rem;
+  --shadow-card: 0 1px 2px rgb(29 42 33 / 0.04), 0 4px 16px -4px rgb(29 42 33 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(29 42 33 / 0.05), 0 12px 32px -8px rgb(29 42 33 / 0.14);
+  --shadow-button: 0 1px 2px rgb(31 61 31 / 0.2), 0 4px 12px -2px rgb(56 107 53 / 0.35);
+  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade: fade 0.6s ease-out both;
+  --animate-pulse-dot: pulse-dot 1.8s ease-out infinite;
+  --animate-slide-in: slide-in 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   --font-sans: 'Noto Sans Devanagari', sans-serif;
 }
 
@@ -54,4 +68,67 @@ select {
 }
 :focus-visible {
   outline: 3px solid var(--color-focus);
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.01em;
+}
+::selection {
+  background: var(--color-brand-100);
+}
+/* Travel time on the booking board: diagonal gold hatching, as on a printed planner. */
+.hatch-travel {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgb(224 165 38 / 0.55) 0 2px,
+    rgb(253 246 227 / 0.9) 2px 7px
+  );
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes pulse-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgb(224 165 38 / 0.6);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgb(224 165 38 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(224 165 38 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

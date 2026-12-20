@@ -5,12 +5,12 @@ import { StatusBadge, type StatusTone } from '../../../components/common/StatusB
 
 const TONES: Record<JobStage, StatusTone> = {
   not_started: 'neutral',
-  working: 'warning',
+  working: 'accent',
   finished: 'warning',
   confirmed: 'success',
 };
 
 export function JobStageBadge({ stage }: { stage: JobStage }) {
   const { t } = useTranslation();
-  return <StatusBadge label={t(`jobs.stages.${stage}`)} tone={TONES[stage]} />;
+  return <StatusBadge label={t(`jobs.stages.${stage}`)} tone={TONES[stage]} dot />;
 }

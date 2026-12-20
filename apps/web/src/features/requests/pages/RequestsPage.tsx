@@ -1,7 +1,8 @@
 // The request inbox: everyone who called, left a voice note or walked in and has not been called back yet.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { ClipboardList } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { REQUEST_CHANNELS, REQUEST_STATUSES, type RequestItem } from '@dharti/shared';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
 import { InstantDateTimeText } from '../../../components/common/FormattedValue';
@@ -10,9 +11,10 @@ import { Pagination } from '../../../components/common/Pagination';
 import { SelectField } from '../../../components/common/SelectField';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { ApiError } from '../../../lib/api-client';
+import { ui } from '../../../lib/ui';
 import { CallBackDialog } from '../components/CallBackDialog';
 import { LogContactForm } from '../components/LogContactForm';
-import { useRequests, type RequestFilters } from '../requests.api';
+import { bookRequestPath, useRequests, type RequestFilters } from '../requests.api';
 
 export function RequestsPage() {
   const { t, i18n } = useTranslation();
@@ -63,7 +65,7 @@ export function RequestsPage() {
       key: 'note',
       header: t('requests.detail'),
       render: (row) => (
-        <span className="block max-w-xs whitespace-normal break-words max-md:text-left">
+        <span className="block max-w-64 whitespace-normal break-words max-xl:text-left">
           {[row.serviceName, row.note].filter(Boolean).join(' · ') || '—'}
         </span>
       ),
@@ -74,11 +76,15 @@ export function RequestsPage() {
       render: (row) =>
         row.status === 'new' ? (
           <button
-            className="min-h-11 rounded-lg border border-brand-600 px-4 text-sm font-medium text-brand-700"
+            className="min-h-11 rounded-xl border border-brand-600 bg-surface transition hover:bg-brand-50 px-4 text-sm font-medium text-brand-700"
             onClick={() => setCalling(row)}
           >
             {t('requests.callBack')}
           </button>
+        ) : row.status === 'called_back' && row.farmerId !== null ? (
+          <Link className={ui.primary} to={bookRequestPath(row.farmerId, row.id)}>
+            {t('requests.bookNow')}
+          </Link>
         ) : (
           <StatusBadge label={t(`requests.statuses.${row.status}`)} tone="success" />
         ),
@@ -90,6 +96,7 @@ export function RequestsPage() {
     <section>
       <PageHeader
         title={t('requests.title')}
+        icon={ClipboardList}
         description={result ? t('requests.count', { count: result.total }) : undefined}
       />
       <LogContactForm />
@@ -111,6 +118,7 @@ export function RequestsPage() {
         />
       </div>
       <DataTable
+        dense
         columns={columns}
         rows={result?.items ?? []}
         isLoading={requests.isPending}

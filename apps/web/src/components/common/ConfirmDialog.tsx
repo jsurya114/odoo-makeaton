@@ -39,17 +39,17 @@ export function ConfirmDialog({
       }}
       className="m-auto w-11/12 max-w-md rounded-card bg-surface p-6 text-ink shadow-xl backdrop:bg-ink/40"
     >
-      <h2 className="text-lg font-semibold">{title}</h2>
+      <h2 className="text-lg font-bold">{title}</h2>
       <p className="mt-2 text-sm text-muted">{description}</p>
       <div className="mt-6 flex flex-wrap justify-end gap-3">
         <button
-          className="min-h-11 rounded-lg border border-line px-4 text-sm font-medium"
+          className="min-h-11 rounded-xl border border-line bg-surface transition hover:bg-brand-50 px-4 text-sm font-medium"
           onClick={onCancel}
         >
           {cancelLabel}
         </button>
         <button
-          className="min-h-11 rounded-lg bg-danger px-4 text-sm font-semibold text-white"
+          className="min-h-11 rounded-xl bg-danger px-4 text-sm font-semibold text-white"
           onClick={onConfirm}
         >
           {confirmLabel}

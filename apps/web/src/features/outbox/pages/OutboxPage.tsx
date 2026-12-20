@@ -1,6 +1,7 @@
 // The message outbox: texts the system wants sent. We send none ourselves; staff pass each one on and mark it.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Mail } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { OUTBOX_STATUSES, type OutboxItem } from '@dharti/shared';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
@@ -49,7 +50,7 @@ export function OutboxPage() {
       header: t('outbox.message'),
       // The text is stored in the farmer's language and is meant to be read in full and passed on as written.
       render: (row) => (
-        <span className="block max-w-md whitespace-normal break-words max-md:text-left">{row.body}</span>
+        <span className="block max-w-sm whitespace-normal break-words max-xl:text-left">{row.body}</span>
       ),
     },
     {
@@ -60,14 +61,14 @@ export function OutboxPage() {
           <span className="flex flex-wrap gap-2">
             <button
               disabled={mark.isPending}
-              className="min-h-11 rounded-lg bg-brand-600 px-4 text-sm font-medium text-white disabled:opacity-60"
+              className="min-h-11 rounded-xl bg-brand-600 shadow-button transition hover:bg-brand-700 px-4 text-sm font-medium text-white disabled:opacity-60"
               onClick={() => void markAs(row.id, 'sent')}
             >
               {t('outbox.markSent')}
             </button>
             <button
               disabled={mark.isPending}
-              className="min-h-11 rounded-lg border border-danger px-4 text-sm font-medium text-danger disabled:opacity-60"
+              className="min-h-11 rounded-xl border border-danger bg-surface px-4 text-sm font-medium text-danger disabled:opacity-60"
               onClick={() => void markAs(row.id, 'failed')}
             >
               {t('outbox.markFailed')}
@@ -84,7 +85,7 @@ export function OutboxPage() {
 
   return (
     <section>
-      <PageHeader title={t('outbox.title')} description={t('outbox.description')} />
+      <PageHeader title={t('outbox.title')} icon={Mail} description={t('outbox.description')} />
       <div className="mb-4 md:max-w-xs">
         <SelectField
           label={t('outbox.status')}
@@ -101,6 +102,7 @@ export function OutboxPage() {
         </p>
       )}
       <DataTable
+        dense
         columns={columns}
         rows={rows}
         isLoading={outbox.isPending}
@@ -119,7 +121,7 @@ export function OutboxPage() {
       {outbox.hasNextPage && (
         <button
           disabled={outbox.isFetchingNextPage}
-          className="mt-4 min-h-11 rounded-lg border border-line px-5 text-sm font-medium text-brand-700 disabled:opacity-60"
+          className="mt-4 min-h-11 rounded-xl border border-line bg-surface transition hover:bg-brand-50 px-5 text-sm font-medium text-brand-700 disabled:opacity-60"
           onClick={() => void outbox.fetchNextPage()}
         >
           {outbox.isFetchingNextPage ? t('common.loading') : t('outbox.loadMore')}

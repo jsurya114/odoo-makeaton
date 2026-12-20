@@ -4,7 +4,7 @@
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Version           | 1.0                                                                                                                                                        |
 | Owner             | Database owner (Jasil M)                                                                                                                                   |
-| Generated from    | Migrations `0001` to `0004`                                                                                                                                |
+| Generated from    | Migrations `0001` to `0012`                                                                                                                                |
 | Source of truth   | [`db/migrations/`](../db/migrations)                                                                                                                       |
 | Related documents | [Data model and ER diagram](data-model.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) |
 
@@ -24,7 +24,7 @@ This document lists every table, column, rule and index in the database. It is *
 
 ## Contents
 
-- [Summary](#summary): 35 tables, 12 views, 21 enumerated types
+- [Summary](#summary): 43 tables, 14 views, 27 enumerated types
 - [People and places](#people-and-places)
 - [Requests, bookings and seasons](#requests-bookings-and-seasons)
 - [Fleet, services and rates](#fleet-services-and-rates)
@@ -34,6 +34,8 @@ This document lists every table, column, rule and index in the database. It is *
 - [Maintenance and parts](#maintenance-and-parts)
 - [Billing and payments](#billing-and-payments)
 - [Money out](#money-out)
+- [Partners](#partners)
+- [Sign-up requests](#sign-up-requests)
 - [Messages and system](#messages-and-system)
 - [Views](#views)
 - [Enumerated types](#enumerated-types)
@@ -41,18 +43,20 @@ This document lists every table, column, rule and index in the database. It is *
 
 ## Summary
 
-| Area                           | Tables                                                                                                                                                      |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| People and places              | [app_user](#app-user), [district](#district), [village](#village), [farmer_group](#farmer-group), [farmer](#farmer), [field](#field)                        |
-| Requests, bookings and seasons | [season](#season), [booking_request](#booking-request), [booking](#booking)                                                                                 |
-| Fleet, services and rates      | [machine_type](#machine-type), [machine](#machine), [rental_service](#rental-service), [service_requirement](#service-requirement), [rate_card](#rate-card) |
-| Scheduling                     | [machine_schedule](#machine-schedule), [operator_schedule](#operator-schedule)                                                                              |
-| Field work                     | [job_card](#job-card), [fuel_log](#fuel-log), [field_cash](#field-cash)                                                                                     |
-| Tools                          | [tool](#tool), [tool_checkout](#tool-checkout)                                                                                                              |
-| Maintenance and parts          | [maintenance_event](#maintenance-event), [spare_part](#spare-part), [spare_part_movement](#spare-part-movement)                                             |
-| Billing and payments           | [invoice](#invoice), [invoice_line](#invoice-line), [payment](#payment)                                                                                     |
-| Money out                      | [expense](#expense), [machine_loan](#machine-loan), [subsidy_claim](#subsidy-claim), [operator_payout](#operator-payout)                                    |
-| Messages and system            | [message_template](#message-template), [notification_outbox](#notification-outbox), [audit_log](#audit-log), [report_share](#report-share)                  |
+| Area                           | Tables                                                                                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| People and places              | [app_user](#app-user), [farmer_account](#farmer-account), [district](#district), [village](#village), [farmer_group](#farmer-group), [farmer](#farmer), [field](#field) |
+| Requests, bookings and seasons | [season](#season), [booking_request](#booking-request), [booking](#booking)                                                                                             |
+| Fleet, services and rates      | [machine_type](#machine-type), [machine](#machine), [rental_service](#rental-service), [service_requirement](#service-requirement), [rate_card](#rate-card)             |
+| Scheduling                     | [machine_schedule](#machine-schedule), [operator_schedule](#operator-schedule)                                                                                          |
+| Field work                     | [job_card](#job-card), [fuel_log](#fuel-log), [job_card_photo](#job-card-photo), [field_cash](#field-cash)                                                              |
+| Tools                          | [tool](#tool), [tool_checkout](#tool-checkout), [tool_inspection](#tool-inspection)                                                                                     |
+| Maintenance and parts          | [maintenance_event](#maintenance-event), [spare_part](#spare-part), [spare_part_movement](#spare-part-movement)                                                         |
+| Billing and payments           | [invoice](#invoice), [invoice_line](#invoice-line), [payment_claim](#payment-claim), [payment](#payment)                                                                |
+| Money out                      | [expense](#expense), [machine_loan](#machine-loan), [subsidy_claim](#subsidy-claim), [operator_payout](#operator-payout)                                                |
+| Partners                       | [partner](#partner), [partner_equipment](#partner-equipment), [partner_payout](#partner-payout)                                                                         |
+| Sign-up requests               | [signup_request](#signup-request)                                                                                                                                       |
+| Messages and system            | [message_template](#message-template), [notification_outbox](#notification-outbox), [audit_log](#audit-log), [report_share](#report-share)                              |
 
 ## People and places
 
@@ -62,26 +66,53 @@ Who the business works with and where.
 
 Staff and operators who sign in. `role` decides what they may do; operators also carry an hourly wage and a PIN.
 
-| Column          | Type                       | Null     | Default            | Notes                                   |
-| --------------- | -------------------------- | -------- | ------------------ | --------------------------------------- |
-| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                      |
-| `full_name`     | `text`                     | NOT NULL |                    |                                         |
-| `phone`         | `text`                     | NOT NULL |                    | Unique                                  |
-| `role`          | `user_role`                | NOT NULL |                    | One of: owner, staff, operator, partner |
-| `password_hash` | `text`                     | NOT NULL |                    |                                         |
-| `hourly_wage`   | `numeric(8,2)`             | null     |                    |                                         |
-| `is_active`     | `boolean`                  | NOT NULL | `true`             |                                         |
-| `created_at`    | `timestamp with time zone` | NOT NULL | `now()`            |                                         |
+| Column            | Type                       | Null     | Default            | Notes                                           |
+| ----------------- | -------------------------- | -------- | ------------------ | ----------------------------------------------- |
+| `id`              | `bigint`                   | NOT NULL | `generated always` | PK                                              |
+| `full_name`       | `text`                     | NOT NULL |                    |                                                 |
+| `phone`           | `text`                     | NOT NULL |                    | Unique                                          |
+| `role`            | `user_role`                | NOT NULL |                    | One of: owner, staff, operator, partner, farmer |
+| `password_hash`   | `text`                     | NOT NULL |                    |                                                 |
+| `hourly_wage`     | `numeric(8,2)`             | null     |                    |                                                 |
+| `is_active`       | `boolean`                  | NOT NULL | `true`             |                                                 |
+| `created_at`      | `timestamp with time zone` | NOT NULL | `now()`            |                                                 |
+| `session_version` | `integer`                  | NOT NULL | `1`                |                                                 |
 
 **Rules**
 
-| Name                         | Kind   | Definition                                                               |
-| ---------------------------- | ------ | ------------------------------------------------------------------------ |
-| `app_user_full_name_check`   | Check  | `CHECK ((length(TRIM(BOTH FROM full_name)) > 0))`                        |
-| `app_user_hourly_wage_check` | Check  | `CHECK ((hourly_wage >= (0)::numeric))`                                  |
-| `app_user_phone_check`       | Check  | `CHECK ((phone ~ '^[6-9][0-9]{9}$'::text))`                              |
-| `operator_has_wage`          | Check  | `CHECK (((role <> 'operator'::user_role) OR (hourly_wage IS NOT NULL)))` |
-| `app_user_id_role_key`       | Unique | `UNIQUE (id, role)`                                                      |
+| Name                             | Kind   | Definition                                                               |
+| -------------------------------- | ------ | ------------------------------------------------------------------------ |
+| `app_user_full_name_check`       | Check  | `CHECK ((length(TRIM(BOTH FROM full_name)) > 0))`                        |
+| `app_user_hourly_wage_check`     | Check  | `CHECK ((hourly_wage >= (0)::numeric))`                                  |
+| `app_user_phone_check`           | Check  | `CHECK ((phone ~ '^[6-9][0-9]{9}$'::text))`                              |
+| `app_user_session_version_check` | Check  | `CHECK ((session_version > 0))`                                          |
+| `operator_has_wage`              | Check  | `CHECK (((role <> 'operator'::user_role) OR (hourly_wage IS NOT NULL)))` |
+| `app_user_id_role_key`           | Unique | `UNIQUE (id, role)`                                                      |
+
+### farmer_account
+
+A farmer's own sign-in to the portal: joins one login to one farmer, so a farmer sees only their own records.
+
+| Column       | Type                       | Null     | Default    | Notes                                                                      |
+| ------------ | -------------------------- | -------- | ---------- | -------------------------------------------------------------------------- |
+| `user_id`    | `bigint`                   | NOT NULL |            | FK (composite) → app_user; PK                                              |
+| `user_role`  | `user_role`                | NOT NULL | `'farmer'` | FK (composite) → app_user; One of: owner, staff, operator, partner, farmer |
+| `farmer_id`  | `bigint`                   | NOT NULL |            | FK → farmer.id; Unique                                                     |
+| `granted_by` | `bigint`                   | null     |            | FK → app_user.id                                                           |
+| `created_at` | `timestamp with time zone` | NOT NULL | `now()`    |                                                                            |
+
+**Rules**
+
+| Name                             | Kind        | Definition                                                       |
+| -------------------------------- | ----------- | ---------------------------------------------------------------- |
+| `farmer_account_user_role_check` | Check       | `CHECK ((user_role = 'farmer'::user_role))`                      |
+| `farmer_account_user_fkey`       | Foreign key | `FOREIGN KEY (user_id, user_role) REFERENCES app_user(id, role)` |
+
+**Indexes**
+
+| Name                         | Definition                                           |
+| ---------------------------- | ---------------------------------------------------- |
+| `farmer_account_waiting_idx` | `USING btree (farmer_id) WHERE (granted_by IS NULL)` |
 
 ### district
 
@@ -276,17 +307,23 @@ A farmer's confirmed place in the queue for one service, with the rate quoted at
 | `cancel_reason`         | `text`                     | null     |                    |                                                              |
 | `created_by`            | `bigint`                   | NOT NULL |                    | FK → app_user.id                                             |
 | `created_at`            | `timestamp with time zone` | NOT NULL | `now()`            |                                                              |
+| `minimum_charge`        | `numeric(10,2)`            | NOT NULL | `0`                |                                                              |
+| `booked_by_name`        | `text`                     | null     |                    |                                                              |
+| `booked_by_phone`       | `text`                     | null     |                    |                                                              |
 
 **Rules**
 
-| Name                               | Kind        | Definition                                                                                                                                                                                                                   |
-| ---------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `booking_estimated_quantity_check` | Check       | `CHECK ((estimated_quantity > (0)::numeric))`                                                                                                                                                                                |
-| `booking_queue_priority_check`     | Check       | `CHECK (((queue_priority >= 0) AND (queue_priority <= 9)))`                                                                                                                                                                  |
-| `booking_quoted_rate_check`        | Check       | `CHECK ((quoted_rate > (0)::numeric))`                                                                                                                                                                                       |
-| `cancel_is_explained`              | Check       | `CHECK (((status <> 'cancelled'::booking_status) OR (length(TRIM(BOTH FROM cancel_reason)) > 0)))`                                                                                                                           |
-| `override_is_explained`            | Check       | `CHECK ((((queue_priority = 0) AND (queue_override_reason IS NULL) AND (queue_override_by IS NULL)) OR ((queue_priority > 0) AND (length(TRIM(BOTH FROM queue_override_reason)) > 0) AND (queue_override_by IS NOT NULL))))` |
-| `booking_field_of_farmer_fkey`     | Foreign key | `FOREIGN KEY (field_id, farmer_id) REFERENCES field(id, farmer_id)`                                                                                                                                                          |
+| Name                               | Kind        | Definition                                                                                                                                                                                                                                                           |
+| ---------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `booked_by_is_named`               | Check       | `CHECK ((((booked_by_name IS NULL) AND (booked_by_phone IS NULL)) OR ((booked_by_name IS NOT NULL) AND (length(TRIM(BOTH FROM booked_by_name)) > 0))))`                                                                                                              |
+| `booking_booked_by_phone_check`    | Check       | `CHECK ((booked_by_phone ~ '^[6-9][0-9]{9}$'::text))`                                                                                                                                                                                                                |
+| `booking_estimated_quantity_check` | Check       | `CHECK ((estimated_quantity > (0)::numeric))`                                                                                                                                                                                                                        |
+| `booking_minimum_charge_check`     | Check       | `CHECK ((minimum_charge >= (0)::numeric))`                                                                                                                                                                                                                           |
+| `booking_queue_priority_check`     | Check       | `CHECK (((queue_priority >= 0) AND (queue_priority <= 9)))`                                                                                                                                                                                                          |
+| `booking_quoted_rate_check`        | Check       | `CHECK ((quoted_rate > (0)::numeric))`                                                                                                                                                                                                                               |
+| `cancel_is_explained`              | Check       | `CHECK (((status <> 'cancelled'::booking_status) OR ((cancel_reason IS NOT NULL) AND (length(TRIM(BOTH FROM cancel_reason)) > 0))))`                                                                                                                                 |
+| `override_is_explained`            | Check       | `CHECK ((((queue_priority = 0) AND (queue_override_reason IS NULL) AND (queue_override_by IS NULL)) OR ((queue_priority > 0) AND (queue_override_reason IS NOT NULL) AND (length(TRIM(BOTH FROM queue_override_reason)) > 0) AND (queue_override_by IS NOT NULL))))` |
+| `booking_field_of_farmer_fkey`     | Foreign key | `FOREIGN KEY (field_id, farmer_id) REFERENCES field(id, farmer_id)`                                                                                                                                                                                                  |
 
 **Indexes**
 
@@ -299,6 +336,7 @@ A farmer's confirmed place in the queue for one service, with the rate quoted at
 
 | Name                                  | Fires                                                                                                                                                                                                         |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `booking_takes_minimum_charge`        | `BEFORE INSERT OR UPDATE ON booking FOR EACH ROW EXECUTE FUNCTION copy_minimum_charge_to_booking()`                                                                                                           |
 | `cancelled_booking_releases_calendar` | `AFTER UPDATE OF status ON booking FOR EACH ROW WHEN (((new.status = 'cancelled'::booking_status) AND (old.status <> 'cancelled'::booking_status))) EXECUTE FUNCTION release_calendar_of_cancelled_booking()` |
 
 ## Fleet, services and rates
@@ -326,7 +364,7 @@ A kind of machine. Says whether it has an engine and how often it must be servic
 
 ### machine
 
-One physical machine with its engine-hour meter and the reading at its last service.
+One physical machine with its engine-hour meter, the reading at its last service and, if set, its own service interval.
 
 | Column                      | Type             | Null     | Default            | Notes                                    |
 | --------------------------- | ---------------- | -------- | ------------------ | ---------------------------------------- |
@@ -339,6 +377,8 @@ One physical machine with its engine-hour meter and the reading at its last serv
 | `engine_hours`              | `numeric(9,1)`   | NOT NULL | `0`                |                                          |
 | `last_service_engine_hours` | `numeric(9,1)`   | NOT NULL | `0`                |                                          |
 | `status`                    | `machine_status` | NOT NULL | `'available'`      | One of: available, under_repair, retired |
+| `service_interval_hours`    | `integer`        | null     |                    |                                          |
+| `partner_equipment_id`      | `integer`        | null     |                    | FK → partner_equipment.id                |
 
 **Rules**
 
@@ -348,6 +388,19 @@ One physical machine with its engine-hour meter and the reading at its last serv
 | `machine_engine_hours_check`              | Check | `CHECK ((engine_hours >= (0)::numeric))`              |
 | `machine_last_service_engine_hours_check` | Check | `CHECK ((last_service_engine_hours >= (0)::numeric))` |
 | `machine_purchase_cost_check`             | Check | `CHECK ((purchase_cost >= (0)::numeric))`             |
+| `machine_service_interval_hours_check`    | Check | `CHECK ((service_interval_hours > 0))`                |
+
+**Indexes**
+
+| Name                            | Definition                                                                    |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| `machine_partner_equipment_idx` | `USING btree (partner_equipment_id) WHERE (partner_equipment_id IS NOT NULL)` |
+
+**Triggers**
+
+| Name                            | Fires                                                                                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `machine_interval_needs_engine` | `BEFORE INSERT OR UPDATE OF service_interval_hours, machine_type_id ON machine FOR EACH ROW EXECUTE FUNCTION check_machine_interval_needs_engine()` |
 
 ### rental_service
 
@@ -364,6 +417,7 @@ Something a farmer can rent: its billing unit (hour, acre, day), whether it need
 | `is_take_home`          | `boolean`       | NOT NULL | `false`            |                         |
 | `deposit_amount`        | `numeric(10,2)` | NOT NULL | `0`                |                         |
 | `engine_hours_per_acre` | `numeric(4,2)`  | null     |                    |                         |
+| `minimum_charge`        | `numeric(10,2)` | NOT NULL | `0`                |                         |
 
 **Rules**
 
@@ -372,6 +426,7 @@ Something a farmer can rent: its billing unit (hour, acre, day), whether it need
 | `hours_per_acre_only_for_acre_billing`       | Check | `CHECK (((engine_hours_per_acre IS NULL) OR (billing_unit = 'acre'::billing_unit)))` |
 | `rental_service_deposit_amount_check`        | Check | `CHECK ((deposit_amount >= (0)::numeric))`                                           |
 | `rental_service_engine_hours_per_acre_check` | Check | `CHECK ((engine_hours_per_acre > (0)::numeric))`                                     |
+| `rental_service_minimum_charge_check`        | Check | `CHECK ((minimum_charge >= (0)::numeric))`                                           |
 | `take_home_has_no_operator`                  | Check | `CHECK ((NOT (is_take_home AND needs_operator)))`                                    |
 
 ### service_requirement
@@ -457,17 +512,17 @@ The machine calendar. Jobs, services and breakdowns share it, so a broken machin
 
 The operator calendar for jobs and leave, so an operator on leave cannot be booked.
 
-| Column          | Type                       | Null     | Default            | Notes                                                              |
-| --------------- | -------------------------- | -------- | ------------------ | ------------------------------------------------------------------ |
-| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                                                 |
-| `operator_id`   | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                          |
-| `operator_role` | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner |
-| `kind`          | `operator_block_kind`      | NOT NULL |                    | One of: job, leave                                                 |
-| `booking_id`    | `bigint`                   | null     |                    | FK → booking.id                                                    |
-| `starts_at`     | `timestamp with time zone` | NOT NULL |                    |                                                                    |
-| `ends_at`       | `timestamp with time zone` | NOT NULL |                    |                                                                    |
-| `is_cancelled`  | `boolean`                  | NOT NULL | `false`            |                                                                    |
-| `note`          | `text`                     | null     |                    |                                                                    |
+| Column          | Type                       | Null     | Default            | Notes                                                                      |
+| --------------- | -------------------------- | -------- | ------------------ | -------------------------------------------------------------------------- |
+| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                                                         |
+| `operator_id`   | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                                  |
+| `operator_role` | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner, farmer |
+| `kind`          | `operator_block_kind`      | NOT NULL |                    | One of: job, leave                                                         |
+| `booking_id`    | `bigint`                   | null     |                    | FK → booking.id                                                            |
+| `starts_at`     | `timestamp with time zone` | NOT NULL |                    |                                                                            |
+| `ends_at`       | `timestamp with time zone` | NOT NULL |                    |                                                                            |
+| `is_cancelled`  | `boolean`                  | NOT NULL | `false`            |                                                                            |
+| `note`          | `text`                     | null     |                    |                                                                            |
 
 **Rules**
 
@@ -493,47 +548,53 @@ What happened in the field.
 
 The operator's record of one job: start and end meter readings, stuck time, area covered, finished-field photo and the farmer's confirmation. Billing is calculated from it.
 
-| Column                      | Type                       | Null     | Default            | Notes                                                              |
-| --------------------------- | -------------------------- | -------- | ------------------ | ------------------------------------------------------------------ |
-| `id`                        | `bigint`                   | NOT NULL | `generated always` | PK                                                                 |
-| `booking_id`                | `bigint`                   | NOT NULL |                    | FK → booking.id; Unique                                            |
-| `machine_id`                | `integer`                  | NOT NULL |                    | FK → machine.id                                                    |
-| `operator_id`               | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                          |
-| `operator_role`             | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner |
-| `started_at`                | `timestamp with time zone` | NOT NULL |                    |                                                                    |
-| `ended_at`                  | `timestamp with time zone` | null     |                    |                                                                    |
-| `hour_meter_start`          | `numeric(9,1)`             | NOT NULL |                    |                                                                    |
-| `hour_meter_end`            | `numeric(9,1)`             | null     |                    |                                                                    |
-| `downtime_minutes`          | `smallint`                 | NOT NULL | `0`                |                                                                    |
-| `downtime_reason`           | `text`                     | null     |                    |                                                                    |
-| `area_covered_acres`        | `numeric(7,2)`             | null     |                    |                                                                    |
-| `finished_field_photo_path` | `text`                     | null     |                    |                                                                    |
-| `farmer_confirmed_at`       | `timestamp with time zone` | null     |                    |                                                                    |
-| `farmer_dispute_note`       | `text`                     | null     |                    |                                                                    |
-| `counted_engine_hours`      | `numeric(9,1)`             | NOT NULL | `0`                |                                                                    |
+| Column                      | Type                       | Null     | Default            | Notes                                                                      |
+| --------------------------- | -------------------------- | -------- | ------------------ | -------------------------------------------------------------------------- |
+| `id`                        | `bigint`                   | NOT NULL | `generated always` | PK                                                                         |
+| `booking_id`                | `bigint`                   | NOT NULL |                    | FK → booking.id; Unique                                                    |
+| `machine_id`                | `integer`                  | NOT NULL |                    | FK → machine.id                                                            |
+| `operator_id`               | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                                  |
+| `operator_role`             | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner, farmer |
+| `started_at`                | `timestamp with time zone` | NOT NULL |                    |                                                                            |
+| `ended_at`                  | `timestamp with time zone` | null     |                    |                                                                            |
+| `hour_meter_start`          | `numeric(9,1)`             | NOT NULL |                    |                                                                            |
+| `hour_meter_end`            | `numeric(9,1)`             | null     |                    |                                                                            |
+| `downtime_minutes`          | `smallint`                 | NOT NULL | `0`                |                                                                            |
+| `downtime_reason`           | `text`                     | null     |                    |                                                                            |
+| `area_covered_acres`        | `numeric(7,2)`             | null     |                    |                                                                            |
+| `finished_field_photo_path` | `text`                     | null     |                    |                                                                            |
+| `farmer_confirmed_at`       | `timestamp with time zone` | null     |                    |                                                                            |
+| `farmer_dispute_note`       | `text`                     | null     |                    |                                                                            |
+| `counted_engine_hours`      | `numeric(9,1)`             | NOT NULL | `0`                |                                                                            |
+| `farmer_disputed_at`        | `timestamp with time zone` | null     |                    |                                                                            |
+| `client_uuid`               | `uuid`                     | null     |                    | Unique                                                                     |
 
 **Rules**
 
-| Name                                  | Kind        | Definition                                                                                                                                                                            |
-| ------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `confirm_needs_evidence`              | Check       | `CHECK (((farmer_confirmed_at IS NULL) OR ((ended_at IS NOT NULL) AND (hour_meter_end IS NOT NULL) AND (finished_field_photo_path IS NOT NULL))))`                                    |
-| `downtime_is_explained`               | Check       | `CHECK (((downtime_minutes = 0) OR (length(TRIM(BOTH FROM downtime_reason)) > 0)))`                                                                                                   |
-| `downtime_within_meter`               | Check       | `CHECK (((hour_meter_end IS NULL) OR ((downtime_minutes)::numeric <= ((hour_meter_end - hour_meter_start) * (60)::numeric))))`                                                        |
-| `job_card_area_covered_acres_check`   | Check       | `CHECK ((area_covered_acres > (0)::numeric))`                                                                                                                                         |
-| `job_card_check`                      | Check       | `CHECK (((ended_at IS NULL) OR (ended_at > started_at)))`                                                                                                                             |
-| `job_card_check1`                     | Check       | `CHECK (((hour_meter_end IS NULL) OR (hour_meter_end >= hour_meter_start)))`                                                                                                          |
-| `job_card_counted_engine_hours_check` | Check       | `CHECK ((counted_engine_hours >= (0)::numeric))`                                                                                                                                      |
-| `job_card_downtime_minutes_check`     | Check       | `CHECK ((downtime_minutes >= 0))`                                                                                                                                                     |
-| `job_card_hour_meter_start_check`     | Check       | `CHECK ((hour_meter_start >= (0)::numeric))`                                                                                                                                          |
-| `job_card_operator_role_check`        | Check       | `CHECK ((operator_role = 'operator'::user_role))`                                                                                                                                     |
-| `meter_within_elapsed_time`           | Check       | `CHECK (((hour_meter_end IS NULL) OR ((ended_at IS NOT NULL) AND ((hour_meter_end - hour_meter_start) <= ((EXTRACT(epoch FROM (ended_at - started_at)) / (3600)::numeric) + 0.5)))))` |
-| `job_card_operator_fkey`              | Foreign key | `FOREIGN KEY (operator_id, operator_role) REFERENCES app_user(id, role)`                                                                                                              |
+| Name                                  | Kind        | Definition                                                                                                                                                                                                     |
+| ------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirm_after_dispute`               | Check       | `CHECK (((farmer_disputed_at IS NULL) OR (farmer_confirmed_at IS NULL) OR (farmer_confirmed_at > farmer_disputed_at)))`                                                                                        |
+| `confirm_needs_evidence`              | Check       | `CHECK (((farmer_confirmed_at IS NULL) OR ((ended_at IS NOT NULL) AND (hour_meter_end IS NOT NULL) AND (finished_field_photo_path IS NOT NULL))))`                                                             |
+| `dispute_after_job_finished`          | Check       | `CHECK (((farmer_disputed_at IS NULL) OR ((ended_at IS NOT NULL) AND (farmer_disputed_at >= ended_at))))`                                                                                                      |
+| `dispute_is_explained`                | Check       | `CHECK ((((farmer_disputed_at IS NULL) AND (farmer_dispute_note IS NULL)) OR ((farmer_disputed_at IS NOT NULL) AND (farmer_dispute_note IS NOT NULL) AND (length(TRIM(BOTH FROM farmer_dispute_note)) > 0))))` |
+| `downtime_is_explained`               | Check       | `CHECK (((downtime_minutes = 0) OR ((downtime_reason IS NOT NULL) AND (length(TRIM(BOTH FROM downtime_reason)) > 0))))`                                                                                        |
+| `downtime_within_meter`               | Check       | `CHECK (((hour_meter_end IS NULL) OR ((downtime_minutes)::numeric <= ((hour_meter_end - hour_meter_start) * (60)::numeric))))`                                                                                 |
+| `job_card_area_covered_acres_check`   | Check       | `CHECK ((area_covered_acres > (0)::numeric))`                                                                                                                                                                  |
+| `job_card_check`                      | Check       | `CHECK (((ended_at IS NULL) OR (ended_at > started_at)))`                                                                                                                                                      |
+| `job_card_check1`                     | Check       | `CHECK (((hour_meter_end IS NULL) OR (hour_meter_end >= hour_meter_start)))`                                                                                                                                   |
+| `job_card_counted_engine_hours_check` | Check       | `CHECK ((counted_engine_hours >= (0)::numeric))`                                                                                                                                                               |
+| `job_card_downtime_minutes_check`     | Check       | `CHECK ((downtime_minutes >= 0))`                                                                                                                                                                              |
+| `job_card_hour_meter_start_check`     | Check       | `CHECK ((hour_meter_start >= (0)::numeric))`                                                                                                                                                                   |
+| `job_card_operator_role_check`        | Check       | `CHECK ((operator_role = 'operator'::user_role))`                                                                                                                                                              |
+| `meter_within_elapsed_time`           | Check       | `CHECK (((hour_meter_end IS NULL) OR ((ended_at IS NOT NULL) AND ((hour_meter_end - hour_meter_start) <= ((EXTRACT(epoch FROM (ended_at - started_at)) / (3600)::numeric) + 0.5)))))`                          |
+| `job_card_operator_fkey`              | Foreign key | `FOREIGN KEY (operator_id, operator_role) REFERENCES app_user(id, role)`                                                                                                                                       |
 
 **Indexes**
 
-| Name                    | Definition                              |
-| ----------------------- | --------------------------------------- |
-| `job_card_operator_idx` | `USING btree (operator_id, started_at)` |
+| Name                        | Definition                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `job_card_open_dispute_idx` | `USING btree (farmer_disputed_at) WHERE ((farmer_disputed_at IS NOT NULL) AND (farmer_confirmed_at IS NULL))` |
+| `job_card_operator_idx`     | `USING btree (operator_id, started_at)`                                                                       |
 
 **Triggers**
 
@@ -570,6 +631,30 @@ A diesel fill for a machine, optionally tied to a job.
 | Name                   | Definition                            |
 | ---------------------- | ------------------------------------- |
 | `fuel_log_machine_idx` | `USING btree (machine_id, filled_at)` |
+
+### job_card_photo
+
+One photo of the finished field for a job card (up to 10 per card), with who took it and when. The first one is also kept on the job card as its evidence.
+
+| Column        | Type                       | Null     | Default            | Notes            |
+| ------------- | -------------------------- | -------- | ------------------ | ---------------- |
+| `id`          | `bigint`                   | NOT NULL | `generated always` | PK               |
+| `job_card_id` | `bigint`                   | NOT NULL |                    | FK → job_card.id |
+| `photo_path`  | `text`                     | NOT NULL |                    | Unique           |
+| `taken_at`    | `timestamp with time zone` | NOT NULL | `now()`            |                  |
+| `uploaded_by` | `bigint`                   | NOT NULL |                    | FK → app_user.id |
+
+**Rules**
+
+| Name                              | Kind  | Definition                                         |
+| --------------------------------- | ----- | -------------------------------------------------- |
+| `job_card_photo_photo_path_check` | Check | `CHECK ((length(TRIM(BOTH FROM photo_path)) > 0))` |
+
+**Indexes**
+
+| Name                      | Definition                      |
+| ------------------------- | ------------------------------- |
+| `job_card_photo_card_idx` | `USING btree (job_card_id, id)` |
 
 ### field_cash
 
@@ -619,32 +704,40 @@ One tool that can be checked out, such as a sprayer or a pump.
 
 ### tool_checkout
 
-One loan of a tool: condition out and back, due date, deposit and the late and damage charges. A tool has at most one open checkout.
+One loan of a tool: condition out and back, due date, the deposit and how it was paid, the late and damage charges, and how the refund was handed back. A tool has at most one open checkout.
 
-| Column             | Type                       | Null     | Default            | Notes                             |
-| ------------------ | -------------------------- | -------- | ------------------ | --------------------------------- |
-| `id`               | `bigint`                   | NOT NULL | `generated always` | PK                                |
-| `tool_id`          | `integer`                  | NOT NULL |                    | FK → tool.id                      |
-| `farmer_id`        | `bigint`                   | NOT NULL |                    | FK → farmer.id                    |
-| `booking_id`       | `bigint`                   | null     |                    | FK → booking.id                   |
-| `checked_out_at`   | `timestamp with time zone` | NOT NULL | `now()`            |                                   |
-| `due_back_at`      | `timestamp with time zone` | NOT NULL |                    |                                   |
-| `daily_rate`       | `numeric(8,2)`             | NOT NULL |                    |                                   |
-| `deposit_amount`   | `numeric(8,2)`             | NOT NULL |                    |                                   |
-| `condition_out`    | `tool_condition`           | NOT NULL |                    | One of: good, worn, damaged, lost |
-| `checked_out_by`   | `bigint`                   | NOT NULL |                    | FK → app_user.id                  |
-| `returned_at`      | `timestamp with time zone` | null     |                    |                                   |
-| `condition_in`     | `tool_condition`           | null     |                    | One of: good, worn, damaged, lost |
-| `damage_note`      | `text`                     | null     |                    |                                   |
-| `damage_charge`    | `numeric(8,2)`             | NOT NULL | `0`                |                                   |
-| `deposit_refunded` | `numeric(8,2)`             | null     |                    |                                   |
-| `checked_in_by`    | `bigint`                   | null     |                    | FK → app_user.id                  |
+| Column              | Type                       | Null     | Default            | Notes                             |
+| ------------------- | -------------------------- | -------- | ------------------ | --------------------------------- |
+| `id`                | `bigint`                   | NOT NULL | `generated always` | PK                                |
+| `tool_id`           | `integer`                  | NOT NULL |                    | FK → tool.id                      |
+| `farmer_id`         | `bigint`                   | NOT NULL |                    | FK → farmer.id                    |
+| `booking_id`        | `bigint`                   | null     |                    | FK → booking.id                   |
+| `checked_out_at`    | `timestamp with time zone` | NOT NULL | `now()`            |                                   |
+| `due_back_at`       | `timestamp with time zone` | NOT NULL |                    |                                   |
+| `daily_rate`        | `numeric(8,2)`             | NOT NULL |                    |                                   |
+| `deposit_amount`    | `numeric(8,2)`             | NOT NULL |                    |                                   |
+| `condition_out`     | `tool_condition`           | NOT NULL |                    | One of: good, worn, damaged, lost |
+| `checked_out_by`    | `bigint`                   | NOT NULL |                    | FK → app_user.id                  |
+| `returned_at`       | `timestamp with time zone` | null     |                    |                                   |
+| `condition_in`      | `tool_condition`           | null     |                    | One of: good, worn, damaged, lost |
+| `damage_note`       | `text`                     | null     |                    |                                   |
+| `damage_charge`     | `numeric(8,2)`             | NOT NULL | `0`                |                                   |
+| `deposit_refunded`  | `numeric(8,2)`             | null     |                    |                                   |
+| `checked_in_by`     | `bigint`                   | null     |                    | FK → app_user.id                  |
+| `deposit_method`    | `payment_method`           | null     |                    | One of: cash, upi, bank_transfer  |
+| `deposit_reference` | `text`                     | null     |                    |                                   |
+| `refund_method`     | `payment_method`           | null     |                    | One of: cash, upi, bank_transfer  |
+| `refund_reference`  | `text`                     | null     |                    |                                   |
 
 **Rules**
 
 | Name                                 | Kind  | Definition                                                                                                                                                                                                                                                 |
 | ------------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `damage_is_explained`                | Check | `CHECK (((damage_charge = (0)::numeric) OR (length(TRIM(BOTH FROM damage_note)) > 0)))`                                                                                                                                                                    |
+| `damage_is_explained`                | Check | `CHECK (((damage_charge = (0)::numeric) OR ((damage_note IS NOT NULL) AND (length(TRIM(BOTH FROM damage_note)) > 0))))`                                                                                                                                    |
+| `deposit_is_paid`                    | Check | `CHECK (((deposit_amount > (0)::numeric) = (deposit_method IS NOT NULL)))`                                                                                                                                                                                 |
+| `deposit_upi_has_reference`          | Check | `CHECK (((deposit_method IS DISTINCT FROM 'upi'::payment_method) OR ((deposit_reference IS NOT NULL) AND (length(TRIM(BOTH FROM deposit_reference)) > 0))))`                                                                                               |
+| `refund_is_handed_back`              | Check | `CHECK (((COALESCE(deposit_refunded, (0)::numeric) > (0)::numeric) = (refund_method IS NOT NULL)))`                                                                                                                                                        |
+| `refund_upi_has_reference`           | Check | `CHECK (((refund_method IS DISTINCT FROM 'upi'::payment_method) OR ((refund_reference IS NOT NULL) AND (length(TRIM(BOTH FROM refund_reference)) > 0))))`                                                                                                  |
 | `refund_within_deposit`              | Check | `CHECK (((deposit_refunded IS NULL) OR ((deposit_refunded >= (0)::numeric) AND (deposit_refunded <= deposit_amount))))`                                                                                                                                    |
 | `return_is_complete`                 | Check | `CHECK ((((returned_at IS NULL) AND (condition_in IS NULL) AND (checked_in_by IS NULL) AND (deposit_refunded IS NULL)) OR ((returned_at IS NOT NULL) AND (condition_in IS NOT NULL) AND (checked_in_by IS NOT NULL) AND (deposit_refunded IS NOT NULL))))` |
 | `tool_checkout_check`                | Check | `CHECK ((due_back_at > checked_out_at))`                                                                                                                                                                                                                   |
@@ -661,6 +754,25 @@ One loan of a tool: condition out and back, due date, deposit and the late and d
 | `tool_checkout_farmer_idx`        | `USING btree (farmer_id)`                                  |
 | `tool_checkout_one_open_per_tool` | `UNIQUE USING btree (tool_id) WHERE (returned_at IS NULL)` |
 | `tool_checkout_open_idx`          | `USING btree (due_back_at) WHERE (returned_at IS NULL)`    |
+
+### tool_inspection
+
+One checklist item seen when a tool went out or came back: fine, or what was wrong with it.
+
+| Column             | Type               | Null     | Default | Notes                                                                |
+| ------------------ | ------------------ | -------- | ------- | -------------------------------------------------------------------- |
+| `tool_checkout_id` | `bigint`           | NOT NULL |         | FK → tool_checkout.id; PK (part)                                     |
+| `stage`            | `inspection_stage` | NOT NULL |         | PK (part); One of: out, in                                           |
+| `item`             | `tool_check_item`  | NOT NULL |         | PK (part); One of: body, blade_nozzle, tank_hose, accessories, clean |
+| `is_ok`            | `boolean`          | NOT NULL |         |                                                                      |
+| `note`             | `text`             | null     |         |                                                                      |
+
+**Rules**
+
+| Name                         | Kind  | Definition                                                                       |
+| ---------------------------- | ----- | -------------------------------------------------------------------------------- |
+| `problem_is_explained`       | Check | `CHECK ((is_ok OR ((note IS NOT NULL) AND (length(TRIM(BOTH FROM note)) > 0))))` |
+| `tool_inspection_note_check` | Check | `CHECK (((note IS NULL) OR (length(note) <= 200)))`                              |
 
 ## Maintenance and parts
 
@@ -778,10 +890,10 @@ A bill for one farmer. Can be voided, with a reason.
 
 **Rules**
 
-| Name                | Kind  | Definition                                                             |
-| ------------------- | ----- | ---------------------------------------------------------------------- |
-| `invoice_check`     | Check | `CHECK ((due_on >= issued_on))`                                        |
-| `void_is_explained` | Check | `CHECK (((NOT is_void) OR (length(TRIM(BOTH FROM void_reason)) > 0)))` |
+| Name                | Kind  | Definition                                                                                             |
+| ------------------- | ----- | ------------------------------------------------------------------------------------------------------ |
+| `invoice_check`     | Check | `CHECK ((due_on >= issued_on))`                                                                        |
+| `void_is_explained` | Check | `CHECK (((NOT is_void) OR ((void_reason IS NOT NULL) AND (length(TRIM(BOTH FROM void_reason)) > 0))))` |
 
 **Indexes**
 
@@ -820,6 +932,40 @@ One charge on an invoice, from a job card or a tool checkout, or entered by hand
 | `invoice_line_invoice_idx`  | `USING btree (invoice_id)`  |
 | `invoice_line_job_card_idx` | `USING btree (job_card_id)` |
 
+### payment_claim
+
+A UPI payment a farmer reported. Waits until the office accepts it, which adds a payment, or rejects it with a reason.
+
+| Column          | Type                       | Null     | Default            | Notes                               |
+| --------------- | -------------------------- | -------- | ------------------ | ----------------------------------- |
+| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                  |
+| `farmer_id`     | `bigint`                   | NOT NULL |                    | FK → farmer.id                      |
+| `amount`        | `numeric(12,2)`            | NOT NULL |                    |                                     |
+| `reference`     | `text`                     | NOT NULL |                    | Unique                              |
+| `status`        | `payment_claim_status`     | NOT NULL | `'pending'`        | One of: pending, accepted, rejected |
+| `submitted_at`  | `timestamp with time zone` | NOT NULL | `now()`            |                                     |
+| `reviewed_by`   | `bigint`                   | null     |                    | FK → app_user.id                    |
+| `reviewed_at`   | `timestamp with time zone` | null     |                    |                                     |
+| `reject_reason` | `text`                     | null     |                    |                                     |
+| `payment_id`    | `bigint`                   | null     |                    | FK → payment.id; Unique             |
+
+**Rules**
+
+| Name                            | Kind  | Definition                                                                                                                                                |
+| ------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accepted_claim_has_payment`    | Check | `CHECK (((status = 'accepted'::payment_claim_status) = (payment_id IS NOT NULL)))`                                                                        |
+| `claim_rejection_is_explained`  | Check | `CHECK (((status = 'rejected'::payment_claim_status) = ((reject_reason IS NOT NULL) AND (length(TRIM(BOTH FROM reject_reason)) > 0))))`                   |
+| `claim_review_names_reviewer`   | Check | `CHECK ((((status = 'pending'::payment_claim_status) = (reviewed_by IS NULL)) AND ((status = 'pending'::payment_claim_status) = (reviewed_at IS NULL))))` |
+| `payment_claim_amount_check`    | Check | `CHECK ((amount > (0)::numeric))`                                                                                                                         |
+| `payment_claim_reference_check` | Check | `CHECK ((reference ~ '^[A-Z0-9]{6,35}$'::text))`                                                                                                          |
+
+**Indexes**
+
+| Name                       | Definition                         |
+| -------------------------- | ---------------------------------- |
+| `payment_claim_farmer_idx` | `USING btree (farmer_id, id DESC)` |
+| `payment_claim_status_idx` | `USING btree (status, id)`         |
+
 ### payment
 
 Money received from a farmer by cash, UPI or bank transfer. UPI needs a reference.
@@ -836,16 +982,17 @@ Money received from a farmer by cash, UPI or bank transfer. UPI needs a referenc
 
 **Rules**
 
-| Name                   | Kind  | Definition                                                                               |
-| ---------------------- | ----- | ---------------------------------------------------------------------------------------- |
-| `payment_amount_check` | Check | `CHECK ((amount > (0)::numeric))`                                                        |
-| `upi_has_reference`    | Check | `CHECK (((method <> 'upi'::payment_method) OR (length(TRIM(BOTH FROM reference)) > 0)))` |
+| Name                   | Kind  | Definition                                                                                                             |
+| ---------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------- |
+| `payment_amount_check` | Check | `CHECK ((amount > (0)::numeric))`                                                                                      |
+| `upi_has_reference`    | Check | `CHECK (((method <> 'upi'::payment_method) OR ((reference IS NOT NULL) AND (length(TRIM(BOTH FROM reference)) > 0))))` |
 
 **Indexes**
 
-| Name                 | Definition                |
-| -------------------- | ------------------------- |
-| `payment_farmer_idx` | `USING btree (farmer_id)` |
+| Name                        | Definition                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `payment_farmer_idx`        | `USING btree (farmer_id)`                                                                                                       |
+| `payment_upi_reference_key` | `UNIQUE USING btree (upper(regexp_replace(reference, '\s'::text, ''::text, 'g'::text))) WHERE (method = 'upi'::payment_method)` |
 
 ## Money out
 
@@ -935,16 +1082,16 @@ A government subsidy claim and its status.
 
 What an operator was paid for a date range. Ranges for one operator never overlap.
 
-| Column          | Type                       | Null     | Default            | Notes                                                              |
-| --------------- | -------------------------- | -------- | ------------------ | ------------------------------------------------------------------ |
-| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                                                 |
-| `operator_id`   | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                          |
-| `operator_role` | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner |
-| `period_start`  | `date`                     | NOT NULL |                    |                                                                    |
-| `period_end`    | `date`                     | NOT NULL |                    |                                                                    |
-| `hours`         | `numeric(7,1)`             | NOT NULL |                    |                                                                    |
-| `amount`        | `numeric(10,2)`            | NOT NULL |                    |                                                                    |
-| `paid_at`       | `timestamp with time zone` | null     |                    |                                                                    |
+| Column          | Type                       | Null     | Default            | Notes                                                                      |
+| --------------- | -------------------------- | -------- | ------------------ | -------------------------------------------------------------------------- |
+| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                                                         |
+| `operator_id`   | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                                  |
+| `operator_role` | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner, farmer |
+| `period_start`  | `date`                     | NOT NULL |                    |                                                                            |
+| `period_end`    | `date`                     | NOT NULL |                    |                                                                            |
+| `hours`         | `numeric(7,1)`             | NOT NULL |                    |                                                                            |
+| `amount`        | `numeric(10,2)`            | NOT NULL |                    |                                                                            |
+| `paid_at`       | `timestamp with time zone` | null     |                    |                                                                            |
 
 **Rules**
 
@@ -956,6 +1103,160 @@ What an operator was paid for a date range. Ranges for one operator never overla
 | `operator_payout_operator_role_check` | Check       | `CHECK ((operator_role = 'operator'::user_role))`                                                  |
 | `operator_payout_operator_fkey`       | Foreign key | `FOREIGN KEY (operator_id, operator_role) REFERENCES app_user(id, role)`                           |
 | `payout_no_overlap`                   | Exclusion   | `EXCLUDE USING gist (operator_id WITH =, daterange(period_start, period_end, '[]'::text) WITH &&)` |
+
+## Partners
+
+Machine owners who lend their equipment through us (migration 0010).
+
+### partner
+
+A user with the partner role, with their village and UPI id for payouts.
+
+| Column       | Type        | Null     | Default     | Notes                                                                      |
+| ------------ | ----------- | -------- | ----------- | -------------------------------------------------------------------------- |
+| `user_id`    | `bigint`    | NOT NULL |             | FK (composite) → app_user; PK                                              |
+| `user_role`  | `user_role` | NOT NULL | `'partner'` | FK (composite) → app_user; One of: owner, staff, operator, partner, farmer |
+| `village_id` | `integer`   | null     |             | FK → village.id                                                            |
+| `upi_id`     | `text`      | null     |             |                                                                            |
+
+**Rules**
+
+| Name                      | Kind        | Definition                                                         |
+| ------------------------- | ----------- | ------------------------------------------------------------------ |
+| `partner_upi_id_check`    | Check       | `CHECK ((upi_id ~ '^[A-Za-z0-9._-]{2,64}@[A-Za-z]{2,64}$'::text))` |
+| `partner_user_role_check` | Check       | `CHECK ((user_role = 'partner'::user_role))`                       |
+| `partner_user_fkey`       | Foreign key | `FOREIGN KEY (user_id, user_role) REFERENCES app_user(id, role)`   |
+
+### partner_equipment
+
+Equipment a partner listed, waiting for the owner or staff to approve or reject it. Approved units become machines.
+
+| Column                      | Type                       | Null     | Default            | Notes                                 |
+| --------------------------- | -------------------------- | -------- | ------------------ | ------------------------------------- |
+| `id`                        | `integer`                  | NOT NULL | `generated always` | PK                                    |
+| `partner_id`                | `bigint`                   | NOT NULL |                    | FK → partner.user_id                  |
+| `machine_type_id`           | `smallint`                 | NOT NULL |                    | FK → machine_type.id                  |
+| `make_model`                | `text`                     | NOT NULL |                    |                                       |
+| `quantity`                  | `smallint`                 | NOT NULL |                    |                                       |
+| `purchase_year`             | `smallint`                 | null     |                    |                                       |
+| `registration_no`           | `text`                     | null     |                    |                                       |
+| `condition`                 | `equipment_condition`      | NOT NULL |                    | One of: new, good, fair, needs_repair |
+| `engine_hours`              | `numeric(9,1)`             | null     |                    |                                       |
+| `last_service_on`           | `date`                     | null     |                    |                                       |
+| `last_service_engine_hours` | `numeric(9,1)`             | null     |                    |                                       |
+| `notes`                     | `text`                     | null     |                    |                                       |
+| `status`                    | `equipment_status`         | NOT NULL | `'pending'`        | One of: pending, approved, rejected   |
+| `partner_share_percent`     | `numeric(5,2)`             | null     |                    |                                       |
+| `reviewed_by`               | `bigint`                   | null     |                    | FK → app_user.id                      |
+| `reviewed_at`               | `timestamp with time zone` | null     |                    |                                       |
+| `reject_reason`             | `text`                     | null     |                    |                                       |
+| `created_at`                | `timestamp with time zone` | NOT NULL | `now()`            |                                       |
+
+**Rules**
+
+| Name                                                | Kind  | Definition                                                                                                                          |
+| --------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `approval_sets_share`                               | Check | `CHECK (((status = 'approved'::equipment_status) = (partner_share_percent IS NOT NULL)))`                                           |
+| `partner_equipment_engine_hours_check`              | Check | `CHECK ((engine_hours >= (0)::numeric))`                                                                                            |
+| `partner_equipment_last_service_engine_hours_check` | Check | `CHECK ((last_service_engine_hours >= (0)::numeric))`                                                                               |
+| `partner_equipment_make_model_check`                | Check | `CHECK ((length(TRIM(BOTH FROM make_model)) > 0))`                                                                                  |
+| `partner_equipment_partner_share_percent_check`     | Check | `CHECK (((partner_share_percent > (0)::numeric) AND (partner_share_percent <= (100)::numeric)))`                                    |
+| `partner_equipment_purchase_year_check`             | Check | `CHECK (((purchase_year >= 1950) AND (purchase_year <= 2100)))`                                                                     |
+| `partner_equipment_quantity_check`                  | Check | `CHECK (((quantity >= 1) AND (quantity <= 20)))`                                                                                    |
+| `partner_equipment_registration_no_check`           | Check | `CHECK ((length(TRIM(BOTH FROM registration_no)) > 0))`                                                                             |
+| `rejection_is_explained`                            | Check | `CHECK (((status = 'rejected'::equipment_status) = ((reject_reason IS NOT NULL) AND (length(TRIM(BOTH FROM reject_reason)) > 0))))` |
+| `review_names_reviewer`                             | Check | `CHECK (((status = 'pending'::equipment_status) = ((reviewed_by IS NULL) AND (reviewed_at IS NULL))))`                              |
+| `service_not_in_future`                             | Check | `CHECK ((last_service_on <= ((created_at AT TIME ZONE 'Asia/Kolkata'::text))::date))`                                               |
+| `service_within_meter`                              | Check | `CHECK ((last_service_engine_hours <= engine_hours))`                                                                               |
+
+**Indexes**
+
+| Name                            | Definition                          |
+| ------------------------------- | ----------------------------------- |
+| `partner_equipment_partner_idx` | `USING btree (partner_id, id DESC)` |
+| `partner_equipment_status_idx`  | `USING btree (status, created_at)`  |
+
+**Triggers**
+
+| Name                      | Fires                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `partner_equipment_check` | `BEFORE INSERT OR UPDATE ON partner_equipment FOR EACH ROW EXECUTE FUNCTION check_partner_equipment()` |
+
+### partner_payout
+
+Money paid to a partner. UPI and bank transfers need a reference.
+
+| Column        | Type                       | Null     | Default            | Notes                            |
+| ------------- | -------------------------- | -------- | ------------------ | -------------------------------- |
+| `id`          | `bigint`                   | NOT NULL | `generated always` | PK                               |
+| `partner_id`  | `bigint`                   | NOT NULL |                    | FK → partner.user_id             |
+| `amount`      | `numeric(12,2)`            | NOT NULL |                    |                                  |
+| `paid_on`     | `date`                     | NOT NULL |                    |                                  |
+| `method`      | `payment_method`           | NOT NULL |                    | One of: cash, upi, bank_transfer |
+| `reference`   | `text`                     | null     |                    |                                  |
+| `recorded_by` | `bigint`                   | NOT NULL |                    | FK → app_user.id                 |
+| `recorded_at` | `timestamp with time zone` | NOT NULL | `now()`            |                                  |
+
+**Rules**
+
+| Name                          | Kind  | Definition                                                                                                             |
+| ----------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------- |
+| `partner_payout_amount_check` | Check | `CHECK ((amount > (0)::numeric))`                                                                                      |
+| `payout_has_reference`        | Check | `CHECK (((method = 'cash'::payment_method) OR ((reference IS NOT NULL) AND (length(TRIM(BOTH FROM reference)) > 0))))` |
+
+**Indexes**
+
+| Name                         | Definition                                        |
+| ---------------------------- | ------------------------------------------------- |
+| `partner_payout_partner_idx` | `USING btree (partner_id, paid_on DESC, id DESC)` |
+
+## Sign-up requests
+
+Staff and operators who asked for an account (migration 0015).
+
+### signup_request
+
+A request for a staff or operator account. No login exists until the owner approves it; an operator needs an hourly wage.
+
+| Column          | Type                       | Null     | Default            | Notes                                           |
+| --------------- | -------------------------- | -------- | ------------------ | ----------------------------------------------- |
+| `id`            | `integer`                  | NOT NULL | `generated always` | PK                                              |
+| `full_name`     | `text`                     | NOT NULL |                    |                                                 |
+| `phone`         | `text`                     | NOT NULL |                    |                                                 |
+| `role`          | `user_role`                | NOT NULL |                    | One of: owner, staff, operator, partner, farmer |
+| `status`        | `signup_status`            | NOT NULL | `'pending'`        | One of: pending, approved, rejected             |
+| `hourly_wage`   | `numeric(8,2)`             | null     |                    |                                                 |
+| `reviewed_by`   | `bigint`                   | null     |                    | FK → app_user.id                                |
+| `reviewed_at`   | `timestamp with time zone` | null     |                    |                                                 |
+| `reject_reason` | `text`                     | null     |                    |                                                 |
+| `user_id`       | `bigint`                   | null     |                    | FK → app_user.id; Unique                        |
+| `created_at`    | `timestamp with time zone` | NOT NULL | `now()`            |                                                 |
+
+**Rules**
+
+| Name                                | Kind  | Definition                                                                                                                       |
+| ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `signup_approval_creates_user`      | Check | `CHECK (((status = 'approved'::signup_status) = (user_id IS NOT NULL)))`                                                         |
+| `signup_operator_approval_has_wage` | Check | `CHECK (((status <> 'approved'::signup_status) OR (role <> 'operator'::user_role) OR (hourly_wage IS NOT NULL)))`                |
+| `signup_rejection_is_explained`     | Check | `CHECK (((status = 'rejected'::signup_status) = ((reject_reason IS NOT NULL) AND (length(TRIM(BOTH FROM reject_reason)) > 0))))` |
+| `signup_request_full_name_check`    | Check | `CHECK ((length(TRIM(BOTH FROM full_name)) > 0))`                                                                                |
+| `signup_request_hourly_wage_check`  | Check | `CHECK ((hourly_wage >= (0)::numeric))`                                                                                          |
+| `signup_request_phone_check`        | Check | `CHECK ((phone ~ '^[6-9][0-9]{9}$'::text))`                                                                                      |
+| `signup_request_role_check`         | Check | `CHECK ((role = ANY (ARRAY['staff'::user_role, 'operator'::user_role])))`                                                        |
+| `signup_review_names_reviewer`      | Check | `CHECK (((status = 'pending'::signup_status) = ((reviewed_by IS NULL) AND (reviewed_at IS NULL))))`                              |
+
+**Indexes**
+
+| Name                                   | Definition                                                             |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| `signup_request_one_pending_per_phone` | `UNIQUE USING btree (phone) WHERE (status = 'pending'::signup_status)` |
+| `signup_request_status_idx`            | `USING btree (status, created_at)`                                     |
+
+**Triggers**
+
+| Name                             | Fires                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `signup_request_review_is_final` | `BEFORE UPDATE ON signup_request FOR EACH ROW EXECUTE FUNCTION signup_request_review_is_final()` |
 
 ## Messages and system
 
@@ -1039,279 +1340,292 @@ A shareable link to a report.
 
 Views calculate values from the tables, so balances, stock and profit are never stored twice.
 
-| View                       | Purpose                                                                                                          | Columns                                                                                                                                                                                                                                                                                                                                       |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `booking_queue`            | Queue position per service: priority first, then the time the farmer first asked.                                | `booking_id`, `rental_service_id`, `queue_position`, `farmer_id`, `village_id`, `preferred_date`, `queued_at`, `queue_priority`, `queue_override_reason`                                                                                                                                                                                      |
-| `dues_by_village`          | Farmers who owe money, summed by village.                                                                        | `village_id`, `village_name`, `farmers_owing`, `amount_owed`                                                                                                                                                                                                                                                                                  |
-| `farmer_balance`           | Billed total minus payments for each farmer. Voided invoices are ignored.                                        | `farmer_id`, `full_name`, `phone`, `village_id`, `total_billed`, `total_paid`, `balance_due`, `oldest_due_on`                                                                                                                                                                                                                                 |
-| `job_card_billable`        | The quantity to bill for each confirmed job. Stuck time is taken off hourly jobs.                                | `job_card_id`, `booking_id`, `farmer_id`, `billing_unit`, `quoted_rate`, `meter_hours`, `downtime_hours`, `billable_quantity`                                                                                                                                                                                                                 |
-| `machine_diesel_check`     | Weekly diesel per machine against meter hours, to spot unusual consumption.                                      | `machine_id`, `code`, `week_starting`, `litres_filled`, `engine_hours_between_fills`, `litres_per_hour`                                                                                                                                                                                                                                       |
-| `machine_profit`           | Income, running costs, profit and meter hours for each machine.                                                  | `machine_id`, `code`, `income`, `diesel_cost`, `repair_cost`, `other_cost`, `profit`, `hours_worked`                                                                                                                                                                                                                                          |
-| `machine_service_budget`   | Engine hours left before service for each engine machine, counting hours already booked (migration 0003).        | `machine_id`, `code`, `service_interval_hours`, `hours_since_service`, `planned_hours`, `hours_left`                                                                                                                                                                                                                                          |
-| `machine_service_due`      | Which machines are due or overdue for service by engine hours.                                                   | `machine_id`, `code`, `machine_type`, `engine_hours`, `last_service_engine_hours`, `service_interval_hours`, `hours_since_service`, `hours_overdue`, `is_due`                                                                                                                                                                                 |
-| `operator_hours`           | Meter and clock hours per operator per day.                                                                      | `operator_id`, `work_date`, `meter_hours`, `clock_hours`                                                                                                                                                                                                                                                                                      |
-| `operator_job`             | One row per job on an operator's calendar, with farmer, field, machine and job card state, for the phone screen. | `operator_id`, `booking_id`, `starts_at`, `ends_at`, `farmer_id`, `farmer_name`, `farmer_phone`, `field_label`, `area_acres`, `village_name`, `village_name_hi`, `service_name`, `service_name_hi`, `billing_unit`, `machine_id`, `machine_code`, `machine_engine_hours`, `job_card_id`, `job_started_at`, `job_ended_at`, `job_confirmed_at` |
-| `spare_part_stock`         | Stock on hand for each part and whether it is below its reorder level.                                           | `spare_part_id`, `part_no`, `name`, `machine_type_id`, `on_hand`, `reorder_level`, `needs_reorder`                                                                                                                                                                                                                                            |
-| `tool_checkout_settlement` | Late days, late fee, damage charge, deposit refund and any shortfall for each tool loan.                         | `tool_checkout_id`, `tool_id`, `farmer_id`, `due_back_at`, `returned_at`, `is_overdue_now`, `late_days`, `late_fee`, `damage_charge`, `deposit_amount`, `refund_due`, `shortfall_to_khata`                                                                                                                                                    |
+| View                       | Purpose                                                                                                                                              | Columns                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `booking_queue`            | Queue position per service: priority first, then the time the farmer first asked.                                                                    | `booking_id`, `rental_service_id`, `queue_position`, `farmer_id`, `village_id`, `preferred_date`, `queued_at`, `queue_priority`, `queue_override_reason`                                                                                                                                                                                      |
+| `dues_by_village`          | Farmers who owe money, summed by village.                                                                                                            | `village_id`, `village_name`, `farmers_owing`, `amount_owed`                                                                                                                                                                                                                                                                                  |
+| `farmer_balance`           | Billed total minus payments for each farmer. Voided invoices are ignored.                                                                            | `farmer_id`, `full_name`, `phone`, `village_id`, `total_billed`, `total_paid`, `balance_due`, `oldest_due_on`                                                                                                                                                                                                                                 |
+| `job_card_billable`        | The quantity and amount to bill for each confirmed job. Stuck time is taken off hourly jobs; the amount is never below the booking's minimum charge. | `job_card_id`, `booking_id`, `farmer_id`, `billing_unit`, `quoted_rate`, `meter_hours`, `downtime_hours`, `billable_quantity`, `minimum_charge`, `minimum_charge_adjustment`, `billable_amount`                                                                                                                                               |
+| `machine_diesel_check`     | Weekly diesel per machine against meter hours, to spot unusual consumption.                                                                          | `machine_id`, `code`, `week_starting`, `litres_filled`, `engine_hours_between_fills`, `litres_per_hour`                                                                                                                                                                                                                                       |
+| `machine_profit`           | Income, running costs, profit and meter hours for each machine.                                                                                      | `machine_id`, `code`, `income`, `diesel_cost`, `repair_cost`, `other_cost`, `profit`, `hours_worked`                                                                                                                                                                                                                                          |
+| `machine_service_budget`   | Engine hours left before service for each engine machine, counting hours already booked (migration 0003).                                            | `machine_id`, `code`, `service_interval_hours`, `hours_since_service`, `planned_hours`, `hours_left`                                                                                                                                                                                                                                          |
+| `machine_service_due`      | Which machines are due or overdue for service by engine hours.                                                                                       | `machine_id`, `code`, `machine_type`, `engine_hours`, `last_service_engine_hours`, `service_interval_hours`, `hours_since_service`, `hours_overdue`, `is_due`                                                                                                                                                                                 |
+| `operator_hours`           | Meter and clock hours per operator per day.                                                                                                          | `operator_id`, `work_date`, `meter_hours`, `clock_hours`                                                                                                                                                                                                                                                                                      |
+| `operator_job`             | One row per job on an operator's calendar, with farmer, field, machine and job card state, for the phone screen.                                     | `operator_id`, `booking_id`, `starts_at`, `ends_at`, `farmer_id`, `farmer_name`, `farmer_phone`, `field_label`, `area_acres`, `village_name`, `village_name_hi`, `service_name`, `service_name_hi`, `billing_unit`, `machine_id`, `machine_code`, `machine_engine_hours`, `job_card_id`, `job_started_at`, `job_ended_at`, `job_confirmed_at` |
+| `partner_wallet`           | Per partner: what their machines earned, what was paid out, and the balance.                                                                         | `partner_id`, `earned`, `paid_out`, `balance`                                                                                                                                                                                                                                                                                                 |
+| `partner_wallet_line`      | Each valid bill line on a partner machine: split evenly between the machines on the job, times the partner share.                                    | `partner_id`, `invoice_line_id`, `invoice_no`, `issued_on`, `machine_id`, `machine_code`, `description`, `line_amount`, `machines`, `partner_share_percent`, `partner_amount`                                                                                                                                                                 |
+| `spare_part_stock`         | Stock on hand for each part and whether it is below its reorder level.                                                                               | `spare_part_id`, `part_no`, `name`, `machine_type_id`, `on_hand`, `reorder_level`, `needs_reorder`                                                                                                                                                                                                                                            |
+| `tool_checkout_settlement` | Late days, late fee, damage charge, deposit refund and any shortfall for each tool loan.                                                             | `tool_checkout_id`, `tool_id`, `farmer_id`, `due_back_at`, `returned_at`, `is_overdue_now`, `late_days`, `late_fee`, `damage_charge`, `deposit_amount`, `refund_due`, `shortfall_to_khata`                                                                                                                                                    |
 
 ## Enumerated types
 
 A column of an enumerated type accepts only the listed values. The same values are mirrored in `packages/shared/src/enums.ts`.
 
-| Type                  | Values                                                                         |
-| --------------------- | ------------------------------------------------------------------------------ |
-| `area_unit`           | `acre`, `bigha`                                                                |
-| `billing_unit`        | `hour`, `acre`, `day`                                                          |
-| `booking_status`      | `queued`, `scheduled`, `in_progress`, `completed`, `cancelled`                 |
-| `crop`                | `soybean`, `wheat`, `other`                                                    |
-| `expense_category`    | `loan_emi`, `insurance`, `salary`, `repair`, `other`                           |
-| `language_code`       | `hi`, `en`                                                                     |
-| `line_unit`           | `hour`, `acre`, `day`, `item`                                                  |
-| `machine_block_kind`  | `job`, `service`, `breakdown`                                                  |
-| `machine_status`      | `available`, `under_repair`, `retired`                                         |
-| `maintenance_kind`    | `scheduled_service`, `repair`, `breakdown`                                     |
-| `operator_block_kind` | `job`, `leave`                                                                 |
-| `outbox_channel`      | `sms`, `whatsapp`                                                              |
-| `outbox_status`       | `queued`, `sent`, `failed`                                                     |
-| `part_movement_kind`  | `purchase`, `used`, `adjustment`                                               |
-| `payment_method`      | `cash`, `upi`, `bank_transfer`                                                 |
-| `request_channel`     | `call`, `missed_call`, `whatsapp_voice`, `walk_in`, `group`, `system_followup` |
-| `request_status`      | `new`, `called_back`, `booked`, `declined`                                     |
-| `subsidy_status`      | `draft`, `submitted`, `approved`, `received`, `rejected`                       |
-| `tool_condition`      | `good`, `worn`, `damaged`, `lost`                                              |
-| `tool_kind`           | `battery_sprayer`, `water_pump`                                                |
-| `user_role`           | `owner`, `staff`, `operator`, `partner`                                        |
+| Type                   | Values                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| `area_unit`            | `acre`, `bigha`                                                                |
+| `billing_unit`         | `hour`, `acre`, `day`                                                          |
+| `booking_status`       | `queued`, `scheduled`, `in_progress`, `completed`, `cancelled`                 |
+| `crop`                 | `soybean`, `wheat`, `other`                                                    |
+| `equipment_condition`  | `new`, `good`, `fair`, `needs_repair`                                          |
+| `equipment_status`     | `pending`, `approved`, `rejected`                                              |
+| `expense_category`     | `loan_emi`, `insurance`, `salary`, `repair`, `other`                           |
+| `inspection_stage`     | `out`, `in`                                                                    |
+| `language_code`        | `hi`, `en`                                                                     |
+| `line_unit`            | `hour`, `acre`, `day`, `item`                                                  |
+| `machine_block_kind`   | `job`, `service`, `breakdown`                                                  |
+| `machine_status`       | `available`, `under_repair`, `retired`                                         |
+| `maintenance_kind`     | `scheduled_service`, `repair`, `breakdown`                                     |
+| `operator_block_kind`  | `job`, `leave`                                                                 |
+| `outbox_channel`       | `sms`, `whatsapp`                                                              |
+| `outbox_status`        | `queued`, `sent`, `failed`                                                     |
+| `part_movement_kind`   | `purchase`, `used`, `adjustment`                                               |
+| `payment_claim_status` | `pending`, `accepted`, `rejected`                                              |
+| `payment_method`       | `cash`, `upi`, `bank_transfer`                                                 |
+| `request_channel`      | `call`, `missed_call`, `whatsapp_voice`, `walk_in`, `group`, `system_followup` |
+| `request_status`       | `new`, `called_back`, `booked`, `declined`                                     |
+| `signup_status`        | `pending`, `approved`, `rejected`                                              |
+| `subsidy_status`       | `draft`, `submitted`, `approved`, `received`, `rejected`                       |
+| `tool_check_item`      | `body`, `blade_nozzle`, `tank_hose`, `accessories`, `clean`                    |
+| `tool_condition`       | `good`, `worn`, `damaged`, `lost`                                              |
+| `tool_kind`            | `battery_sprayer`, `water_pump`                                                |
+| `user_role`            | `owner`, `staff`, `operator`, `partner`, `farmer`                              |
 
 ## Functions
 
 Rules that a plain constraint cannot express live in functions and triggers, so no application code can bypass them. Triggers are listed under the table they guard.
 
-| Function                                    | Arguments                                                                                       | Returns            |
-| ------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------------------ |
-| `advance_engine_hours_from_job_card`        |                                                                                                 | `trigger`          |
-| `cash_dist`                                 | `money, money`                                                                                  | `money`            |
-| `check_machine_service_budget`              |                                                                                                 | `trigger`          |
-| `check_scheduled_service`                   |                                                                                                 | `trigger`          |
-| `date_dist`                                 | `date, date`                                                                                    | `integer`          |
-| `float4_dist`                               | `real, real`                                                                                    | `real`             |
-| `float8_dist`                               | `double precision, double precision`                                                            | `double precision` |
-| `gbt_bit_compress`                          | `internal`                                                                                      | `internal`         |
-| `gbt_bit_consistent`                        | `internal, bit, smallint, oid, internal`                                                        | `boolean`          |
-| `gbt_bit_penalty`                           | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_bit_picksplit`                         | `internal, internal`                                                                            | `internal`         |
-| `gbt_bit_same`                              | `gbtreekey_var, gbtreekey_var, internal`                                                        | `internal`         |
-| `gbt_bit_union`                             | `internal, internal`                                                                            | `gbtreekey_var`    |
-| `gbt_bool_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_bool_consistent`                       | `internal, boolean, smallint, oid, internal`                                                    | `boolean`          |
-| `gbt_bool_fetch`                            | `internal`                                                                                      | `internal`         |
-| `gbt_bool_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_bool_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_bool_same`                             | `gbtreekey2, gbtreekey2, internal`                                                              | `internal`         |
-| `gbt_bool_union`                            | `internal, internal`                                                                            | `gbtreekey2`       |
-| `gbt_bpchar_compress`                       | `internal`                                                                                      | `internal`         |
-| `gbt_bpchar_consistent`                     | `internal, character, smallint, oid, internal`                                                  | `boolean`          |
-| `gbt_bytea_compress`                        | `internal`                                                                                      | `internal`         |
-| `gbt_bytea_consistent`                      | `internal, bytea, smallint, oid, internal`                                                      | `boolean`          |
-| `gbt_bytea_penalty`                         | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_bytea_picksplit`                       | `internal, internal`                                                                            | `internal`         |
-| `gbt_bytea_same`                            | `gbtreekey_var, gbtreekey_var, internal`                                                        | `internal`         |
-| `gbt_bytea_union`                           | `internal, internal`                                                                            | `gbtreekey_var`    |
-| `gbt_cash_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_cash_consistent`                       | `internal, money, smallint, oid, internal`                                                      | `boolean`          |
-| `gbt_cash_distance`                         | `internal, money, smallint, oid, internal`                                                      | `double precision` |
-| `gbt_cash_fetch`                            | `internal`                                                                                      | `internal`         |
-| `gbt_cash_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_cash_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_cash_same`                             | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`         |
-| `gbt_cash_union`                            | `internal, internal`                                                                            | `gbtreekey16`      |
-| `gbt_date_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_date_consistent`                       | `internal, date, smallint, oid, internal`                                                       | `boolean`          |
-| `gbt_date_distance`                         | `internal, date, smallint, oid, internal`                                                       | `double precision` |
-| `gbt_date_fetch`                            | `internal`                                                                                      | `internal`         |
-| `gbt_date_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_date_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_date_same`                             | `gbtreekey8, gbtreekey8, internal`                                                              | `internal`         |
-| `gbt_date_union`                            | `internal, internal`                                                                            | `gbtreekey8`       |
-| `gbt_decompress`                            | `internal`                                                                                      | `internal`         |
-| `gbt_enum_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_enum_consistent`                       | `internal, anyenum, smallint, oid, internal`                                                    | `boolean`          |
-| `gbt_enum_fetch`                            | `internal`                                                                                      | `internal`         |
-| `gbt_enum_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_enum_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_enum_same`                             | `gbtreekey8, gbtreekey8, internal`                                                              | `internal`         |
-| `gbt_enum_union`                            | `internal, internal`                                                                            | `gbtreekey8`       |
-| `gbt_float4_compress`                       | `internal`                                                                                      | `internal`         |
-| `gbt_float4_consistent`                     | `internal, real, smallint, oid, internal`                                                       | `boolean`          |
-| `gbt_float4_distance`                       | `internal, real, smallint, oid, internal`                                                       | `double precision` |
-| `gbt_float4_fetch`                          | `internal`                                                                                      | `internal`         |
-| `gbt_float4_penalty`                        | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_float4_picksplit`                      | `internal, internal`                                                                            | `internal`         |
-| `gbt_float4_same`                           | `gbtreekey8, gbtreekey8, internal`                                                              | `internal`         |
-| `gbt_float4_union`                          | `internal, internal`                                                                            | `gbtreekey8`       |
-| `gbt_float8_compress`                       | `internal`                                                                                      | `internal`         |
-| `gbt_float8_consistent`                     | `internal, double precision, smallint, oid, internal`                                           | `boolean`          |
-| `gbt_float8_distance`                       | `internal, double precision, smallint, oid, internal`                                           | `double precision` |
-| `gbt_float8_fetch`                          | `internal`                                                                                      | `internal`         |
-| `gbt_float8_penalty`                        | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_float8_picksplit`                      | `internal, internal`                                                                            | `internal`         |
-| `gbt_float8_same`                           | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`         |
-| `gbt_float8_union`                          | `internal, internal`                                                                            | `gbtreekey16`      |
-| `gbt_inet_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_inet_consistent`                       | `internal, inet, smallint, oid, internal`                                                       | `boolean`          |
-| `gbt_inet_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_inet_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_inet_same`                             | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`         |
-| `gbt_inet_union`                            | `internal, internal`                                                                            | `gbtreekey16`      |
-| `gbt_int2_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_int2_consistent`                       | `internal, smallint, smallint, oid, internal`                                                   | `boolean`          |
-| `gbt_int2_distance`                         | `internal, smallint, smallint, oid, internal`                                                   | `double precision` |
-| `gbt_int2_fetch`                            | `internal`                                                                                      | `internal`         |
-| `gbt_int2_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_int2_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_int2_same`                             | `gbtreekey4, gbtreekey4, internal`                                                              | `internal`         |
-| `gbt_int2_union`                            | `internal, internal`                                                                            | `gbtreekey4`       |
-| `gbt_int4_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_int4_consistent`                       | `internal, integer, smallint, oid, internal`                                                    | `boolean`          |
-| `gbt_int4_distance`                         | `internal, integer, smallint, oid, internal`                                                    | `double precision` |
-| `gbt_int4_fetch`                            | `internal`                                                                                      | `internal`         |
-| `gbt_int4_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_int4_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_int4_same`                             | `gbtreekey8, gbtreekey8, internal`                                                              | `internal`         |
-| `gbt_int4_union`                            | `internal, internal`                                                                            | `gbtreekey8`       |
-| `gbt_int8_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_int8_consistent`                       | `internal, bigint, smallint, oid, internal`                                                     | `boolean`          |
-| `gbt_int8_distance`                         | `internal, bigint, smallint, oid, internal`                                                     | `double precision` |
-| `gbt_int8_fetch`                            | `internal`                                                                                      | `internal`         |
-| `gbt_int8_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_int8_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_int8_same`                             | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`         |
-| `gbt_int8_union`                            | `internal, internal`                                                                            | `gbtreekey16`      |
-| `gbt_intv_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_intv_consistent`                       | `internal, interval, smallint, oid, internal`                                                   | `boolean`          |
-| `gbt_intv_decompress`                       | `internal`                                                                                      | `internal`         |
-| `gbt_intv_distance`                         | `internal, interval, smallint, oid, internal`                                                   | `double precision` |
-| `gbt_intv_fetch`                            | `internal`                                                                                      | `internal`         |
-| `gbt_intv_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_intv_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_intv_same`                             | `gbtreekey32, gbtreekey32, internal`                                                            | `internal`         |
-| `gbt_intv_union`                            | `internal, internal`                                                                            | `gbtreekey32`      |
-| `gbt_macad8_compress`                       | `internal`                                                                                      | `internal`         |
-| `gbt_macad8_consistent`                     | `internal, macaddr8, smallint, oid, internal`                                                   | `boolean`          |
-| `gbt_macad8_fetch`                          | `internal`                                                                                      | `internal`         |
-| `gbt_macad8_penalty`                        | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_macad8_picksplit`                      | `internal, internal`                                                                            | `internal`         |
-| `gbt_macad8_same`                           | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`         |
-| `gbt_macad8_union`                          | `internal, internal`                                                                            | `gbtreekey16`      |
-| `gbt_macad_compress`                        | `internal`                                                                                      | `internal`         |
-| `gbt_macad_consistent`                      | `internal, macaddr, smallint, oid, internal`                                                    | `boolean`          |
-| `gbt_macad_fetch`                           | `internal`                                                                                      | `internal`         |
-| `gbt_macad_penalty`                         | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_macad_picksplit`                       | `internal, internal`                                                                            | `internal`         |
-| `gbt_macad_same`                            | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`         |
-| `gbt_macad_union`                           | `internal, internal`                                                                            | `gbtreekey16`      |
-| `gbt_numeric_compress`                      | `internal`                                                                                      | `internal`         |
-| `gbt_numeric_consistent`                    | `internal, numeric, smallint, oid, internal`                                                    | `boolean`          |
-| `gbt_numeric_penalty`                       | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_numeric_picksplit`                     | `internal, internal`                                                                            | `internal`         |
-| `gbt_numeric_same`                          | `gbtreekey_var, gbtreekey_var, internal`                                                        | `internal`         |
-| `gbt_numeric_union`                         | `internal, internal`                                                                            | `gbtreekey_var`    |
-| `gbt_oid_compress`                          | `internal`                                                                                      | `internal`         |
-| `gbt_oid_consistent`                        | `internal, oid, smallint, oid, internal`                                                        | `boolean`          |
-| `gbt_oid_distance`                          | `internal, oid, smallint, oid, internal`                                                        | `double precision` |
-| `gbt_oid_fetch`                             | `internal`                                                                                      | `internal`         |
-| `gbt_oid_penalty`                           | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_oid_picksplit`                         | `internal, internal`                                                                            | `internal`         |
-| `gbt_oid_same`                              | `gbtreekey8, gbtreekey8, internal`                                                              | `internal`         |
-| `gbt_oid_union`                             | `internal, internal`                                                                            | `gbtreekey8`       |
-| `gbt_text_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_text_consistent`                       | `internal, text, smallint, oid, internal`                                                       | `boolean`          |
-| `gbt_text_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_text_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_text_same`                             | `gbtreekey_var, gbtreekey_var, internal`                                                        | `internal`         |
-| `gbt_text_union`                            | `internal, internal`                                                                            | `gbtreekey_var`    |
-| `gbt_time_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_time_consistent`                       | `internal, time without time zone, smallint, oid, internal`                                     | `boolean`          |
-| `gbt_time_distance`                         | `internal, time without time zone, smallint, oid, internal`                                     | `double precision` |
-| `gbt_time_fetch`                            | `internal`                                                                                      | `internal`         |
-| `gbt_time_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_time_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_time_same`                             | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`         |
-| `gbt_time_union`                            | `internal, internal`                                                                            | `gbtreekey16`      |
-| `gbt_timetz_compress`                       | `internal`                                                                                      | `internal`         |
-| `gbt_timetz_consistent`                     | `internal, time with time zone, smallint, oid, internal`                                        | `boolean`          |
-| `gbt_ts_compress`                           | `internal`                                                                                      | `internal`         |
-| `gbt_ts_consistent`                         | `internal, timestamp without time zone, smallint, oid, internal`                                | `boolean`          |
-| `gbt_ts_distance`                           | `internal, timestamp without time zone, smallint, oid, internal`                                | `double precision` |
-| `gbt_ts_fetch`                              | `internal`                                                                                      | `internal`         |
-| `gbt_ts_penalty`                            | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_ts_picksplit`                          | `internal, internal`                                                                            | `internal`         |
-| `gbt_ts_same`                               | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`         |
-| `gbt_ts_union`                              | `internal, internal`                                                                            | `gbtreekey16`      |
-| `gbt_tstz_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_tstz_consistent`                       | `internal, timestamp with time zone, smallint, oid, internal`                                   | `boolean`          |
-| `gbt_tstz_distance`                         | `internal, timestamp with time zone, smallint, oid, internal`                                   | `double precision` |
-| `gbt_uuid_compress`                         | `internal`                                                                                      | `internal`         |
-| `gbt_uuid_consistent`                       | `internal, uuid, smallint, oid, internal`                                                       | `boolean`          |
-| `gbt_uuid_fetch`                            | `internal`                                                                                      | `internal`         |
-| `gbt_uuid_penalty`                          | `internal, internal, internal`                                                                  | `internal`         |
-| `gbt_uuid_picksplit`                        | `internal, internal`                                                                            | `internal`         |
-| `gbt_uuid_same`                             | `gbtreekey32, gbtreekey32, internal`                                                            | `internal`         |
-| `gbt_uuid_union`                            | `internal, internal`                                                                            | `gbtreekey32`      |
-| `gbt_var_decompress`                        | `internal`                                                                                      | `internal`         |
-| `gbt_var_fetch`                             | `internal`                                                                                      | `internal`         |
-| `gbtreekey16_in`                            | `cstring`                                                                                       | `gbtreekey16`      |
-| `gbtreekey16_out`                           | `gbtreekey16`                                                                                   | `cstring`          |
-| `gbtreekey2_in`                             | `cstring`                                                                                       | `gbtreekey2`       |
-| `gbtreekey2_out`                            | `gbtreekey2`                                                                                    | `cstring`          |
-| `gbtreekey32_in`                            | `cstring`                                                                                       | `gbtreekey32`      |
-| `gbtreekey32_out`                           | `gbtreekey32`                                                                                   | `cstring`          |
-| `gbtreekey4_in`                             | `cstring`                                                                                       | `gbtreekey4`       |
-| `gbtreekey4_out`                            | `gbtreekey4`                                                                                    | `cstring`          |
-| `gbtreekey8_in`                             | `cstring`                                                                                       | `gbtreekey8`       |
-| `gbtreekey8_out`                            | `gbtreekey8`                                                                                    | `cstring`          |
-| `gbtreekey_var_in`                          | `cstring`                                                                                       | `gbtreekey_var`    |
-| `gbtreekey_var_out`                         | `gbtreekey_var`                                                                                 | `cstring`          |
-| `gin_extract_query_trgm`                    | `text, internal, smallint, internal, internal, internal, internal`                              | `internal`         |
-| `gin_extract_value_trgm`                    | `text, internal`                                                                                | `internal`         |
-| `gin_trgm_consistent`                       | `internal, smallint, text, integer, internal, internal, internal, internal`                     | `boolean`          |
-| `gin_trgm_triconsistent`                    | `internal, smallint, text, integer, internal, internal, internal`                               | `"char"`           |
-| `gtrgm_compress`                            | `internal`                                                                                      | `internal`         |
-| `gtrgm_consistent`                          | `internal, text, smallint, oid, internal`                                                       | `boolean`          |
-| `gtrgm_decompress`                          | `internal`                                                                                      | `internal`         |
-| `gtrgm_distance`                            | `internal, text, smallint, oid, internal`                                                       | `double precision` |
-| `gtrgm_in`                                  | `cstring`                                                                                       | `gtrgm`            |
-| `gtrgm_options`                             | `internal`                                                                                      | `void`             |
-| `gtrgm_out`                                 | `gtrgm`                                                                                         | `cstring`          |
-| `gtrgm_penalty`                             | `internal, internal, internal`                                                                  | `internal`         |
-| `gtrgm_picksplit`                           | `internal, internal`                                                                            | `internal`         |
-| `gtrgm_same`                                | `gtrgm, gtrgm, internal`                                                                        | `internal`         |
-| `gtrgm_union`                               | `internal, internal`                                                                            | `gtrgm`            |
-| `int2_dist`                                 | `smallint, smallint`                                                                            | `smallint`         |
-| `int4_dist`                                 | `integer, integer`                                                                              | `integer`          |
-| `int8_dist`                                 | `bigint, bigint`                                                                                | `bigint`           |
-| `interval_dist`                             | `interval, interval`                                                                            | `interval`         |
-| `machine_planned_engine_hours`              | `p_machine_id integer, p_exclude_block_id bigint`                                               | `numeric`          |
-| `oid_dist`                                  | `oid, oid`                                                                                      | `oid`              |
-| `refuse_delete_of_counted_job_card`         |                                                                                                 | `trigger`          |
-| `release_calendar_of_cancelled_booking`     |                                                                                                 | `trigger`          |
-| `reset_service_hours_from_maintenance`      |                                                                                                 | `trigger`          |
-| `schedule_work_hours`                       | `starts_at timestamp with time zone, ends_at timestamp with time zone, travel_minutes smallint` | `numeric`          |
-| `set_limit`                                 | `real`                                                                                          | `real`             |
-| `show_limit`                                |                                                                                                 | `real`             |
-| `show_trgm`                                 | `text`                                                                                          | `text[]`           |
-| `similarity`                                | `text, text`                                                                                    | `real`             |
-| `similarity_dist`                           | `text, text`                                                                                    | `real`             |
-| `similarity_op`                             | `text, text`                                                                                    | `boolean`          |
-| `strict_word_similarity`                    | `text, text`                                                                                    | `real`             |
-| `strict_word_similarity_commutator_op`      | `text, text`                                                                                    | `boolean`          |
-| `strict_word_similarity_dist_commutator_op` | `text, text`                                                                                    | `real`             |
-| `strict_word_similarity_dist_op`            | `text, text`                                                                                    | `real`             |
-| `strict_word_similarity_op`                 | `text, text`                                                                                    | `boolean`          |
-| `time_dist`                                 | `time without time zone, time without time zone`                                                | `interval`         |
-| `ts_dist`                                   | `timestamp without time zone, timestamp without time zone`                                      | `interval`         |
-| `tstz_dist`                                 | `timestamp with time zone, timestamp with time zone`                                            | `interval`         |
-| `word_similarity`                           | `text, text`                                                                                    | `real`             |
-| `word_similarity_commutator_op`             | `text, text`                                                                                    | `boolean`          |
-| `word_similarity_dist_commutator_op`        | `text, text`                                                                                    | `real`             |
-| `word_similarity_dist_op`                   | `text, text`                                                                                    | `real`             |
-| `word_similarity_op`                        | `text, text`                                                                                    | `boolean`          |
+| Function                                    | Arguments                                                                                       | Returns                                                                                                                                                                                        |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `advance_engine_hours_from_job_card`        |                                                                                                 | `trigger`                                                                                                                                                                                      |
+| `cash_dist`                                 | `money, money`                                                                                  | `money`                                                                                                                                                                                        |
+| `check_machine_interval_needs_engine`       |                                                                                                 | `trigger`                                                                                                                                                                                      |
+| `check_machine_service_budget`              |                                                                                                 | `trigger`                                                                                                                                                                                      |
+| `check_partner_equipment`                   |                                                                                                 | `trigger`                                                                                                                                                                                      |
+| `check_scheduled_service`                   |                                                                                                 | `trigger`                                                                                                                                                                                      |
+| `copy_minimum_charge_to_booking`            |                                                                                                 | `trigger`                                                                                                                                                                                      |
+| `date_dist`                                 | `date, date`                                                                                    | `integer`                                                                                                                                                                                      |
+| `float4_dist`                               | `real, real`                                                                                    | `real`                                                                                                                                                                                         |
+| `float8_dist`                               | `double precision, double precision`                                                            | `double precision`                                                                                                                                                                             |
+| `gbt_bit_compress`                          | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_bit_consistent`                        | `internal, bit, smallint, oid, internal`                                                        | `boolean`                                                                                                                                                                                      |
+| `gbt_bit_penalty`                           | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_bit_picksplit`                         | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_bit_same`                              | `gbtreekey_var, gbtreekey_var, internal`                                                        | `internal`                                                                                                                                                                                     |
+| `gbt_bit_union`                             | `internal, internal`                                                                            | `gbtreekey_var`                                                                                                                                                                                |
+| `gbt_bool_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_bool_consistent`                       | `internal, boolean, smallint, oid, internal`                                                    | `boolean`                                                                                                                                                                                      |
+| `gbt_bool_fetch`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_bool_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_bool_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_bool_same`                             | `gbtreekey2, gbtreekey2, internal`                                                              | `internal`                                                                                                                                                                                     |
+| `gbt_bool_union`                            | `internal, internal`                                                                            | `gbtreekey2`                                                                                                                                                                                   |
+| `gbt_bpchar_compress`                       | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_bpchar_consistent`                     | `internal, character, smallint, oid, internal`                                                  | `boolean`                                                                                                                                                                                      |
+| `gbt_bytea_compress`                        | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_bytea_consistent`                      | `internal, bytea, smallint, oid, internal`                                                      | `boolean`                                                                                                                                                                                      |
+| `gbt_bytea_penalty`                         | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_bytea_picksplit`                       | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_bytea_same`                            | `gbtreekey_var, gbtreekey_var, internal`                                                        | `internal`                                                                                                                                                                                     |
+| `gbt_bytea_union`                           | `internal, internal`                                                                            | `gbtreekey_var`                                                                                                                                                                                |
+| `gbt_cash_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_cash_consistent`                       | `internal, money, smallint, oid, internal`                                                      | `boolean`                                                                                                                                                                                      |
+| `gbt_cash_distance`                         | `internal, money, smallint, oid, internal`                                                      | `double precision`                                                                                                                                                                             |
+| `gbt_cash_fetch`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_cash_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_cash_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_cash_same`                             | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_cash_union`                            | `internal, internal`                                                                            | `gbtreekey16`                                                                                                                                                                                  |
+| `gbt_date_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_date_consistent`                       | `internal, date, smallint, oid, internal`                                                       | `boolean`                                                                                                                                                                                      |
+| `gbt_date_distance`                         | `internal, date, smallint, oid, internal`                                                       | `double precision`                                                                                                                                                                             |
+| `gbt_date_fetch`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_date_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_date_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_date_same`                             | `gbtreekey8, gbtreekey8, internal`                                                              | `internal`                                                                                                                                                                                     |
+| `gbt_date_union`                            | `internal, internal`                                                                            | `gbtreekey8`                                                                                                                                                                                   |
+| `gbt_decompress`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_enum_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_enum_consistent`                       | `internal, anyenum, smallint, oid, internal`                                                    | `boolean`                                                                                                                                                                                      |
+| `gbt_enum_fetch`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_enum_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_enum_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_enum_same`                             | `gbtreekey8, gbtreekey8, internal`                                                              | `internal`                                                                                                                                                                                     |
+| `gbt_enum_union`                            | `internal, internal`                                                                            | `gbtreekey8`                                                                                                                                                                                   |
+| `gbt_float4_compress`                       | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_float4_consistent`                     | `internal, real, smallint, oid, internal`                                                       | `boolean`                                                                                                                                                                                      |
+| `gbt_float4_distance`                       | `internal, real, smallint, oid, internal`                                                       | `double precision`                                                                                                                                                                             |
+| `gbt_float4_fetch`                          | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_float4_penalty`                        | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_float4_picksplit`                      | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_float4_same`                           | `gbtreekey8, gbtreekey8, internal`                                                              | `internal`                                                                                                                                                                                     |
+| `gbt_float4_union`                          | `internal, internal`                                                                            | `gbtreekey8`                                                                                                                                                                                   |
+| `gbt_float8_compress`                       | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_float8_consistent`                     | `internal, double precision, smallint, oid, internal`                                           | `boolean`                                                                                                                                                                                      |
+| `gbt_float8_distance`                       | `internal, double precision, smallint, oid, internal`                                           | `double precision`                                                                                                                                                                             |
+| `gbt_float8_fetch`                          | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_float8_penalty`                        | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_float8_picksplit`                      | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_float8_same`                           | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_float8_union`                          | `internal, internal`                                                                            | `gbtreekey16`                                                                                                                                                                                  |
+| `gbt_inet_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_inet_consistent`                       | `internal, inet, smallint, oid, internal`                                                       | `boolean`                                                                                                                                                                                      |
+| `gbt_inet_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_inet_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_inet_same`                             | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_inet_union`                            | `internal, internal`                                                                            | `gbtreekey16`                                                                                                                                                                                  |
+| `gbt_int2_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_int2_consistent`                       | `internal, smallint, smallint, oid, internal`                                                   | `boolean`                                                                                                                                                                                      |
+| `gbt_int2_distance`                         | `internal, smallint, smallint, oid, internal`                                                   | `double precision`                                                                                                                                                                             |
+| `gbt_int2_fetch`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_int2_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_int2_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_int2_same`                             | `gbtreekey4, gbtreekey4, internal`                                                              | `internal`                                                                                                                                                                                     |
+| `gbt_int2_union`                            | `internal, internal`                                                                            | `gbtreekey4`                                                                                                                                                                                   |
+| `gbt_int4_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_int4_consistent`                       | `internal, integer, smallint, oid, internal`                                                    | `boolean`                                                                                                                                                                                      |
+| `gbt_int4_distance`                         | `internal, integer, smallint, oid, internal`                                                    | `double precision`                                                                                                                                                                             |
+| `gbt_int4_fetch`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_int4_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_int4_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_int4_same`                             | `gbtreekey8, gbtreekey8, internal`                                                              | `internal`                                                                                                                                                                                     |
+| `gbt_int4_union`                            | `internal, internal`                                                                            | `gbtreekey8`                                                                                                                                                                                   |
+| `gbt_int8_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_int8_consistent`                       | `internal, bigint, smallint, oid, internal`                                                     | `boolean`                                                                                                                                                                                      |
+| `gbt_int8_distance`                         | `internal, bigint, smallint, oid, internal`                                                     | `double precision`                                                                                                                                                                             |
+| `gbt_int8_fetch`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_int8_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_int8_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_int8_same`                             | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_int8_union`                            | `internal, internal`                                                                            | `gbtreekey16`                                                                                                                                                                                  |
+| `gbt_intv_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_intv_consistent`                       | `internal, interval, smallint, oid, internal`                                                   | `boolean`                                                                                                                                                                                      |
+| `gbt_intv_decompress`                       | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_intv_distance`                         | `internal, interval, smallint, oid, internal`                                                   | `double precision`                                                                                                                                                                             |
+| `gbt_intv_fetch`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_intv_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_intv_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_intv_same`                             | `gbtreekey32, gbtreekey32, internal`                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_intv_union`                            | `internal, internal`                                                                            | `gbtreekey32`                                                                                                                                                                                  |
+| `gbt_macad8_compress`                       | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_macad8_consistent`                     | `internal, macaddr8, smallint, oid, internal`                                                   | `boolean`                                                                                                                                                                                      |
+| `gbt_macad8_fetch`                          | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_macad8_penalty`                        | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_macad8_picksplit`                      | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_macad8_same`                           | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_macad8_union`                          | `internal, internal`                                                                            | `gbtreekey16`                                                                                                                                                                                  |
+| `gbt_macad_compress`                        | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_macad_consistent`                      | `internal, macaddr, smallint, oid, internal`                                                    | `boolean`                                                                                                                                                                                      |
+| `gbt_macad_fetch`                           | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_macad_penalty`                         | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_macad_picksplit`                       | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_macad_same`                            | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_macad_union`                           | `internal, internal`                                                                            | `gbtreekey16`                                                                                                                                                                                  |
+| `gbt_numeric_compress`                      | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_numeric_consistent`                    | `internal, numeric, smallint, oid, internal`                                                    | `boolean`                                                                                                                                                                                      |
+| `gbt_numeric_penalty`                       | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_numeric_picksplit`                     | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_numeric_same`                          | `gbtreekey_var, gbtreekey_var, internal`                                                        | `internal`                                                                                                                                                                                     |
+| `gbt_numeric_union`                         | `internal, internal`                                                                            | `gbtreekey_var`                                                                                                                                                                                |
+| `gbt_oid_compress`                          | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_oid_consistent`                        | `internal, oid, smallint, oid, internal`                                                        | `boolean`                                                                                                                                                                                      |
+| `gbt_oid_distance`                          | `internal, oid, smallint, oid, internal`                                                        | `double precision`                                                                                                                                                                             |
+| `gbt_oid_fetch`                             | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_oid_penalty`                           | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_oid_picksplit`                         | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_oid_same`                              | `gbtreekey8, gbtreekey8, internal`                                                              | `internal`                                                                                                                                                                                     |
+| `gbt_oid_union`                             | `internal, internal`                                                                            | `gbtreekey8`                                                                                                                                                                                   |
+| `gbt_text_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_text_consistent`                       | `internal, text, smallint, oid, internal`                                                       | `boolean`                                                                                                                                                                                      |
+| `gbt_text_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_text_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_text_same`                             | `gbtreekey_var, gbtreekey_var, internal`                                                        | `internal`                                                                                                                                                                                     |
+| `gbt_text_union`                            | `internal, internal`                                                                            | `gbtreekey_var`                                                                                                                                                                                |
+| `gbt_time_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_time_consistent`                       | `internal, time without time zone, smallint, oid, internal`                                     | `boolean`                                                                                                                                                                                      |
+| `gbt_time_distance`                         | `internal, time without time zone, smallint, oid, internal`                                     | `double precision`                                                                                                                                                                             |
+| `gbt_time_fetch`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_time_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_time_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_time_same`                             | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_time_union`                            | `internal, internal`                                                                            | `gbtreekey16`                                                                                                                                                                                  |
+| `gbt_timetz_compress`                       | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_timetz_consistent`                     | `internal, time with time zone, smallint, oid, internal`                                        | `boolean`                                                                                                                                                                                      |
+| `gbt_ts_compress`                           | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_ts_consistent`                         | `internal, timestamp without time zone, smallint, oid, internal`                                | `boolean`                                                                                                                                                                                      |
+| `gbt_ts_distance`                           | `internal, timestamp without time zone, smallint, oid, internal`                                | `double precision`                                                                                                                                                                             |
+| `gbt_ts_fetch`                              | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_ts_penalty`                            | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_ts_picksplit`                          | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_ts_same`                               | `gbtreekey16, gbtreekey16, internal`                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_ts_union`                              | `internal, internal`                                                                            | `gbtreekey16`                                                                                                                                                                                  |
+| `gbt_tstz_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_tstz_consistent`                       | `internal, timestamp with time zone, smallint, oid, internal`                                   | `boolean`                                                                                                                                                                                      |
+| `gbt_tstz_distance`                         | `internal, timestamp with time zone, smallint, oid, internal`                                   | `double precision`                                                                                                                                                                             |
+| `gbt_uuid_compress`                         | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_uuid_consistent`                       | `internal, uuid, smallint, oid, internal`                                                       | `boolean`                                                                                                                                                                                      |
+| `gbt_uuid_fetch`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_uuid_penalty`                          | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gbt_uuid_picksplit`                        | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_uuid_same`                             | `gbtreekey32, gbtreekey32, internal`                                                            | `internal`                                                                                                                                                                                     |
+| `gbt_uuid_union`                            | `internal, internal`                                                                            | `gbtreekey32`                                                                                                                                                                                  |
+| `gbt_var_decompress`                        | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbt_var_fetch`                             | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gbtreekey16_in`                            | `cstring`                                                                                       | `gbtreekey16`                                                                                                                                                                                  |
+| `gbtreekey16_out`                           | `gbtreekey16`                                                                                   | `cstring`                                                                                                                                                                                      |
+| `gbtreekey2_in`                             | `cstring`                                                                                       | `gbtreekey2`                                                                                                                                                                                   |
+| `gbtreekey2_out`                            | `gbtreekey2`                                                                                    | `cstring`                                                                                                                                                                                      |
+| `gbtreekey32_in`                            | `cstring`                                                                                       | `gbtreekey32`                                                                                                                                                                                  |
+| `gbtreekey32_out`                           | `gbtreekey32`                                                                                   | `cstring`                                                                                                                                                                                      |
+| `gbtreekey4_in`                             | `cstring`                                                                                       | `gbtreekey4`                                                                                                                                                                                   |
+| `gbtreekey4_out`                            | `gbtreekey4`                                                                                    | `cstring`                                                                                                                                                                                      |
+| `gbtreekey8_in`                             | `cstring`                                                                                       | `gbtreekey8`                                                                                                                                                                                   |
+| `gbtreekey8_out`                            | `gbtreekey8`                                                                                    | `cstring`                                                                                                                                                                                      |
+| `gbtreekey_var_in`                          | `cstring`                                                                                       | `gbtreekey_var`                                                                                                                                                                                |
+| `gbtreekey_var_out`                         | `gbtreekey_var`                                                                                 | `cstring`                                                                                                                                                                                      |
+| `gin_extract_query_trgm`                    | `text, internal, smallint, internal, internal, internal, internal`                              | `internal`                                                                                                                                                                                     |
+| `gin_extract_value_trgm`                    | `text, internal`                                                                                | `internal`                                                                                                                                                                                     |
+| `gin_trgm_consistent`                       | `internal, smallint, text, integer, internal, internal, internal, internal`                     | `boolean`                                                                                                                                                                                      |
+| `gin_trgm_triconsistent`                    | `internal, smallint, text, integer, internal, internal, internal`                               | `"char"`                                                                                                                                                                                       |
+| `gtrgm_compress`                            | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gtrgm_consistent`                          | `internal, text, smallint, oid, internal`                                                       | `boolean`                                                                                                                                                                                      |
+| `gtrgm_decompress`                          | `internal`                                                                                      | `internal`                                                                                                                                                                                     |
+| `gtrgm_distance`                            | `internal, text, smallint, oid, internal`                                                       | `double precision`                                                                                                                                                                             |
+| `gtrgm_in`                                  | `cstring`                                                                                       | `gtrgm`                                                                                                                                                                                        |
+| `gtrgm_options`                             | `internal`                                                                                      | `void`                                                                                                                                                                                         |
+| `gtrgm_out`                                 | `gtrgm`                                                                                         | `cstring`                                                                                                                                                                                      |
+| `gtrgm_penalty`                             | `internal, internal, internal`                                                                  | `internal`                                                                                                                                                                                     |
+| `gtrgm_picksplit`                           | `internal, internal`                                                                            | `internal`                                                                                                                                                                                     |
+| `gtrgm_same`                                | `gtrgm, gtrgm, internal`                                                                        | `internal`                                                                                                                                                                                     |
+| `gtrgm_union`                               | `internal, internal`                                                                            | `gtrgm`                                                                                                                                                                                        |
+| `int2_dist`                                 | `smallint, smallint`                                                                            | `smallint`                                                                                                                                                                                     |
+| `int4_dist`                                 | `integer, integer`                                                                              | `integer`                                                                                                                                                                                      |
+| `int8_dist`                                 | `bigint, bigint`                                                                                | `bigint`                                                                                                                                                                                       |
+| `interval_dist`                             | `interval, interval`                                                                            | `interval`                                                                                                                                                                                     |
+| `machine_planned_engine_hours`              | `p_machine_id integer, p_exclude_block_id bigint`                                               | `numeric`                                                                                                                                                                                      |
+| `machine_profit_between`                    | `from_on date, until_on date`                                                                   | `TABLE(machine_id integer, code text, income numeric, diesel_cost numeric, repair_cost numeric, other_cost numeric, profit numeric, hours_worked numeric, booked_hours numeric, jobs integer)` |
+| `oid_dist`                                  | `oid, oid`                                                                                      | `oid`                                                                                                                                                                                          |
+| `refuse_delete_of_counted_job_card`         |                                                                                                 | `trigger`                                                                                                                                                                                      |
+| `release_calendar_of_cancelled_booking`     |                                                                                                 | `trigger`                                                                                                                                                                                      |
+| `reset_service_hours_from_maintenance`      |                                                                                                 | `trigger`                                                                                                                                                                                      |
+| `schedule_work_hours`                       | `starts_at timestamp with time zone, ends_at timestamp with time zone, travel_minutes smallint` | `numeric`                                                                                                                                                                                      |
+| `set_limit`                                 | `real`                                                                                          | `real`                                                                                                                                                                                         |
+| `show_limit`                                |                                                                                                 | `real`                                                                                                                                                                                         |
+| `show_trgm`                                 | `text`                                                                                          | `text[]`                                                                                                                                                                                       |
+| `signup_request_review_is_final`            |                                                                                                 | `trigger`                                                                                                                                                                                      |
+| `similarity`                                | `text, text`                                                                                    | `real`                                                                                                                                                                                         |
+| `similarity_dist`                           | `text, text`                                                                                    | `real`                                                                                                                                                                                         |
+| `similarity_op`                             | `text, text`                                                                                    | `boolean`                                                                                                                                                                                      |
+| `strict_word_similarity`                    | `text, text`                                                                                    | `real`                                                                                                                                                                                         |
+| `strict_word_similarity_commutator_op`      | `text, text`                                                                                    | `boolean`                                                                                                                                                                                      |
+| `strict_word_similarity_dist_commutator_op` | `text, text`                                                                                    | `real`                                                                                                                                                                                         |
+| `strict_word_similarity_dist_op`            | `text, text`                                                                                    | `real`                                                                                                                                                                                         |
+| `strict_word_similarity_op`                 | `text, text`                                                                                    | `boolean`                                                                                                                                                                                      |
+| `time_dist`                                 | `time without time zone, time without time zone`                                                | `interval`                                                                                                                                                                                     |
+| `ts_dist`                                   | `timestamp without time zone, timestamp without time zone`                                      | `interval`                                                                                                                                                                                     |
+| `tstz_dist`                                 | `timestamp with time zone, timestamp with time zone`                                            | `interval`                                                                                                                                                                                     |
+| `word_similarity`                           | `text, text`                                                                                    | `real`                                                                                                                                                                                         |
+| `word_similarity_commutator_op`             | `text, text`                                                                                    | `boolean`                                                                                                                                                                                      |
+| `word_similarity_dist_commutator_op`        | `text, text`                                                                                    | `real`                                                                                                                                                                                         |
+| `word_similarity_dist_op`                   | `text, text`                                                                                    | `real`                                                                                                                                                                                         |
+| `word_similarity_op`                        | `text, text`                                                                                    | `boolean`                                                                                                                                                                                      |

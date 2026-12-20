@@ -74,6 +74,43 @@ async function nextInvoiceNumber(transaction: Transaction<Database>, prefix: str
   return `${prefix}${String(row.next_number).padStart(6, '0')}`;
 }
 
+export interface NewInvoiceLine {
+  job_card_id?: number | string;
+  tool_checkout_id?: number;
+  description: string;
+  quantity: number | string;
+  unit: InvoiceLine['unit'];
+  rate: string;
+}
+
+/** Writes a bill with the next number and its lines, inside the caller's transaction. */
+export async function insertInvoice(
+  transaction: Transaction<Database>,
+  bill: { farmerId: number; today: string; dueOn: string; createdBy: number; lines: NewInvoiceLine[] },
+): Promise<number> {
+  const inserted = await transaction
+    .insertInto('invoice')
+    .values({
+      invoice_no: await nextInvoiceNumber(transaction, seasonPrefix(bill.today)),
+      farmer_id: bill.farmerId,
+      due_on: bill.dueOn,
+      created_by: bill.createdBy,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await transaction
+    .insertInto('invoice_line')
+    .values(bill.lines.map((line) => ({ ...line, invoice_id: inserted.id })))
+    .execute();
+  return Number(inserted.id);
+}
+
+/** The database's own date, so a bill's number and due date agree with its issue date. */
+export async function readToday(db: Kysely<Database>): Promise<string> {
+  const { rows } = await sql<{ today: string }>`select current_date::text as today`.execute(db);
+  return rows[0]!.today;
+}
+
 async function loadInvoice(db: Kysely<Database>, id: number): Promise<InvoiceRecord | undefined> {
   const invoice = await db
     .selectFrom('invoice as i')
@@ -138,6 +175,8 @@ export function createInvoiceQueries(db: Kysely<Database>) {
             'b.billing_unit as unit',
             'b.billable_quantity as quantity',
             'b.quoted_rate as rate',
+            'b.minimum_charge_adjustment as minimumAdjustment',
+            sql<boolean>`b.minimum_charge_adjustment > 0`.as('hasMinimumAdjustment'),
             'rs.name_hi as description',
           ])
           .where('b.job_card_id', 'in', input.jobCardIds)
@@ -172,42 +211,40 @@ export function createInvoiceQueries(db: Kysely<Database>) {
           );
         }
 
-        const dateRow = await sql<{ today: string }>`select current_date::text as today`.execute(transaction);
-        const today = dateRow.rows[0]?.today;
-        if (!today || input.dueOn < today) {
+        const today = await readToday(transaction);
+        if (input.dueOn < today) {
           throw new HttpError(400, 'The due date cannot be before today', {
             dueOn: 'Choose today or a later date',
           });
         }
 
-        const prefix = seasonPrefix(today);
-        const invoiceNo = await nextInvoiceNumber(transaction, prefix);
-        const inserted = await transaction
-          .insertInto('invoice')
-          .values({
-            invoice_no: invoiceNo,
-            farmer_id: input.farmerId,
-            due_on: input.dueOn,
-            created_by: createdBy,
-          })
-          .returning('id')
-          .executeTakeFirstOrThrow();
-
-        await transaction
-          .insertInto('invoice_line')
-          .values(
-            billable.map((line) => ({
-              invoice_id: inserted.id,
+        return insertInvoice(transaction, {
+          farmerId: input.farmerId,
+          today,
+          dueOn: input.dueOn,
+          createdBy,
+          lines: billable.flatMap((line) => [
+            {
               job_card_id: line.jobCardId,
               description: line.description,
               quantity: line.quantity,
               unit: line.unit,
               rate: line.rate,
-            })),
-          )
-          .execute();
-
-        return Number(inserted.id);
+            },
+            ...(line.hasMinimumAdjustment
+              ? [
+                  {
+                    // Linked to the job, so machine_profit counts it as that machine's income.
+                    job_card_id: line.jobCardId,
+                    description: `${line.description} - न्यूनतम शुल्क समायोजन`,
+                    quantity: '1',
+                    unit: 'item' as const,
+                    rate: line.minimumAdjustment,
+                  },
+                ]
+              : []),
+          ]),
+        });
       });
 
       const invoice = await loadInvoice(db, invoiceId);

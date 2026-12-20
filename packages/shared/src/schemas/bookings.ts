@@ -45,6 +45,8 @@ export const bookingCreateSchema = z.object({
     .max(10_000, { error: 'That is too large' }),
   // When present the booking is scheduled at once; otherwise it joins the queue.
   slot: slotSchema.optional(),
+  /** The request this booking answers. It becomes "booked", so the office sees nobody is still waiting for a call. */
+  requestId: idSchema.optional(),
 });
 
 export const MAX_QUEUE_PRIORITY = 9;
@@ -119,3 +121,51 @@ export type CancelInput = z.infer<typeof cancelSchema>;
 export type RescheduleInput = z.infer<typeof rescheduleSchema>;
 export type LeaveInput = z.infer<typeof leaveSchema>;
 export type BreakdownInput = z.infer<typeof breakdownSchema>;
+
+/** An operator for the choice lists. */
+export interface OperatorItem {
+  id: number;
+  fullName: string;
+  phone: string;
+}
+
+type AffectedBooking = { bookingId: number; farmerName: string; farmerPhone: string };
+
+/** What reporting a breakdown did to the machine's booked jobs. */
+export interface BreakdownResult {
+  maintenanceEventId: number;
+  machine: string;
+  from: string;
+  to: string;
+  /** Jobs another machine took over at the same time. The farmers get a text. */
+  moved: (AffectedBooking & { toMachine: string })[];
+  /** Jobs no machine could take over: back on the waiting list, and the farmer must be called. */
+  backInQueue: AffectedBooking[];
+  /** Owner and staff alerted in the outbox. */
+  alerted: number;
+}
+
+/** A waiting farmer who could take a freed slot, in queue order. */
+export interface SlotOfferCandidate {
+  bookingId: number;
+  position: number;
+  farmerName: string;
+  villageName: string;
+  preferredDate: string;
+  priority: number;
+  overrideReason: string | null;
+  /** True when the farmer asked for the day the slot is on. */
+  sameDay: boolean;
+}
+
+/** A job slot that was cancelled or moved away, is free again, and has waiting farmers who fit it. */
+export interface SlotOffer {
+  machineId: number;
+  machineCode: string;
+  serviceId: number;
+  serviceName: string;
+  /** When the work itself would start, without the drive to the field. */
+  startsAt: string;
+  hours: number;
+  candidates: SlotOfferCandidate[];
+}

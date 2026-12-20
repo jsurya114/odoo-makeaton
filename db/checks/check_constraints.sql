@@ -137,20 +137,67 @@ SELECT pg_temp.expect_ok('Complete job card: 4.5 meter hours, 1 hour stuck in mu
 
 -- ---------- Scene 4: tools ----------
 SELECT pg_temp.expect_ok('SPR-01 goes out to Ramesh', $q$
-    INSERT INTO tool_checkout (tool_id, farmer_id, checked_out_at, due_back_at, daily_rate, deposit_amount, condition_out, checked_out_by)
-    SELECT t.id, f.id, '2026-08-10 08:00+05:30', '2026-08-12 08:00+05:30', 300, 1000, 'good', u.id
+    INSERT INTO tool_checkout (tool_id, farmer_id, checked_out_at, due_back_at, daily_rate, deposit_amount, condition_out,
+                               checked_out_by, deposit_method)
+    SELECT t.id, f.id, '2026-08-10 08:00+05:30', '2026-08-12 08:00+05:30', 300, 1000, 'good', u.id, 'cash'
     FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-01' AND f.phone = '9000000010' AND u.phone = '9000000001' $q$);
 
 SELECT pg_temp.expect_error('SPR-01 cannot go out again before it is back', $q$
+    INSERT INTO tool_checkout (tool_id, farmer_id, due_back_at, daily_rate, deposit_amount, condition_out, checked_out_by,
+                               deposit_method)
+    SELECT t.id, f.id, now() + interval '1 day', 300, 1000, 'good', u.id, 'cash'
+    FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-01' AND f.phone = '9000000011' AND u.phone = '9000000001' $q$, '23505');
+
+-- Migration 0014: the deposit is paid, the refund handed back, and the tool checked item by item.
+SELECT pg_temp.expect_error('A tool cannot go out without saying how its deposit was paid', $q$
     INSERT INTO tool_checkout (tool_id, farmer_id, due_back_at, daily_rate, deposit_amount, condition_out, checked_out_by)
     SELECT t.id, f.id, now() + interval '1 day', 300, 1000, 'good', u.id
-    FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-01' AND f.phone = '9000000011' AND u.phone = '9000000001' $q$, '23505');
+    FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-02' AND f.phone = '9000000011' AND u.phone = '9000000001' $q$, '23514');
+
+SELECT pg_temp.expect_error('A deposit paid by UPI needs its reference', $q$
+    INSERT INTO tool_checkout (tool_id, farmer_id, due_back_at, daily_rate, deposit_amount, condition_out, checked_out_by,
+                               deposit_method, deposit_reference)
+    SELECT t.id, f.id, now() + interval '1 day', 300, 1000, 'good', u.id, 'upi', ' '
+    FROM tool t, farmer f, app_user u WHERE t.code = 'SPR-02' AND f.phone = '9000000011' AND u.phone = '9000000001' $q$, '23514');
+
+SELECT pg_temp.expect_ok('SPR-01 leaves with every item checked', $q$
+    INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok)
+    SELECT tc.id, 'out', item, true
+    FROM tool_checkout tc CROSS JOIN unnest(enum_range(NULL::tool_check_item)) AS item
+    WHERE tc.tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$);
+
+SELECT pg_temp.expect_error('An item cannot be checked twice at the same stage', $q$
+    INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok)
+    SELECT tc.id, 'out', 'body', true FROM tool_checkout tc
+    WHERE tc.tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23505');
+
+SELECT pg_temp.expect_error('A failed item needs a note', $q$
+    INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok, note)
+    SELECT tc.id, 'in', 'tank_hose', false, '  ' FROM tool_checkout tc
+    WHERE tc.tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23514');
+
+SELECT pg_temp.expect_ok('The cracked tank is noted when SPR-01 comes back', $q$
+    INSERT INTO tool_inspection (tool_checkout_id, stage, item, is_ok, note)
+    SELECT tc.id, 'in', 'tank_hose', false, 'Cracked tank' FROM tool_checkout tc
+    WHERE tc.tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$);
 
 SELECT pg_temp.expect_ok('SPR-01 back 3 days late with a cracked tank', $q$
     UPDATE tool_checkout SET returned_at = '2026-08-15 08:00+05:30', condition_in = 'damaged',
         damage_note = 'Cracked tank', damage_charge = 400, deposit_refunded = 0,
         checked_in_by = (SELECT id FROM app_user WHERE phone = '9000000001')
     WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$);
+
+SELECT pg_temp.expect_error('A refund owed must say how it was handed back', $q$
+    UPDATE tool_checkout SET deposit_refunded = 100
+    WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23514');
+
+SELECT pg_temp.expect_error('No refund method when nothing was refunded', $q$
+    UPDATE tool_checkout SET refund_method = 'cash'
+    WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23514');
+
+SELECT pg_temp.expect_error('A refund by UPI needs its reference', $q$
+    UPDATE tool_checkout SET deposit_refunded = 100, refund_method = 'upi'
+    WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23514');
 
 -- ---------- Scene 5: service hours and travel (migration 0003) ----------
 -- TR-03 has run 245 of its 250 hours since the last service: 5 hours left.
@@ -334,7 +381,7 @@ SELECT pg_temp.expect_error('Travel must fit inside its block', $q$
     SELECT m.id, 'job', (SELECT max(id) FROM booking), '2026-06-30 06:00+05:30', '2026-06-30 07:00+05:30', 90
     FROM machine m WHERE m.code = 'TR-06' $q$, '23514');
 
--- ---------- Cash collected in the field (0005) ----------
+-- ---------- Cash collected in the field (migration 0005) ----------
 SELECT pg_temp.expect_error('Field cash must be more than zero', $q$
     INSERT INTO field_cash (job_card_id, amount, collected_by)
     SELECT (SELECT max(id) FROM job_card), 0, id FROM app_user WHERE phone = '9000000002' $q$, '23514');
@@ -352,13 +399,309 @@ SELECT pg_temp.expect_ok('Cash collected on site is recorded against the job car
     INSERT INTO field_cash (job_card_id, amount, collected_by)
     SELECT (SELECT max(id) FROM job_card), 500, id FROM app_user WHERE phone = '9000000002' $q$);
 
+-- ---------- Edge cases from the field (migration 0006) ----------
+SELECT pg_temp.expect_error('Nobody can be given the old mechanic role', $q$
+    INSERT INTO app_user (full_name, phone, role, password_hash)
+    VALUES ('Mechanic Test', '9000000004', 'mechanic', 'test-hash') $q$, '22P02');
+
+SELECT pg_temp.expect_ok('A booking keeps the service''s minimum charge, whatever the caller sends', $q$
+    DO $do$
+    DECLARE v_minimum numeric; v_after_update numeric; v_booking_id bigint;
+            v_service_id integer; v_other_service_id integer;
+    BEGIN
+        INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, preferred_date, queued_at,
+                             quoted_rate, estimated_quantity, created_by, minimum_charge)
+        SELECT farmer_id, field_id, rental_service_id, season_id, '2026-07-03', '2026-07-02 08:00+05:30',
+               quoted_rate, 0.5, created_by, 1
+        FROM booking ORDER BY id LIMIT 1
+        RETURNING id, minimum_charge INTO v_booking_id, v_minimum;
+        IF v_minimum <> (SELECT minimum_charge FROM rental_service WHERE code = 'tractor_rotavator') THEN
+            RAISE EXCEPTION 'minimum % is not the service''s', v_minimum;
+        END IF;
+        SELECT id INTO v_service_id FROM rental_service WHERE code = 'tractor_rotavator';
+        SELECT id INTO v_other_service_id FROM rental_service WHERE id <> v_service_id ORDER BY id LIMIT 1;
+        UPDATE rental_service SET minimum_charge = v_minimum + 25 WHERE id = v_service_id;
+        UPDATE booking SET minimum_charge = 1 WHERE id = v_booking_id;
+        SELECT minimum_charge INTO v_after_update FROM booking WHERE id = v_booking_id;
+        IF v_after_update <> v_minimum THEN
+            RAISE EXCEPTION 'caller changed the booking snapshot to %', v_after_update;
+        END IF;
+        UPDATE rental_service SET minimum_charge = 50 WHERE id = v_other_service_id;
+        UPDATE booking SET rental_service_id = v_other_service_id, minimum_charge = 1 WHERE id = v_booking_id;
+        SELECT minimum_charge INTO v_after_update FROM booking WHERE id = v_booking_id;
+        IF v_after_update <> 50 THEN
+            RAISE EXCEPTION 'service change took snapshot %, expected 50', v_after_update;
+        END IF;
+    END $do$ $q$);
+
+SELECT pg_temp.expect_error('A booking made for the farmer must name who made it', $q$
+    UPDATE booking SET booked_by_phone = '9876543210'
+    WHERE queued_at = '2026-07-02 08:00+05:30' $q$, '23514');
+
+SELECT pg_temp.expect_ok('His son books for him, with his name and phone', $q$
+    UPDATE booking SET booked_by_name = 'Vikas Patel (son)', booked_by_phone = '9876543210'
+    WHERE queued_at = '2026-07-02 08:00+05:30' $q$);
+
+SELECT pg_temp.expect_ok('TR-08 starts the tiny field from the phone, offline', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, hour_meter_start, client_uuid)
+    SELECT b.id, m.id, u.id, '2026-07-03 06:00+05:30', 1200, '6f1c2d3e-0000-4000-8000-000000000001'
+    FROM booking b, machine m, app_user u
+    WHERE b.queued_at = '2026-07-02 08:00+05:30' AND m.code = 'TR-08' AND u.phone = '9000000002' $q$);
+
+SELECT pg_temp.expect_error('The same card synced twice is saved once', $q$
+    UPDATE job_card SET client_uuid = '6f1c2d3e-0000-4000-8000-000000000001'
+    WHERE booking_id = (SELECT min(id) FROM booking) $q$, '23505');
+
+SELECT pg_temp.expect_error('A job still running cannot be disputed', $q$
+    UPDATE job_card SET farmer_disputed_at = '2026-07-03 06:30+05:30', farmer_dispute_note = 'Not started yet'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_ok('The operator finishes at 1200.5 with the field photo', $q$
+    UPDATE job_card SET ended_at = '2026-07-03 06:40+05:30', hour_meter_end = 1200.5,
+                        finished_field_photo_path = 'uploads/job-tiny.jpg'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$);
+
+SELECT pg_temp.expect_error('A dispute needs the farmer''s reason', $q$
+    UPDATE job_card SET farmer_disputed_at = '2026-07-03 06:45+05:30'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_error('A dispute reason cannot hide from the open-dispute index', $q$
+    UPDATE job_card SET farmer_dispute_note = 'Missing timestamp'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_error('A dispute cannot be dated before the job ended', $q$
+    UPDATE job_card SET farmer_disputed_at = '2026-07-03 06:39+05:30',
+                        farmer_dispute_note = 'The meter started early'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_ok('The farmer disputes: the meter ran during the drive', $q$
+    UPDATE job_card SET farmer_disputed_at = '2026-07-03 06:45+05:30',
+                        farmer_dispute_note = 'Meter ran while driving in; only 20 minutes in the field'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$);
+
+SELECT pg_temp.expect_error('A confirmation cannot come before the dispute', $q$
+    UPDATE job_card SET farmer_confirmed_at = '2026-07-03 06:44+05:30'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_ok('Office corrects the reading to 1200.3 and the farmer confirms; the dispute stays as history', $q$
+    UPDATE job_card SET hour_meter_end = 1200.3, farmer_confirmed_at = '2026-07-03 11:00+05:30'
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$);
+
+-- A missing reason is refused, not only a blank one (each of these was allowed before 0005).
+SELECT pg_temp.expect_error('Jumping the queue with a name but no reason at all is refused', $q$
+    UPDATE booking SET queue_priority = 5, queue_override_reason = NULL,
+        queue_override_by = (SELECT id FROM app_user WHERE phone = '9000000001')
+    WHERE queued_at = '2026-07-02 08:00+05:30' $q$, '23514');
+
+SELECT pg_temp.expect_error('Cancelling with no reason at all is refused', $q$
+    UPDATE booking SET status = 'cancelled' WHERE queued_at = '2026-07-02 08:00+05:30' $q$, '23514');
+
+SELECT pg_temp.expect_error('Stuck time with no reason at all is refused', $q$
+    UPDATE job_card SET downtime_minutes = 5
+    WHERE client_uuid = '6f1c2d3e-0000-4000-8000-000000000001' $q$, '23514');
+
+SELECT pg_temp.expect_error('A damage charge with no note at all is refused', $q$
+    UPDATE tool_checkout SET damage_charge = 100, damage_note = NULL
+    WHERE tool_id = (SELECT id FROM tool WHERE code = 'SPR-01') $q$, '23514');
+
+SELECT pg_temp.expect_error('Voiding a bill with no reason at all is refused', $q$
+    INSERT INTO invoice (invoice_no, farmer_id, due_on, is_void, created_by)
+    SELECT 'CHECK/VOID/1', id, current_date, true, (SELECT id FROM app_user WHERE phone = '9000000001')
+    FROM farmer WHERE phone = '9000000010' $q$, '23514');
+
+SELECT pg_temp.expect_error('A UPI payment with no reference at all is refused', $q$
+    INSERT INTO payment (farmer_id, amount, method, received_by)
+    SELECT id, 500, 'upi', (SELECT id FROM app_user WHERE phone = '9000000001')
+    FROM farmer WHERE phone = '9000000010' $q$, '23514');
+
+-- ---------- Owner dashboard by period (migration 0007) ----------
+INSERT INTO check_result
+SELECT 'Over all days, profit by period matches machine_profit', count(*) = 0, count(*) || ' machines differ'
+FROM machine_profit p
+JOIN machine_profit_between('-infinity', 'infinity') b USING (machine_id)
+WHERE (p.income, p.diesel_cost, p.repair_cost, p.other_cost, p.profit, p.hours_worked)
+      IS DISTINCT FROM (b.income, b.diesel_cost, b.repair_cost, b.other_cost, b.profit, b.hours_worked);
+
+INSERT INTO check_result
+SELECT 'Two halves of a season add up to the whole season', count(*) = 0, count(*) || ' machines differ'
+FROM machine_profit_between('2026-06-01', '2026-10-31') whole
+JOIN machine_profit_between('2026-06-01', '2026-08-15') first_half USING (machine_id)
+JOIN machine_profit_between('2026-08-16', '2026-10-31') second_half USING (machine_id)
+WHERE (whole.income, whole.profit, whole.hours_worked, whole.booked_hours, whole.jobs)
+      IS DISTINCT FROM (first_half.income + second_half.income, first_half.profit + second_half.profit,
+                        first_half.hours_worked + second_half.hours_worked,
+                        first_half.booked_hours + second_half.booked_hours, first_half.jobs + second_half.jobs);
+
+INSERT INTO check_result
+SELECT 'A month with no work shows every machine idle at zero', bool_and(income = 0 AND profit = 0 AND jobs = 0),
+       count(*) || ' machines'
+FROM machine_profit_between('2000-01-01', '2000-01-31');
+
+-- ---------- Migration 0009: a service interval for each machine ----------
+INSERT INTO machine (code, machine_type_id, engine_hours, last_service_engine_hours, service_interval_hours)
+SELECT x.code, mt.id, 195, 100, x.hours
+FROM (VALUES ('OWN-100', 100), ('OWN-90', 90)) AS x(code, hours)
+JOIN machine_type mt ON mt.code = 'tractor';
+INSERT INTO machine (code, machine_type_id, engine_hours, last_service_engine_hours)
+SELECT 'OWN-TYPE', id, 195, 100 FROM machine_type WHERE code = 'tractor';
+
+SELECT pg_temp.expect_error('An implement with no engine cannot have a service interval',
+    $$INSERT INTO machine (code, machine_type_id, service_interval_hours)
+      SELECT 'IMPL-X', id, 100 FROM machine_type WHERE code = 'rotavator'$$, '23514');
+SELECT pg_temp.expect_error('A service interval must be more than 0',
+    $$UPDATE machine SET service_interval_hours = 0 WHERE code = 'OWN-100'$$, '23514');
+
+INSERT INTO check_result
+SELECT 'A machine counts hours against its own interval (95 h run: 100 h interval is not due, 90 h interval is)',
+       bool_and(d.is_due = (d.code = 'OWN-90')), string_agg(d.code || ' due=' || d.is_due, ', ' ORDER BY d.code)
+FROM machine_service_due d WHERE d.code IN ('OWN-100', 'OWN-90');
+
+INSERT INTO check_result
+SELECT 'Hours left use the machine''s own interval, and the machine type''s when it has none',
+       max(hours_left) FILTER (WHERE code = 'OWN-100') = 5
+       AND max(hours_left) FILTER (WHERE code = 'OWN-TYPE') = 155,
+       string_agg(code || ' left=' || hours_left, ', ' ORDER BY code)
+FROM machine_service_budget WHERE code IN ('OWN-100', 'OWN-TYPE');
+
+-- ---------- Partner equipment and wallet (migration 0010) ----------
+INSERT INTO app_user (full_name, phone, role, password_hash) VALUES ('Partner Test', '9000000004', 'partner', 'test-hash');
+INSERT INTO partner (user_id, upi_id) SELECT id, 'partner.test@upi' FROM app_user WHERE phone = '9000000004';
+
+SELECT pg_temp.expect_error('Only a user with the partner role can be a partner',
+    $$INSERT INTO partner (user_id) SELECT id FROM app_user WHERE phone = '9000000001'$$, '23503');
+
+CREATE FUNCTION pg_temp.listing(type_code text, extra text) RETURNS text AS $$
+    SELECT format($q$INSERT INTO partner_equipment
+        (partner_id, machine_type_id, make_model, quantity, condition, engine_hours, last_service_engine_hours,
+         last_service_on, status, partner_share_percent, reviewed_by, reviewed_at, reject_reason)
+        SELECT u.id, mt.id, 'Test make', 1, 'good', %s FROM app_user u, machine_type mt
+        WHERE u.phone = '9000000004' AND mt.code = %L$q$, extra, type_code)
+$$ LANGUAGE sql;
+
+SELECT pg_temp.expect_ok('A partner lists a tractor with its meter and last service',
+    pg_temp.listing('tractor', $$500, 450, current_date - 10, 'pending', NULL, NULL, NULL, NULL$$));
+SELECT pg_temp.expect_error('An implement has no meter or service',
+    pg_temp.listing('rotavator', $$500, NULL, NULL, 'pending', NULL, NULL, NULL, NULL$$), '23514');
+SELECT pg_temp.expect_error('The last service cannot be past the meter',
+    pg_temp.listing('tractor', $$500, 600, NULL, 'pending', NULL, NULL, NULL, NULL$$), '23514');
+SELECT pg_temp.expect_error('The last service cannot be in the future',
+    pg_temp.listing('tractor', $$500, 450, current_date + 2, 'pending', NULL, NULL, NULL, NULL$$), '23514');
+SELECT pg_temp.expect_error('An approval sets the partner''s share',
+    pg_temp.listing('tractor', $$NULL, NULL, NULL, 'approved', NULL, u.id, now(), NULL$$), '23514');
+SELECT pg_temp.expect_error('A rejection gives a reason',
+    pg_temp.listing('tractor', $$NULL, NULL, NULL, 'rejected', NULL, u.id, now(), '  '$$), '23514');
+SELECT pg_temp.expect_error('A review names who reviewed it',
+    pg_temp.listing('tractor', $$NULL, NULL, NULL, 'approved', 70, NULL, NULL, NULL$$), '23514');
+
+-- Staff approve the tractor at a 70% share; the demo fleet's TR-01 stands in for its unit.
+UPDATE partner_equipment SET status = 'approved', partner_share_percent = 70,
+       reviewed_by = (SELECT id FROM app_user WHERE phone = '9000000001'), reviewed_at = now()
+WHERE partner_id = (SELECT id FROM app_user WHERE phone = '9000000004');
+UPDATE machine SET partner_equipment_id = (SELECT max(id) FROM partner_equipment) WHERE code = 'TR-01';
+
+SELECT pg_temp.expect_error('A reviewed listing and its share never change',
+    $$UPDATE partner_equipment SET partner_share_percent = 90 WHERE id = (SELECT max(id) FROM partner_equipment)$$,
+    '23514');
+
+INSERT INTO check_result
+SELECT 'A billed job on TR-01 and a rotavator earns the partner 70% of half the bill',
+       count(*) > 0 AND bool_and(machines = 2 AND partner_amount = round(line_amount / 2 * 0.70, 2)),
+       count(*) || ' lines, ₹' || coalesce(sum(partner_amount), 0) || ' earned'
+FROM partner_wallet_line WHERE machine_code = 'TR-01';
+
+SELECT pg_temp.expect_error('A UPI payout needs a reference',
+    $$INSERT INTO partner_payout (partner_id, amount, paid_on, method, recorded_by)
+      SELECT id, 100, current_date, 'upi', id FROM app_user WHERE phone = '9000000004'$$, '23514');
+INSERT INTO partner_payout (partner_id, amount, paid_on, method, recorded_by)
+SELECT id, 100, current_date, 'cash', id FROM app_user WHERE phone = '9000000004';
+
+INSERT INTO check_result
+SELECT 'The wallet balance is what the lines earned less what was paid out',
+       w.earned = (SELECT sum(partner_amount) FROM partner_wallet_line l WHERE l.partner_id = w.partner_id)
+       AND w.paid_out = 100 AND w.balance = w.earned - 100,
+       'earned ₹' || w.earned || ', paid ₹' || w.paid_out || ', balance ₹' || w.balance
+FROM partner_wallet w JOIN app_user u ON u.id = w.partner_id WHERE u.phone = '9000000004';
+
+-- ---------- Migration 0011: farmer logins ----------
+INSERT INTO app_user (full_name, phone, role, password_hash) VALUES
+    ('Farmer Login A', '9000000081', 'farmer', 'test-hash'),
+    ('Farmer Login B', '9000000082', 'farmer', 'test-hash'),
+    ('Not A Farmer',   '9000000083', 'staff',  'test-hash');
+INSERT INTO farmer_account (user_id, farmer_id)
+SELECT u.id, (SELECT min(id) FROM farmer) FROM app_user u WHERE u.phone = '9000000081';
+
+SELECT pg_temp.expect_error('A farmer has at most one login',
+    $$INSERT INTO farmer_account (user_id, farmer_id)
+      SELECT id, (SELECT min(id) FROM farmer) FROM app_user WHERE phone = '9000000082'$$, '23505');
+SELECT pg_temp.expect_error('Only a user with the farmer role can be linked to a farmer',
+    $$INSERT INTO farmer_account (user_id, farmer_id)
+      SELECT id, (SELECT max(id) FROM farmer) FROM app_user WHERE phone = '9000000083'$$, '23503');
+
+-- ---------- Migration 0012: payments a farmer reports ----------
+INSERT INTO payment_claim (farmer_id, amount, reference) SELECT min(id), 100, 'CHECKREF0001' FROM farmer;
+INSERT INTO payment (farmer_id, amount, method, reference, received_by)
+SELECT (SELECT min(id) FROM farmer), 100, 'upi', 'CHECKREF0002', (SELECT min(id) FROM app_user);
+
+INSERT INTO check_result
+SELECT 'A payment waiting for the office does not change the khata', total_paid =
+       (SELECT coalesce(sum(p.amount), 0) FROM payment p WHERE p.farmer_id = fb.farmer_id), 'paid ' || total_paid
+FROM farmer_balance fb WHERE fb.farmer_id = (SELECT min(id) FROM farmer);
+
+SELECT pg_temp.expect_error('A UPI reference cannot be reported twice',
+    $$INSERT INTO payment_claim (farmer_id, amount, reference) SELECT max(id), 50, 'CHECKREF0001' FROM farmer$$, '23505');
+SELECT pg_temp.expect_error('A UPI reference cannot be recorded twice, even typed with spaces or small letters',
+    $$INSERT INTO payment (farmer_id, amount, method, reference, received_by)
+      SELECT (SELECT max(id) FROM farmer), 50, 'upi', 'checkref 0002', (SELECT min(id) FROM app_user)$$, '23505');
+SELECT pg_temp.expect_error('An accepted payment claim needs its payment',
+    $$UPDATE payment_claim SET status = 'accepted', reviewed_at = now(),
+        reviewed_by = (SELECT min(id) FROM app_user) WHERE reference = 'CHECKREF0001'$$, '23514');
+SELECT pg_temp.expect_error('A rejected payment claim needs a reason',
+    $$UPDATE payment_claim SET status = 'rejected', reviewed_at = now(),
+        reviewed_by = (SELECT min(id) FROM app_user) WHERE reference = 'CHECKREF0001'$$, '23514');
+
+-- ---------- Migration 0013: sessions that can be ended ----------
+INSERT INTO check_result
+SELECT 'A new user starts at session version 1', session_version = 1, 'version ' || session_version
+FROM app_user WHERE phone = '9000000081';
+SELECT pg_temp.expect_error('A session version never goes below 1',
+    $$UPDATE app_user SET session_version = 0 WHERE phone = '9000000081'$$, '23514');
+
+-- ---------- Migration 0015: staff and operator sign-up requests ----------
+INSERT INTO signup_request (full_name, phone, role) VALUES
+    ('Request Staff', '9100000011', 'staff'),
+    ('Request Operator', '9100000012', 'operator');
+SELECT pg_temp.expect_error('A sign-up request cannot ask for the owner role',
+    $$INSERT INTO signup_request (full_name, phone, role) VALUES ('X', '9100000013', 'owner')$$, '23514');
+SELECT pg_temp.expect_error('A sign-up request cannot ask for the partner role',
+    $$INSERT INTO signup_request (full_name, phone, role) VALUES ('X', '9100000013', 'partner')$$, '23514');
+SELECT pg_temp.expect_error('Only one request per phone can wait',
+    $$INSERT INTO signup_request (full_name, phone, role) VALUES ('Again', '9100000011', 'staff')$$, '23505');
+SELECT pg_temp.expect_error('A rejection needs a reason',
+    $$UPDATE signup_request SET status = 'rejected', reviewed_by = (SELECT id FROM app_user WHERE phone = '9000000001'), reviewed_at = now()
+      WHERE phone = '9100000011'$$, '23514');
+SELECT pg_temp.expect_error('An approval must name the account it created',
+    $$UPDATE signup_request SET status = 'approved', reviewed_by = (SELECT id FROM app_user WHERE phone = '9000000001'), reviewed_at = now()
+      WHERE phone = '9100000011'$$, '23514');
+SELECT pg_temp.expect_error('A request cannot be edited while it waits',
+    $$UPDATE signup_request SET role = 'staff' WHERE phone = '9100000012'$$, '23514');
+SELECT pg_temp.expect_ok('A rejection with a reason is allowed',
+    $$UPDATE signup_request SET status = 'rejected', reviewed_by = (SELECT id FROM app_user WHERE phone = '9000000001'), reviewed_at = now(),
+             reject_reason = 'Not known to us' WHERE phone = '9100000011'$$);
+SELECT pg_temp.expect_error('A decided request is final',
+    $$UPDATE signup_request SET status = 'pending', reviewed_by = NULL, reviewed_at = NULL, reject_reason = NULL
+      WHERE phone = '9100000011'$$, '23514');
+SELECT pg_temp.expect_ok('A rejected phone can ask again',
+    $$INSERT INTO signup_request (full_name, phone, role) VALUES ('Request Staff', '9100000011', 'staff')$$);
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='
 SELECT CASE WHEN passed THEN 'PASS' ELSE 'FAIL' END AS result, test, detail FROM check_result;
 
-\echo '== Bill follows the job card (expect 3.5 billable hours) =='
-SELECT billing_unit, meter_hours, downtime_hours, billable_quantity, quoted_rate FROM job_card_billable;
+\echo '== Bill follows the job card (expect 3.5 billable hours = ₹3,500; the 0.3-hour tiny field bills the ₹1,000 minimum) =='
+SELECT billing_unit, meter_hours, downtime_hours, billable_quantity, quoted_rate, minimum_charge,
+       minimum_charge_adjustment, billable_amount
+FROM job_card_billable ORDER BY job_card_id;
 
 \echo '== Deposit settlement (expect 3 late days, ₹900 late fee, ₹400 damage, ₹0 refund, ₹300 to khata) =='
 SELECT late_days, late_fee, damage_charge, deposit_amount, refund_due, shortfall_to_khata FROM tool_checkout_settlement;

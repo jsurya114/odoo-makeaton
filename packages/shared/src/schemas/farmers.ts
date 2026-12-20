@@ -62,12 +62,46 @@ export const FARMER_SORTS = ['name', 'newest'] as const;
 
 export const farmerListQuerySchema = listQuerySchema.extend({
   villageId: idSchema.optional(),
+  /** Only farmers who signed up and wait for the office to check their number. */
+  login: z.literal('waiting', { error: 'Show all farmers or the ones waiting for a login' }).optional(),
   sort: z.enum(FARMER_SORTS, { error: 'Sort by name or newest' }).default('name'),
+});
+
+// A village staff find on OpenStreetMap. The map search starts from two letters, like every search here.
+export const VILLAGE_LOOKUP_MIN_LENGTH = 2;
+export const villageLookupQuerySchema = z.object({
+  q: z
+    .string({ error: 'Type part of the village name' })
+    .trim()
+    .min(VILLAGE_LOOKUP_MIN_LENGTH, { error: 'Type at least 2 letters' })
+    .max(60, { error: 'Keep the search under 60 characters' }),
+});
+
+// India's rough bounding box: a saved village must lie inside it, so a typo can't put one at sea.
+export const INDIA_BOUNDS = { minLatitude: 6, maxLatitude: 37.5, minLongitude: 68, maxLongitude: 97.5 };
+
+export const villageCreateSchema = z.object({
+  name: z
+    .string({ error: 'Choose a village from the list' })
+    .trim()
+    .min(1, { error: 'Choose a village from the list' })
+    .max(100, { error: 'Keep the village name under 100 characters' }),
+  districtId: idSchema,
+  latitude: z
+    .number({ error: 'Choose a village from the list' })
+    .min(INDIA_BOUNDS.minLatitude, { error: 'The village must be in India' })
+    .max(INDIA_BOUNDS.maxLatitude, { error: 'The village must be in India' }),
+  longitude: z
+    .number({ error: 'Choose a village from the list' })
+    .min(INDIA_BOUNDS.minLongitude, { error: 'The village must be in India' })
+    .max(INDIA_BOUNDS.maxLongitude, { error: 'The village must be in India' }),
 });
 
 export type FarmerCreateInput = z.infer<typeof farmerCreateSchema>;
 export type FieldCreateInput = z.infer<typeof fieldCreateSchema>;
 export type FarmerListQuery = z.infer<typeof farmerListQuerySchema>;
+export type VillageLookupQuery = z.infer<typeof villageLookupQuerySchema>;
+export type VillageCreateInput = z.infer<typeof villageCreateSchema>;
 
 // What the API returns, so the web's types match the server. Money is a decimal string and area is acres.
 export interface FarmerListItem {
@@ -85,6 +119,26 @@ export interface VillageItem {
   name: string;
   nameHi: string | null;
   districtName: string;
+}
+
+/**
+ * A place found on OpenStreetMap for the village picker. districtId is set when the place lies in one of our
+ * districts; only those can be saved, because a field's bigha size comes from its district.
+ */
+export interface PlaceSuggestion {
+  key: string;
+  name: string;
+  districtId: number | null;
+  districtName: string | null;
+  stateName: string | null;
+  latitude: number;
+  longitude: number;
+}
+
+/** available is false when the map search is switched off or did not answer; our own villages still work. */
+export interface PlaceLookupResult {
+  available: boolean;
+  items: PlaceSuggestion[];
 }
 
 export interface FieldItem {

@@ -8,11 +8,13 @@ import {
   missedCallSchema,
   requestCreateSchema,
   requestListQuerySchema,
+  strawReaperOfferSchema,
   type CallBackInput,
   type IdParam,
   type MissedCallInput,
   type RequestCreateInput,
   type RequestListQuery,
+  type StrawReaperOfferInput,
 } from '@dharti/shared';
 import { requireRole } from '../../middleware/auth.ts';
 import { validate } from '../../middleware/validate.ts';
@@ -41,6 +43,12 @@ export function requestsRouter(service: RequestsService, authenticate: RequestHa
   router.post('/requests', validate(requestCreateSchema), async (req, res) => {
     const logged = await service.log(req.validated?.body as RequestCreateInput);
     res.status(logged.merged ? 200 : 201).json(logged);
+  });
+
+  router.post('/requests/straw-reaper-offer', validate(strawReaperOfferSchema), async (req, res) => {
+    const { bookingId } = req.validated?.body as StrawReaperOfferInput;
+    const offer = await service.offerStrawReaper(bookingId);
+    res.status(offer.created ? 201 : 200).json(offer);
   });
 
   router.post(

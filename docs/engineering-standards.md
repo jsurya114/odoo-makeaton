@@ -139,11 +139,13 @@ Build once, use everywhere. Judges score modularity, and reuse is also how four 
 | Component                              | Purpose                                                                               |
 | -------------------------------------- | ------------------------------------------------------------------------------------- |
 | `AppShell`                             | Sidebar on desktop, top bar and menu on mobile, role-based menu, language switch      |
+| `RequireScreen`                        | Route guard: sends a role that may not open a screen to its home (`SCREEN_ROLES`)     |
 | `PageHeader`                           | Title, breadcrumb, the page's one primary action                                      |
 | `DataTable`                            | Column config, sorting, row actions, loading skeleton, empty state, horizontal scroll |
 | `Pagination` / `LoadMore`              | Offset pages and cursor lists ([§7](#7-pagination-search-and-filters))                |
 | `FilterBar` + `SearchInput`            | Filters bound to URL search params; debounced search                                  |
 | `FormField`                            | Label, input, hint and the field's error message                                      |
+| `CheckboxField`                        | Labelled on/off choice, such as "only due" above a list                               |
 | `MoneyText`, `AreaText`, `DateText`    | Formatted values with tabular numbers                                                 |
 | `StatusBadge`                          | One colour per status, driven by the shared enums                                     |
 | `EmptyState`, `ErrorState`, `Skeleton` | The three states every data screen needs                                              |

@@ -40,4 +40,8 @@ export const MAX_AGE_DAYS = 7;
 /** For routes shaped /something/:id. */
 export const idParamSchema = z.object({ id: idSchema });
 
+/** For routes shaped /something/:id/photos/:photoId. */
+export const photoParamsSchema = z.object({ id: idSchema, photoId: idSchema });
+
 export type IdParam = z.infer<typeof idParamSchema>;
+export type PhotoParams = z.infer<typeof photoParamsSchema>;

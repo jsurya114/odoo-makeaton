@@ -13,9 +13,28 @@ export class ApiError extends Error {
   }
 }
 
-export async function postJson<TResponse>(path: string, body: unknown): Promise<TResponse> {
+export function postJson<TResponse>(path: string, body: unknown): Promise<TResponse> {
+  return sendJson('POST', path, body);
+}
+
+/** Changes part of a record: only the fields in the body. */
+export function patchJson<TResponse>(path: string, body: unknown): Promise<TResponse> {
+  return sendJson('PATCH', path, body);
+}
+
+/** Deletes a record. The server answers 204 with nothing to read. */
+export async function deleteRequest(path: string): Promise<void> {
+  const response = await fetch(`/api${path}`, { method: 'DELETE', credentials: 'include' });
+  if (!response.ok) throw await readApiError(response);
+}
+
+async function sendJson<TResponse>(
+  method: 'POST' | 'PATCH',
+  path: string,
+  body: unknown,
+): Promise<TResponse> {
   const response = await fetch(`/api${path}`, {
-    method: 'POST',
+    method,
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -34,8 +53,8 @@ export async function postForm<TResponse>(path: string, form: FormData): Promise
   return (await response.json()) as TResponse;
 }
 
-export async function getJson<TResponse>(path: string): Promise<TResponse> {
-  const response = await fetch(`/api${path}`, { credentials: 'include' });
+export async function getJson<TResponse>(path: string, signal?: AbortSignal): Promise<TResponse> {
+  const response = await fetch(`/api${path}`, { credentials: 'include', ...(signal ? { signal } : {}) });
   if (!response.ok) throw await readApiError(response);
   return (await response.json()) as TResponse;
 }

@@ -9,7 +9,11 @@ import {
   jobCardFinishSchema,
   jobCardStartSchema,
   jobListQuerySchema,
+  photoListQuerySchema,
+  photoParamsSchema,
   type IdParam,
+  type PhotoListQuery,
+  type PhotoParams,
   type JobCardDisputeInput,
   type JobCardFinishInput,
   type JobCardStartInput,
@@ -54,7 +58,11 @@ const receivePhoto: RequestHandler = (req, res, next) => {
 export function jobCardsRouter(service: JobCardsService, authenticate: RequestHandler): Router {
   const router = Router();
   const anyone = requireRole('owner', 'staff', 'operator');
+  // A farmer opens the card of work done for them, with its photos.
+  const cardReaders = requireRole('owner', 'staff', 'operator', 'farmer');
   const operatorOnly = requireRole('operator');
+  // The farmer confirms on their own phone, or the operator or the office answers for them.
+  const confirmers = requireRole('farmer', 'operator', 'owner', 'staff');
   router.use(['/jobs', '/job-cards'], authenticate, noStore);
 
   router.get('/jobs', anyone, validate(jobListQuerySchema, 'query'), async (req, res) => {
@@ -65,7 +73,7 @@ export function jobCardsRouter(service: JobCardsService, authenticate: RequestHa
     res.status(201).json(await service.start(req.user!, req.validated?.body as JobCardStartInput));
   });
 
-  router.get('/job-cards/:id', anyone, validate(idParamSchema, 'params'), async (req, res) => {
+  router.get('/job-cards/:id', cardReaders, validate(idParamSchema, 'params'), async (req, res) => {
     res.json(await service.get(req.user!, (req.validated?.params as IdParam).id));
   });
 
@@ -86,7 +94,7 @@ export function jobCardsRouter(service: JobCardsService, authenticate: RequestHa
   );
 
   router.post(
-    '/job-cards/:id/photo',
+    '/job-cards/:id/photos',
     operatorOnly,
     validate(idParamSchema, 'params'),
     receivePhoto,
@@ -98,24 +106,59 @@ export function jobCardsRouter(service: JobCardsService, authenticate: RequestHa
           { photo: 'Choose a photo' },
           'BAD_PHOTO',
         );
-      res.json(await service.savePhoto(req.user!, (req.validated?.params as IdParam).id, req.file.buffer));
+      res
+        .status(201)
+        .json(await service.savePhoto(req.user!, (req.validated?.params as IdParam).id, req.file.buffer));
     },
   );
 
-  router.get('/job-cards/:id/photo', anyone, validate(idParamSchema, 'params'), async (req, res) => {
-    const photo = await service.photoFile(req.user!, (req.validated?.params as IdParam).id);
-    res.setHeader('Content-Type', photo.contentType);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.sendFile(photo.path);
-  });
+  router.get(
+    '/job-cards/:id/photos',
+    cardReaders,
+    validate(idParamSchema, 'params'),
+    validate(photoListQuerySchema, 'query'),
+    async (req, res) => {
+      res.json(
+        await service.listPhotos(
+          req.user!,
+          (req.validated?.params as IdParam).id,
+          req.validated?.query as PhotoListQuery,
+        ),
+      );
+    },
+  );
 
-  router.post('/job-cards/:id/confirm', operatorOnly, validate(idParamSchema, 'params'), async (req, res) => {
+  router.delete(
+    '/job-cards/:id/photos/:photoId',
+    operatorOnly,
+    validate(photoParamsSchema, 'params'),
+    async (req, res) => {
+      const { id, photoId } = req.validated?.params as PhotoParams;
+      await service.removePhoto(req.user!, id, photoId);
+      res.status(204).end();
+    },
+  );
+
+  router.get(
+    '/job-cards/:id/photos/:photoId/file',
+    cardReaders,
+    validate(photoParamsSchema, 'params'),
+    async (req, res) => {
+      const { id, photoId } = req.validated?.params as PhotoParams;
+      const photo = await service.photoFile(req.user!, id, photoId);
+      res.setHeader('Content-Type', photo.contentType);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.sendFile(photo.path);
+    },
+  );
+
+  router.post('/job-cards/:id/confirm', confirmers, validate(idParamSchema, 'params'), async (req, res) => {
     res.json(await service.confirm(req.user!, (req.validated?.params as IdParam).id));
   });
 
   router.post(
     '/job-cards/:id/dispute',
-    operatorOnly,
+    confirmers,
     validate(idParamSchema, 'params'),
     validate(jobCardDisputeSchema),
     async (req, res) => {

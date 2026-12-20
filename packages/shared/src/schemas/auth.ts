@@ -16,3 +16,27 @@ export const loginSchema = z.object({
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
+
+export const SECRET_MISMATCH = 'The two entries do not match';
+
+/**
+ * A form that sets a password or PIN asks for it twice, both hidden, so a typing slip is caught before it locks
+ * someone out. Only the form checks the copy: the API schemas stay as they are, and the form leaves `confirm` out
+ * of what it sends.
+ */
+export function withConfirmation<Shape extends z.ZodRawShape, Field extends string & keyof Shape>(
+  schema: z.ZodObject<Shape>,
+  field: Field,
+) {
+  return schema
+    .extend({
+      confirm: z.string({ error: 'Type it again to confirm' }).min(1, { error: 'Type it again to confirm' }),
+    })
+    .refine(
+      (values) => {
+        const entered = values as Record<string, unknown>;
+        return entered[field] === entered.confirm;
+      },
+      { path: ['confirm'], error: SECRET_MISMATCH },
+    );
+}

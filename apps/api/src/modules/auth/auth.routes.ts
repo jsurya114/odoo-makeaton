@@ -22,7 +22,23 @@ export interface AuthRouterOptions {
 
 const COOKIE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
-function tooManyTries(res: Response, wait: number): never {
+/** Signs the user in on this browser. Used by sign-in and by a partner's sign-up. */
+export function startSession(
+  res: Response,
+  userId: number,
+  secret: string,
+  secureCookie: boolean,
+  sessionVersion?: number,
+): void {
+  res.cookie(AUTH_COOKIE, signSession(userId, secret, sessionVersion), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: secureCookie,
+    maxAge: COOKIE_MAX_AGE_MS,
+  });
+}
+
+export function tooManyTries(res: Response, wait: number): never {
   res.setHeader('Retry-After', String(wait));
   throw new HttpError(
     429,
@@ -54,12 +70,7 @@ export function authRouter(options: AuthRouterOptions): Router {
     // A correct sign-in clears this address's tries and gives back the account's try.
     limiter.reset(addressKey);
     accountLimiter.release(accountKey);
-    res.cookie(AUTH_COOKIE, signSession(user.id, secret), {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: secureCookie,
-      maxAge: COOKIE_MAX_AGE_MS,
-    });
+    startSession(res, user.id, secret, secureCookie, user.sessionVersion);
     res.json({ id: user.id, fullName: user.fullName, role: user.role });
   });
 

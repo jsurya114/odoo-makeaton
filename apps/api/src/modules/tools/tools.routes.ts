@@ -1,16 +1,22 @@
-// HTTP routes for checkout, return, settlement and overdue lists.
+// HTTP routes for the tools desk: tools free to lend, checkout, return, settlement and overdue lists.
 
 import {
+  availableToolsQuerySchema,
   toolCheckoutCreateSchema,
   toolCheckoutIdParamsSchema,
   toolCheckoutListQuerySchema,
   toolCheckoutReturnSchema,
+  toolIdParamsSchema,
+  toolQuoteQuerySchema,
+  type AvailableToolsQuery,
   type ToolCheckoutCreateInput,
   type ToolCheckoutListQuery,
   type ToolCheckoutReturnInput,
+  type ToolQuoteQuery,
 } from '@dharti/shared';
 import { Router } from 'express';
 import { requireAuth, requireRole, type UserLoader } from '../../middleware/auth.ts';
+import { noStore } from '../../middleware/no-store.ts';
 import { validate } from '../../middleware/validate.ts';
 import { createToolCheckoutService } from './tools.service.ts';
 
@@ -18,8 +24,28 @@ export type ToolCheckoutService = ReturnType<typeof createToolCheckoutService>;
 
 export function toolsRouter(service: ToolCheckoutService, loadUser: UserLoader, secret: string): Router {
   const router = Router();
-  // Scoped to this path: every router shares /api, so an unscoped guard would also block later modules.
-  router.use('/tool-checkouts', requireAuth(loadUser, secret), requireRole('owner', 'staff'));
+  // Scoped to these paths: every router shares /api, so an unscoped guard would also block later modules.
+  // Checkouts hold phone numbers, so nothing is kept by a browser or a proxy.
+  router.use(
+    ['/tools', '/tool-checkouts'],
+    requireAuth(loadUser, secret),
+    requireRole('owner', 'staff'),
+    noStore,
+  );
+
+  router.get('/tools/available', validate(availableToolsQuerySchema, 'query'), async (req, res) => {
+    res.json(await service.listAvailable(req.validated?.query as AvailableToolsQuery));
+  });
+
+  router.get(
+    '/tools/:id/quote',
+    validate(toolIdParamsSchema, 'params'),
+    validate(toolQuoteQuerySchema, 'query'),
+    async (req, res) => {
+      const { id } = req.validated?.params as { id: number };
+      res.json(await service.quote(id, req.validated?.query as ToolQuoteQuery));
+    },
+  );
 
   router.get('/tool-checkouts', validate(toolCheckoutListQuerySchema, 'query'), async (req, res) => {
     const query = req.validated?.query as ToolCheckoutListQuery;

@@ -1,7 +1,13 @@
 // Tests for the farmer and field input rules shared by the API and the forms.
 
 import { describe, expect, it } from 'vitest';
-import { farmerCreateSchema, farmerListQuerySchema, fieldCreateSchema } from './farmers.ts';
+import {
+  farmerCreateSchema,
+  farmerListQuerySchema,
+  fieldCreateSchema,
+  villageCreateSchema,
+  villageLookupQuerySchema,
+} from './farmers.ts';
 
 const ramesh = { fullName: '  Ramesh Patel ', phone: '9000000001', villageId: 4 };
 
@@ -175,5 +181,39 @@ describe('farmerListQuerySchema', () => {
     ['a village that is not a number', { villageId: 'x' }],
   ])('refuses %s', (_name, query) => {
     expect(farmerListQuerySchema.safeParse(query).success).toBe(false);
+  });
+});
+
+describe('villageLookupQuerySchema', () => {
+  it('trims the search text', () => {
+    expect(villageLookupQuerySchema.parse({ q: '  hatod ' })).toEqual({ q: 'hatod' });
+  });
+
+  it.each([
+    ['missing', {}],
+    ['one letter', { q: ' h ' }],
+    ['longer than 60 characters', { q: 'a'.repeat(61) }],
+  ])('refuses a search that is %s', (_case, query) => {
+    expect(villageLookupQuerySchema.safeParse(query).success).toBe(false);
+  });
+});
+
+describe('villageCreateSchema', () => {
+  const hatod = { name: ' Hatod ', districtId: 1, latitude: 22.796, longitude: 75.737 };
+
+  it('accepts a place in India and trims its name', () => {
+    expect(villageCreateSchema.parse(hatod)).toEqual({ ...hatod, name: 'Hatod' });
+  });
+
+  it.each([
+    ['an empty name', { ...hatod, name: '  ' }, 'name'],
+    ['no district', { ...hatod, districtId: undefined }, 'districtId'],
+    ['a latitude outside India', { ...hatod, latitude: 51.5 }, 'latitude'],
+    ['a longitude outside India', { ...hatod, longitude: -0.12 }, 'longitude'],
+    ['coordinates sent as text', { ...hatod, latitude: '22.7' }, 'latitude'],
+  ])('refuses %s', (_case, input, path) => {
+    const result = villageCreateSchema.safeParse(input);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([path]);
   });
 });

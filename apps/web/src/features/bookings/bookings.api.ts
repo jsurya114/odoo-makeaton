@@ -2,7 +2,19 @@
 // screen refetches the schedule and queue instead of patching rows by hand.
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  BreakdownInput,
+  BreakdownResult,
+  CancelInput,
+  LeaveInput,
+  OperatorItem,
+  PageResult,
+  QueueJumpInput,
+  RescheduleInput,
+  SlotOffer,
+} from '@dharti/shared';
 import { getJson, postJson } from '../../lib/api-client';
+import { requestKeys } from '../requests/requests.api';
 
 export type Machine = { id: number; code: string; type: string; status: string };
 export type MachineBlock = {
@@ -61,6 +73,14 @@ export function useSchedule(date: string) {
   });
 }
 
+/** Freed machine slots with the waiting farmers the office could offer each one to. */
+export function useSlotOffers() {
+  return useQuery({
+    queryKey: [...bookingKeys.all, 'offers'] as const,
+    queryFn: () => getJson<{ items: SlotOffer[] }>('/queue/offers'),
+  });
+}
+
 export function useQueue(page: number) {
   return useQuery({
     queryKey: bookingKeys.queue(page),
@@ -101,6 +121,48 @@ export function useServices() {
   });
 }
 
+/** Enough to show every operator in one choice list. */
+const ALL_OPERATORS = 100;
+
+export function useOperators() {
+  return useQuery({
+    queryKey: [...bookingKeys.all, 'operators'] as const,
+    queryFn: () => getJson<PageResult<OperatorItem>>(`/operators?pageSize=${ALL_OPERATORS}`),
+    staleTime: 10 * 60_000,
+  });
+}
+
+/** One office action on the board. The grid and the waiting list refresh after it. */
+function useBoardAction<Input, Result>(send: (input: Input) => Promise<Result>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+  });
+}
+
+/** Moves a booking to another time, or gives a waiting one its first slot. */
+export const useReschedule = (bookingId: number) =>
+  useBoardAction((input: RescheduleInput) => postJson<void>(`/bookings/${bookingId}/reschedule`, input));
+
+export const useCancelBooking = (bookingId: number) =>
+  useBoardAction((input: CancelInput) => postJson<void>(`/bookings/${bookingId}/cancel`, input));
+
+export const useQueueJump = (bookingId: number) =>
+  useBoardAction((input: QueueJumpInput) =>
+    postJson<{ toPosition: number }>(`/bookings/${bookingId}/queue-jump`, input),
+  );
+
+export const useAddLeave = () =>
+  useBoardAction(({ operatorId, ...input }: LeaveInput & { operatorId: number }) =>
+    postJson<{ reassigned: { bookingId: number }[] }>(`/operators/${operatorId}/leave`, input),
+  );
+
+export const useReportBreakdown = () =>
+  useBoardAction(({ machineId, ...input }: BreakdownInput & { machineId: number }) =>
+    postJson<BreakdownResult>(`/machines/${machineId}/breakdown`, input),
+  );
+
 export type NewBooking = {
   farmerId: number;
   fieldId: number;
@@ -108,6 +170,7 @@ export type NewBooking = {
   preferredDate: string;
   estimatedQuantity: number;
   slot?: { startsAt: string; hours: number };
+  requestId?: number;
 };
 export type CreatedBooking = { id: number; status: 'scheduled' | 'queued'; queuePosition: number | null };
 
@@ -115,6 +178,11 @@ export function useCreateBooking() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: NewBooking) => postJson<CreatedBooking>('/bookings', input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+        // A booking made from a request closes that request.
+        queryClient.invalidateQueries({ queryKey: requestKeys.all }),
+      ]),
   });
 }

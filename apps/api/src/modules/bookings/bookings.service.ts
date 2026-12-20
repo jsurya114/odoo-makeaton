@@ -7,6 +7,7 @@ import type { BookingCreateInput } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
 import { HttpError } from '../../lib/http-error.ts';
 import { findAvailability, weekLoad } from './availability.service.ts';
+import { queueBookingConfirmed } from './notify.ts';
 
 interface Row {
   [column: string]: unknown;
@@ -23,10 +24,32 @@ export interface BookingResult {
 
 const HOUR_MS = 3_600_000;
 
+/**
+ * Stops a farmer with too many bookings in the queue from adding another. The farmer's row stays locked until the
+ * booking is saved, so two requests at once are counted one after the other.
+ */
+async function assertFewWaiting(trx: Kysely<Database>, farmerId: number, maxWaiting: number): Promise<void> {
+  await sql`SELECT 1 FROM farmer WHERE id = ${farmerId} FOR NO KEY UPDATE`.execute(trx);
+  const waiting = (
+    await sql<Row>`SELECT count(*) AS total FROM booking WHERE farmer_id = ${farmerId} AND status = 'queued'`.execute(
+      trx,
+    )
+  ).rows[0]!;
+  if (Number(waiting.total) >= maxWaiting)
+    throw new HttpError(
+      409,
+      `You already have ${maxWaiting} bookings waiting. Call the office to add more`,
+      undefined,
+      'TOO_MANY_WAITING',
+    );
+}
+
+/** Creates a booking. `maxWaiting` applies when a farmer books for themselves; the office has no limit. */
 export async function createBooking(
   db: Kysely<Database>,
   input: BookingCreateInput,
   actor: { id: number },
+  limits: { maxWaiting?: number } = {},
 ): Promise<BookingResult> {
   return db.transaction().execute(async (trx) => {
     const farmer = (
@@ -41,6 +64,8 @@ export async function createBooking(
         { farmerId: 'Choose a farmer from the list' },
         'NOT_FOUND',
       );
+
+    if (limits.maxWaiting !== undefined) await assertFewWaiting(trx, input.farmerId, limits.maxWaiting);
 
     // Travel is measured to the field, which can be in another village than the farmer's home.
     const field = (
@@ -97,12 +122,16 @@ export async function createBooking(
         'NO_SEASON',
       );
 
+    const request = input.requestId
+      ? await takeRequest(trx, input.requestId, input.farmerId, actor.id)
+      : undefined;
+
     const created = (
       await sql<Row>`
-        INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, crop, preferred_date, queued_at,
+        INSERT INTO booking (booking_request_id, farmer_id, field_id, rental_service_id, season_id, crop, preferred_date, queued_at,
                              quoted_rate, estimated_quantity, created_by)
-        VALUES (${input.farmerId}, ${input.fieldId}, ${input.serviceId}, ${Number(season.id)}, ${input.crop ?? null},
-                ${input.preferredDate}::date, now(), ${String(rate.rate)}::numeric, ${input.estimatedQuantity}, ${actor.id})
+        VALUES (${input.requestId ?? null}, ${input.farmerId}, ${input.fieldId}, ${input.serviceId}, ${Number(season.id)}, ${input.crop ?? null},
+                ${input.preferredDate}::date, COALESCE(${request?.receivedAt ?? null}::timestamptz, now()), ${String(rate.rate)}::numeric, ${input.estimatedQuantity}, ${actor.id})
         RETURNING id`.execute(trx)
     ).rows[0]!;
     const bookingId = Number(created.id);
@@ -131,6 +160,7 @@ export async function createBooking(
       result.operatorId = placement.operatorId;
       await sql`UPDATE booking SET status = 'scheduled' WHERE id = ${bookingId}`.execute(trx);
       result.status = 'scheduled';
+      await queueBookingConfirmed(trx, bookingId);
     } else {
       const position = (
         await sql<Row>`SELECT queue_position FROM booking_queue WHERE booking_id = ${bookingId}`.execute(trx)
@@ -139,6 +169,35 @@ export async function createBooking(
     }
     return result;
   });
+}
+
+/**
+ * Claims the request a booking answers and marks it booked. The row is locked, so two staff cannot book the same
+ * request twice. The booking keeps the time the farmer first asked, so waiting for a call back costs no place.
+ */
+async function takeRequest(
+  trx: Kysely<Database>,
+  requestId: number,
+  farmerId: number,
+  actorId: number,
+): Promise<{ receivedAt: Date }> {
+  const request = (
+    await sql<Row>`SELECT status, farmer_id, received_at FROM booking_request WHERE id = ${requestId} FOR UPDATE`.execute(
+      trx,
+    )
+  ).rows[0];
+  if (!request) throw new HttpError(404, 'That request does not exist', undefined, 'NOT_FOUND');
+  if (request.status === 'booked' || request.status === 'declined')
+    throw new HttpError(409, 'That request has already been handled', undefined, 'REQUEST_HANDLED');
+  if (request.farmer_id !== null && Number(request.farmer_id) !== farmerId) {
+    const message = 'That request came from another farmer';
+    throw new HttpError(409, message, { farmerId: message }, 'REQUEST_OF_OTHER_FARMER');
+  }
+  await sql`
+    UPDATE booking_request
+    SET status = 'booked', farmer_id = ${farmerId}, handled_by = ${actorId}, handled_at = now()
+    WHERE id = ${requestId}`.execute(trx);
+  return { receivedAt: new Date(request.received_at as string) };
 }
 
 export interface Placement {

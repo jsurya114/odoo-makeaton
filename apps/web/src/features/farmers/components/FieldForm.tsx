@@ -13,14 +13,14 @@ import {
 import { FormField } from '../../../components/common/FormField';
 import { SelectField } from '../../../components/common/SelectField';
 import { ApiError } from '../../../lib/api-client';
-import { useAddField } from '../farmers.api';
+import { useAddField, type FarmerScope } from '../farmers.api';
 import { VillagePicker } from './VillagePicker';
 
 /** What the form holds while it is filled in. Ids and sizes are typed text until the shared schema reads them. */
 type FieldFormValues = { villageId: unknown; label: string; enteredArea: unknown; enteredUnit: AreaUnit };
 
 /** Props: the farmer, and the village the form starts with (their own). */
-type FieldFormProps = { farmerId: number; defaultVillage: Pick<VillageItem, 'id' | 'name' | 'nameHi'> };
+type FieldFormProps = { farmerId: FarmerScope; defaultVillage: Pick<VillageItem, 'id' | 'name' | 'nameHi'> };
 
 export function FieldForm({ farmerId, defaultVillage }: FieldFormProps) {
   const { t } = useTranslation();
@@ -56,7 +56,7 @@ export function FieldForm({ farmerId, defaultVillage }: FieldFormProps) {
 
   return (
     <form className="grid gap-4" noValidate onSubmit={form.handleSubmit(submit)}>
-      <h2 className="text-lg font-semibold">{t('fields.add')}</h2>
+      <h2 className="text-lg font-bold">{t('fields.add')}</h2>
       <FormField
         label={t('fields.label')}
         placeholder={t('fields.labelHint')}
@@ -92,7 +92,7 @@ export function FieldForm({ farmerId, defaultVillage }: FieldFormProps) {
       <button
         type="submit"
         disabled={addField.isPending}
-        className="min-h-12 rounded-lg bg-brand-600 px-5 font-medium text-white disabled:opacity-60"
+        className="min-h-12 rounded-xl bg-brand-600 shadow-button transition hover:bg-brand-700 px-5 font-medium text-white disabled:opacity-60"
       >
         {addField.isPending ? t('common.saving') : t('fields.save')}
       </button>
