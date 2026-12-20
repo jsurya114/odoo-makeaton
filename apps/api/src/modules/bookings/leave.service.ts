@@ -3,7 +3,8 @@
 
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
-import type { LeaveInput } from '@dharti/shared';
+import { createPageResult, getOffset } from '@dharti/shared';
+import type { LeaveInput, ListQuery, OperatorItem, PageResult } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
 import { HttpError } from '../../lib/http-error.ts';
 import { weekLoad } from './availability.service.ts';
@@ -11,6 +12,27 @@ import { queueBookingConfirmed } from './notify.ts';
 
 interface Row {
   [column: string]: unknown;
+}
+
+/** Operators who still work here, by name, for the leave form. */
+export async function listOperators(
+  db: Kysely<Database>,
+  query: ListQuery,
+): Promise<PageResult<OperatorItem>> {
+  const search = query.q ?? null;
+  const filter = sql`role = 'operator' AND is_active
+    AND (${search}::text IS NULL OR strpos(lower(full_name), lower(${search}::text)) > 0)`;
+  const [rows, count] = await Promise.all([
+    sql<Row>`SELECT id, full_name, phone FROM app_user WHERE ${filter}
+             ORDER BY full_name, id LIMIT ${query.pageSize} OFFSET ${getOffset(query)}`.execute(db),
+    sql<Row>`SELECT count(*) AS total FROM app_user WHERE ${filter}`.execute(db),
+  ]);
+  const items = rows.rows.map((row) => ({
+    id: Number(row.id),
+    fullName: String(row.full_name),
+    phone: String(row.phone),
+  }));
+  return createPageResult(items, Number(count.rows[0]!.total), query);
 }
 
 export async function addLeave(

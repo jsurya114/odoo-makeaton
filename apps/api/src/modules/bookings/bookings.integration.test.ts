@@ -440,6 +440,21 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
     ).toBe(0);
   });
 
+  it('lists working operators for the leave form, to the office only', async () => {
+    const list = (query: string) => request(app).get(`/api/operators${query}`);
+    expect((await list('')).status).toBe(401);
+    expect((await list('').set('Cookie', cookie(ids.operatorUser!))).status).toBe(403);
+    const page = await list('?page=1&pageSize=5').set(asStaff());
+    expect(page.body.items).toHaveLength(5);
+    expect(page.body).toMatchObject({ page: 1, pageSize: 5 });
+    await sql`UPDATE app_user SET is_active = false WHERE phone = '9000000010'`.execute(db);
+    expect((await list('?q=operator%2010').set(asStaff())).body.total).toBe(0);
+    await sql`UPDATE app_user SET is_active = true WHERE phone = '9000000010'`.execute(db);
+    expect((await list('?q=operator%2010').set(asStaff())).body.items).toEqual([
+      { id: expect.any(Number), fullName: 'Operator 10', phone: '9000000010' },
+    ]);
+  });
+
   it('refuses leave over booked jobs, or hands the jobs to other operators when asked', async () => {
     const made = await book(ids.farmer6!, { preferredDate: d26, slot: { startsAt: at(6, d26), hours: 3 } });
     const operatorId = Number(made.body.operatorId);
@@ -524,7 +539,12 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
     });
     expect(res.status).toBe(201);
     expect(res.body.machine).toBe(tractor.code);
-    expect(res.body.moved.map((m: { bookingId: number }) => m.bookingId)).toContain(a.body.id);
+    expect(res.body.moved).toContainEqual({
+      bookingId: a.body.id,
+      farmerName: 'Farmer 0',
+      farmerPhone: '9800000000',
+      toMachine: expect.any(String),
+    });
     expect(res.body.backInQueue).toEqual([]);
     expect((await machineOf(a.body.id)).code).not.toBe(tractor.code);
     expect(await live(a.body.id)).toBe(2);

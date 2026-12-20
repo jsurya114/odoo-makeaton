@@ -374,7 +374,57 @@
       "hoursError": "Enter 0.5 to 12 hours"
     },
     "hour": "{{hour}} {{period}}",
-    "legendTravel": "Travel"
+    "legendTravel": "Travel",
+    "actions": {
+      "manageFor": "Give a slot or change the booking of {{name}}",
+      "giveSlot": "Give slot",
+      "slotTitle": "Give a slot",
+      "moveTitle": "Move to another time",
+      "start": "Work starts",
+      "reason": "Reason",
+      "reasonOptional": "Reason (optional)",
+      "move": "Move the job",
+      "placed": "Slot given. The farmer gets a text.",
+      "moved": "Job moved. The farmer gets a text.",
+      "jumpTitle": "Move up the list",
+      "priority": "Priority",
+      "priorityHint": "Higher goes first. The reason is kept on record.",
+      "jump": "Move up",
+      "jumped": "Moved to number {{position}}.",
+      "cancelTitle": "Cancel the booking",
+      "cancelHint": "Call the farmer too: no text is sent.",
+      "cancel": "Cancel the booking",
+      "cancelled": "Booking cancelled."
+    },
+    "leave": {
+      "title": "Operator leave",
+      "operator": "Operator",
+      "from": "From",
+      "to": "To",
+      "note": "Note (optional)",
+      "reassign": "Hand their jobs to other operators",
+      "save": "Save leave",
+      "saved": "Leave saved.",
+      "reassigned_one": "Leave saved. {{count}} job has a new operator.",
+      "reassigned_other": "Leave saved. {{count}} jobs have a new operator."
+    },
+    "breakdown": {
+      "title": "Report breakdown",
+      "machine": "Machine",
+      "description": "What broke?",
+      "start": "Since (optional)",
+      "startHint": "Leave empty if it broke just now",
+      "hours": "Hours out of work",
+      "report": "Report breakdown",
+      "blocked": "{{machine}} is off the board until it is repaired or the time is over.",
+      "none": "No jobs were booked in that time.",
+      "moved": "Moved to another machine",
+      "movedHint": "These farmers get a text.",
+      "toMachine": "Now {{machine}}",
+      "call": "Call these farmers",
+      "callHint": "No other machine was free. They are back on the waiting list.",
+      "callFarmer": "Call {{name}}"
+    }
   },
   "home": {
     "greeting": {

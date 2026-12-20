@@ -2,15 +2,29 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarDays, ChevronLeft, ChevronRight, Hourglass, Plus } from 'lucide-react';
+import {
+  CalendarDays,
+  CalendarOff,
+  ChevronLeft,
+  ChevronRight,
+  Hourglass,
+  Plus,
+  TriangleAlert,
+} from 'lucide-react';
 import { todayInIst } from '@dharti/shared';
 import { Drawer } from '../../../components/common/Drawer';
 import { PageHeader } from '../../../components/common/PageHeader';
 import { ui } from '../../../lib/ui';
 import { useLiveBoard, useSchedule } from '../bookings.api';
+import { BookingActions, type BoardBooking } from '../components/BookingActions';
 import { BookingForm } from '../components/BookingForm';
+import { BreakdownForm } from '../components/BreakdownForm';
 import { DayGrid, GridLegend } from '../components/DayGrid';
+import { LeaveForm } from '../components/LeaveForm';
 import { QueueTable } from '../components/QueueTable';
+
+/** What the side panel shows, besides the new booking form. */
+type Panel = { kind: 'booking'; booking: BoardBooking } | { kind: 'leave' } | { kind: 'breakdown' };
 
 function shiftDate(date: string, days: number): string {
   const moved = new Date(`${date}T00:00:00Z`);
@@ -42,7 +56,30 @@ export function BookingBoardPage() {
     setBooking(false);
     setParams({}, { replace: true });
   }, [setParams]);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const closePanel = useCallback(() => setPanel(null), []);
   const isToday = date === todayInIst();
+
+  /** An operator's block has no farmer or travel, so the job is read from its machine block. */
+  function openJob(bookingId: number) {
+    const block = schedule.data?.machineBlocks.find((item) => item.bookingId === bookingId);
+    if (!block) return;
+    const start = Date.parse(block.startsAt) + block.travelMinutes * 60_000;
+    setPanel({
+      kind: 'booking',
+      booking: {
+        id: bookingId,
+        farmerName: block.farmerName ?? t('board.job'),
+        detail: block.villageName ?? '',
+        slot: {
+          startsAt: new Date(start).toISOString(),
+          hours: (Date.parse(block.endsAt) - start) / 3_600_000,
+        },
+        preferredDate: date,
+        priority: 0,
+      },
+    });
+  }
 
   return (
     <div className="grid gap-6">
@@ -68,6 +105,22 @@ export function BookingBoardPage() {
           from={farmerId ? { farmerId, ...(requestId ? { requestId } : {}) } : undefined}
           onDone={closeForm}
         />
+      </Drawer>
+
+      <Drawer
+        open={panel !== null}
+        title={
+          panel?.kind === 'booking' ? panel.booking.farmerName : t(`board.${panel?.kind ?? 'leave'}.title`)
+        }
+        onClose={closePanel}
+      >
+        {panel?.kind === 'booking' && (
+          <BookingActions key={panel.booking.id} booking={panel.booking} onDone={closePanel} />
+        )}
+        {panel?.kind === 'leave' && <LeaveForm date={date} onDone={closePanel} />}
+        {panel?.kind === 'breakdown' && (
+          <BreakdownForm machines={schedule.data?.machines ?? []} onDone={closePanel} />
+        )}
       </Drawer>
 
       <section className="grid gap-4">
@@ -120,8 +173,15 @@ export function BookingBoardPage() {
             />
             {live ? t('board.live') : t('board.offline')}
           </span>
-          <div className="ml-auto hidden lg:block">
-            <GridLegend />
+          <div className="flex flex-wrap gap-2 sm:ml-auto">
+            <button type="button" className={ui.secondary} onClick={() => setPanel({ kind: 'leave' })}>
+              <CalendarOff className="size-4" aria-hidden />
+              {t('board.leave.title')}
+            </button>
+            <button type="button" className={ui.secondary} onClick={() => setPanel({ kind: 'breakdown' })}>
+              <TriangleAlert className="size-4" aria-hidden />
+              {t('board.breakdown.title')}
+            </button>
           </div>
         </div>
         {schedule.isPending ? (
@@ -138,11 +198,9 @@ export function BookingBoardPage() {
             </button>
           </div>
         ) : (
-          <DayGrid schedule={schedule.data} />
+          <DayGrid schedule={schedule.data} onOpenJob={openJob} />
         )}
-        <div className="lg:hidden">
-          <GridLegend />
-        </div>
+        <GridLegend />
       </section>
 
       <section className={`${ui.card} grid gap-4 p-5 sm:p-6`}>
@@ -155,7 +213,21 @@ export function BookingBoardPage() {
             <p className="text-sm text-muted">{t('board.queue.hint')}</p>
           </div>
         </div>
-        <QueueTable />
+        <QueueTable
+          onManage={(entry) =>
+            setPanel({
+              kind: 'booking',
+              booking: {
+                id: entry.bookingId,
+                farmerName: entry.farmerName,
+                detail: `${entry.serviceName} · ${entry.villageName}`,
+                slot: null,
+                preferredDate: entry.preferredDate,
+                priority: entry.priority,
+              },
+            })
+          }
+        />
       </section>
     </div>
   );
