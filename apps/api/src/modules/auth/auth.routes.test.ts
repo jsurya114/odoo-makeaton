@@ -199,6 +199,31 @@ describe('access and refresh tokens', () => {
     expect((await refreshWith(app, second[REFRESH_COOKIE])).status).toBe(401);
   });
 
+  it('ends the session when a token from before the last one comes back, not only the one before it', async () => {
+    const app = appWithClock();
+    const first = await signIn(app);
+    const second = cookiesOf(await refreshWith(app, first[REFRESH_COOKIE]));
+    clock += 60_000;
+    const third = cookiesOf(await refreshWith(app, second[REFRESH_COOKIE]));
+    clock += 60_000;
+    expect((await refreshWith(app, first[REFRESH_COOKIE])).status).toBe(401); // two swaps old
+    expect((await refreshWith(app, third[REFRESH_COOKIE])).status).toBe(401); // the session is over
+  });
+
+  it('does not report a logout that did not happen when the session store fails', async () => {
+    const store = createMemorySessionStore();
+    const app = build(3, 20, undefined, {
+      ...store,
+      revoke: async () => Promise.reject(new Error('db down')),
+    });
+    const signed = await signIn(app);
+    const res = await request(app)
+      .post('/api/auth/logout')
+      .set('Cookie', `${REFRESH_COOKIE}=${signed[REFRESH_COOKIE]}`);
+    expect(res.status).toBe(500);
+    expect(res.headers['set-cookie']).toBeUndefined();
+  });
+
   it('lets two tabs refresh at the same moment without ending the session', async () => {
     const app = appWithClock();
     const first = await signIn(app);

@@ -140,12 +140,14 @@ export function authRouter(options: AuthRouterOptions): Router {
 
   // Logging out ends the session on the server too, so a copy of its refresh token stops working at once.
   router.post('/auth/logout', async (req, res) => {
+    let token: ReturnType<typeof readToken> = null;
     try {
-      const token = readToken(req, secret, 'refresh');
-      if (token?.sessionId) await sessions.revoke(token.sessionId);
+      token = readToken(req, secret, 'refresh');
     } catch {
       // A token that is expired or altered has nothing to end.
     }
+    // Outside the try: if the store fails, say so and keep the cookies, so the person can try again.
+    if (token?.sessionId) await sessions.revoke(token.sessionId);
     const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookie } as const;
     res.clearCookie(AUTH_COOKIE, cookie);
     res.clearCookie(REFRESH_COOKIE, { ...cookie, path: REFRESH_PATH });

@@ -63,6 +63,14 @@ describe.skipIf(!url)('sign-in sessions against PostgreSQL', () => {
     expect(row.rows[0]!.revoked_at).not.toBeNull();
   });
 
+  it('ends the session when an id from before the last swap comes back', async () => {
+    const id = await store.open(userId, 'g1');
+    await store.rotate(id, userId, 'g1', 'g2');
+    await store.rotate(id, userId, 'g2', 'g3');
+    expect(await store.rotate(id, userId, 'g1', 'g4')).toBe('refused'); // two swaps old
+    expect(await store.rotate(id, userId, 'g3', 'g5')).toBe('refused'); // and the session is over
+  });
+
   it('refuses another user, an unknown session and a revoked one', async () => {
     const id = await store.open(userId, 'r1');
     expect(await store.rotate(id, userId + 1, 'r1', 'r2')).toBe('refused');

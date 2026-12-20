@@ -14,7 +14,8 @@ export const REFRESH_GRACE_SECONDS = 10;
 /**
  * `rotated`: the id was current and has been swapped, so new cookies are issued.
  * `repeat`: the id was swapped a moment ago by another tab, whose answer already carries the new cookies.
- * `refused`: unknown, revoked, too old or reused. A reused id also ends the session.
+ * `refused`: unknown, revoked or too old. An old id that comes back (any id but the current one and, for a few
+ * seconds, the one before it) is reuse, and also ends the session.
  */
 export type RotateResult = 'rotated' | 'repeat' | 'refused';
 
@@ -62,6 +63,7 @@ export function createSessionStore(db: Kysely<Database>): SessionStore {
       const row = await db
         .selectFrom('login_session')
         .select([
+          'token_hash',
           'previous_hash',
           sql<boolean>`rotated_at > now() - make_interval(secs => ${REFRESH_GRACE_SECONDS})`.as('is_recent'),
         ])
@@ -69,8 +71,10 @@ export function createSessionStore(db: Kysely<Database>): SessionStore {
         .where('user_id', '=', userId)
         .where('revoked_at', 'is', null)
         .executeTakeFirst();
-      if (row?.previous_hash !== presented) return 'refused';
-      if (row.is_recent) return 'repeat';
+      // The signature proves the server issued this id for this session. If the session is still open and the id is not
+      // the current one, it is an old one, and a copy of it exists.
+      if (!row || row.token_hash === presented) return 'refused'; // gone, ended, or too old (the update checks that)
+      if (row.previous_hash === presented && row.is_recent) return 'repeat';
       // An old id came back after it was swapped: someone holds a copy. End the session for everyone.
       await db
         .updateTable('login_session')
@@ -126,8 +130,7 @@ export function createMemorySessionStore(now: () => number = Date.now): SessionS
         Object.assign(row, { previous: row.hash, hash: hashOf(nextId), rotatedAt: now() });
         return 'rotated';
       }
-      if (row.previous !== presented) return 'refused';
-      if (now() - row.rotatedAt < REFRESH_GRACE_SECONDS * 1000) return 'repeat';
+      if (row.previous === presented && now() - row.rotatedAt < REFRESH_GRACE_SECONDS * 1000) return 'repeat';
       row.revoked = true;
       return 'refused';
     },
