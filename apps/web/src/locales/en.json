@@ -606,7 +606,9 @@
       "chooseService": "Choose a service",
       "quantityError": "Enter more than zero",
       "hoursError": "Enter 0.5 to 12 hours",
-      "noFarmer": "No farmer matches. Check the name or phone."
+      "noFarmer": "No farmer matches. Check the name or phone.",
+      "noResourceHelp": "Choose another time, or keep the request safe on the waiting list. The farmer is offered a slot when one frees up.",
+      "queueInstead": "Add to the waiting list instead"
     },
     "hour": "{{hour}} {{period}}",
     "legendTravel": "Travel",
