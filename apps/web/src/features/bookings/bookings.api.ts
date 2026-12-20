@@ -2,6 +2,16 @@
 // screen refetches the schedule and queue instead of patching rows by hand.
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  BreakdownInput,
+  BreakdownResult,
+  CancelInput,
+  LeaveInput,
+  OperatorItem,
+  PageResult,
+  QueueJumpInput,
+  RescheduleInput,
+} from '@dharti/shared';
 import { getJson, postJson } from '../../lib/api-client';
 import { requestKeys } from '../requests/requests.api';
 
@@ -101,6 +111,48 @@ export function useServices() {
     staleTime: 10 * 60_000,
   });
 }
+
+/** Enough to show every operator in one choice list. */
+const ALL_OPERATORS = 100;
+
+export function useOperators() {
+  return useQuery({
+    queryKey: [...bookingKeys.all, 'operators'] as const,
+    queryFn: () => getJson<PageResult<OperatorItem>>(`/operators?pageSize=${ALL_OPERATORS}`),
+    staleTime: 10 * 60_000,
+  });
+}
+
+/** One office action on the board. The grid and the waiting list refresh after it. */
+function useBoardAction<Input, Result>(send: (input: Input) => Promise<Result>) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: send,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+  });
+}
+
+/** Moves a booking to another time, or gives a waiting one its first slot. */
+export const useReschedule = (bookingId: number) =>
+  useBoardAction((input: RescheduleInput) => postJson<void>(`/bookings/${bookingId}/reschedule`, input));
+
+export const useCancelBooking = (bookingId: number) =>
+  useBoardAction((input: CancelInput) => postJson<void>(`/bookings/${bookingId}/cancel`, input));
+
+export const useQueueJump = (bookingId: number) =>
+  useBoardAction((input: QueueJumpInput) =>
+    postJson<{ toPosition: number }>(`/bookings/${bookingId}/queue-jump`, input),
+  );
+
+export const useAddLeave = () =>
+  useBoardAction(({ operatorId, ...input }: LeaveInput & { operatorId: number }) =>
+    postJson<{ reassigned: { bookingId: number }[] }>(`/operators/${operatorId}/leave`, input),
+  );
+
+export const useReportBreakdown = () =>
+  useBoardAction(({ machineId, ...input }: BreakdownInput & { machineId: number }) =>
+    postJson<BreakdownResult>(`/machines/${machineId}/breakdown`, input),
+  );
 
 export type NewBooking = {
   farmerId: number;

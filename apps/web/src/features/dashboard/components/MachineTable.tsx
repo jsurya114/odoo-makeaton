@@ -1,25 +1,30 @@
-// Profit and use per machine for the period, the best earners first, with a switch to see only idle machines.
+// Profit and use per machine for the period, the best earners first. The owner's dashboard adds a switch to see
+// only idle machines; a shared link shows the table read-only. The page of machines comes from the caller.
 import { useTranslation } from 'react-i18next';
-import type { DashboardMachine } from '@dharti/shared';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { DashboardMachine, PageResult } from '@dharti/shared';
 import { CheckboxField } from '../../../components/common/CheckboxField';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
 import { MoneyText } from '../../../components/common/FormattedValue';
 import { Pagination } from '../../../components/common/Pagination';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { ApiError } from '../../../lib/api-client';
-import { useDashboardMachines, type DashboardPeriodFilter } from '../dashboard.api';
 
 type MachineTableProps = {
-  filter: DashboardPeriodFilter;
-  idleOnly: boolean;
-  page: number;
-  onIdleOnlyChange: (idleOnly: boolean) => void;
+  machines: UseQueryResult<PageResult<DashboardMachine>>;
   onPageChange: (page: number) => void;
+  /** Left out, the idle switch is not shown. */
+  idleOnly?: boolean;
+  onIdleOnlyChange?: (idleOnly: boolean) => void;
 };
 
-export function MachineTable({ filter, idleOnly, page, onIdleOnlyChange, onPageChange }: MachineTableProps) {
+export function MachineTable({
+  machines,
+  onPageChange,
+  idleOnly = false,
+  onIdleOnlyChange,
+}: MachineTableProps) {
   const { t } = useTranslation();
-  const machines = useDashboardMachines({ ...filter, idleOnly, page });
 
   const money = (
     key: string,
@@ -81,7 +86,9 @@ export function MachineTable({ filter, idleOnly, page, onIdleOnlyChange, onPageC
         <h2 id="machines-title" className="text-lg font-semibold">
           {t('dashboard.machines')}
         </h2>
-        <CheckboxField label={t('dashboard.idleOnly')} checked={idleOnly} onChange={onIdleOnlyChange} />
+        {onIdleOnlyChange && (
+          <CheckboxField label={t('dashboard.idleOnly')} checked={idleOnly} onChange={onIdleOnlyChange} />
+        )}
       </div>
       <DataTable
         columns={columns}

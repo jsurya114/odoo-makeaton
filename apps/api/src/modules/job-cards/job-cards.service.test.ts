@@ -158,6 +158,27 @@ describe('start', () => {
     ).rejects.toMatchObject({ status: 409, code: 'JOB_STARTED' });
   });
 
+  it('passes the offline id to the store so a repeated start finds its card', async () => {
+    const store = fakeStore();
+    const clientUuid = '6f1c1d0e-8f5e-4b7a-9d6e-2a4c3b1f0a9d';
+    await build(store).start(suresh, { bookingId: 1, hourMeterStart: '1200.0', clientUuid });
+    expect(vi.mocked(store.startCard).mock.calls[0]?.[0]).toMatchObject({ clientUuid });
+    const online = fakeStore();
+    await build(online).start(suresh, { bookingId: 1, hourMeterStart: '1200.0' });
+    expect(vi.mocked(online.startCard).mock.calls[0]?.[0]).not.toHaveProperty('clientUuid');
+  });
+
+  it('answers 409 when the offline id belongs to another job', async () => {
+    const store = fakeStore(card(), { startCard: async () => ({ outcome: 'uuid_taken' }) });
+    await expect(
+      build(store).start(suresh, {
+        bookingId: 1,
+        hourMeterStart: '1200.0',
+        clientUuid: '6f1c1d0e-8f5e-4b7a-9d6e-2a4c3b1f0a9d',
+      }),
+    ).rejects.toMatchObject({ status: 409, code: 'CLIENT_UUID_TAKEN' });
+  });
+
   it('answers 404 when the booking was cancelled or reassigned a moment ago', async () => {
     // The store rechecks the live assignment under a lock on the booking, so a cancel that committed first
     // comes back as "not assigned" even though the job was on the operator's screen.

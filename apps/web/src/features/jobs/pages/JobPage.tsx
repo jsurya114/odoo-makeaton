@@ -12,9 +12,12 @@ import { EvidenceSection } from '../components/EvidenceSection';
 import { FinishJobForm } from '../components/FinishJobForm';
 import { FuelForm } from '../components/FuelForm';
 import { JobStageBadge } from '../components/JobStageBadge';
-import { JobSummary } from '../components/JobSummary';
+import { JobSummary, Row } from '../components/JobSummary';
 import { StartJobForm } from '../components/StartJobForm';
 import { WHOLE_DAY, useJobCard, useJobs } from '../jobs.api';
+import { finishTarget } from '../offline/finish-target';
+import { draftStore } from '../offline/offline.db';
+import { isNetworkError, useDrafts } from '../offline/use-offline';
 
 export function JobPage() {
   const { t, i18n } = useTranslation();
@@ -24,6 +27,7 @@ export function JobPage() {
   const jobs = useJobs({ date, page: 1, pageSize: WHOLE_DAY });
   const job = jobs.data?.items.find((item) => item.bookingId === bookingId);
   const card = useJobCard(job?.jobCardId ?? null);
+  const draft = useDrafts().find((item) => item.bookingId === bookingId);
   const back = { to: `/jobs${date ? `?date=${date}` : ''}`, label: t('jobs.title') };
 
   useEffect(() => {
@@ -63,6 +67,16 @@ export function JobPage() {
 
   const language = i18n.resolvedLanguage;
   const cardData = card.data;
+  // Work saved on the phone is shown as if it were already sent, with a note that it still has to go.
+  const waitingOnPhone = draft !== undefined && !draft.failed;
+  const startedOnPhone = waitingOnPhone && draft.start !== undefined && job.stage === 'not_started';
+  const finishedOnPhone = waitingOnPhone && draft.finish !== undefined;
+  const stage = job.stage;
+  // A started job is finished against its card. The day carries the card id and start reading, so this works
+  // without signal even if the job was never opened before.
+  const finishOn =
+    !draft?.failed && stage === 'working' && !finishedOnPhone ? finishTarget(job, cardData) : null;
+  const cardUnreachable = card.isError && isNetworkError(card.error);
   return (
     <section className="mx-auto grid max-w-2xl gap-6">
       <Link
@@ -128,17 +142,48 @@ export function JobPage() {
         </dl>
       </article>
 
-      {job.stage === 'not_started' && (
+      {draft?.failed && (
+        <div role="alert" className="grid gap-3 rounded-card bg-status-danger-bg p-4 text-sm text-danger">
+          <p>{t('jobs.draftRefused', { message: draft.failed })}</p>
+          <button
+            type="button"
+            className="min-h-11 w-fit rounded-lg border border-danger px-4 font-medium"
+            onClick={() => void draftStore.remove(bookingId)}
+          >
+            {t('jobs.discard')}
+          </button>
+        </div>
+      )}
+      {waitingOnPhone && (
+        <p role="status" className="rounded-lg bg-status-warning-bg p-3 text-sm font-medium text-warning">
+          {t('jobs.waitingToSend')}
+        </p>
+      )}
+      {!draft?.failed && stage === 'not_started' && !startedOnPhone && (
         <div className="rounded-card border border-line bg-surface shadow-card p-4">
           <StartJobForm job={job} />
         </div>
       )}
-      {job.jobCardId !== null && card.isPending && (
+      {startedOnPhone && !finishedOnPhone && draft.start && (
+        <div className="rounded-card border border-line bg-surface shadow-card p-4">
+          <FinishJobForm job={job} hourMeterStart={draft.start.hourMeterStart} cardId={null} />
+        </div>
+      )}
+      {finishedOnPhone && draft.finish && (
+        <dl className="grid gap-2 rounded-card border border-line bg-surface shadow-card p-4 text-sm">
+          <Row label={t('jobs.meterEnd')} value={draft.finish.hourMeterEnd} />
+          <Row
+            label={t('jobs.areaCovered')}
+            value={t('jobs.acres', { acres: draft.finish.areaCoveredAcres })}
+          />
+        </dl>
+      )}
+      {job.jobCardId !== null && card.isLoading && !finishOn && (
         <p role="status" className="text-sm text-muted">
           {t('common.loading')}
         </p>
       )}
-      {job.jobCardId !== null && card.isError && (
+      {job.jobCardId !== null && card.isError && !(cardUnreachable && finishOn) && (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger">
           <p>{t('common.error')}</p>
           <button
@@ -150,12 +195,12 @@ export function JobPage() {
           </button>
         </div>
       )}
-      {cardData && job.stage === 'working' && (
+      {finishOn && (
         <div className="rounded-card border border-line bg-surface shadow-card p-4">
-          <FinishJobForm job={job} card={cardData} />
+          <FinishJobForm job={job} hourMeterStart={finishOn.hourMeterStart} cardId={finishOn.cardId} />
         </div>
       )}
-      {cardData && job.stage === 'finished' && (
+      {cardData && stage === 'finished' && (
         <>
           <JobSummary card={cardData} />
           <div className="rounded-card border border-line bg-surface shadow-card p-4">
@@ -163,7 +208,7 @@ export function JobPage() {
           </div>
         </>
       )}
-      {cardData && job.stage === 'confirmed' && (
+      {cardData && stage === 'confirmed' && (
         <>
           <JobSummary card={cardData} />
           <p role="status" className="rounded-xl bg-status-success-bg p-3 text-sm font-medium text-brand-700">
@@ -171,7 +216,7 @@ export function JobPage() {
           </p>
         </>
       )}
-      {cardData && job.stage !== 'not_started' && (
+      {cardData && stage !== 'not_started' && (
         <>
           <div className="rounded-card border border-line bg-surface shadow-card p-4">
             <FuelForm card={cardData} />

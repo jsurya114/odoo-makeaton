@@ -170,6 +170,16 @@ const MESSAGES: Record<string, Mapped> = {
     field: 'dueOn',
   },
   upi_has_reference: { message: 'Enter the UPI reference', code: 'UPI_REFERENCE', field: 'reference' },
+  payment_upi_reference_key: {
+    message: 'This UPI reference has already been used',
+    code: 'REFERENCE_USED',
+    field: 'reference',
+  },
+  payment_claim_reference_key: {
+    message: 'This UPI reference has already been used',
+    code: 'REFERENCE_USED',
+    field: 'reference',
+  },
   payment_farmer_id_fkey: {
     message: 'Choose a farmer from the list',
     code: 'UNKNOWN_FARMER',

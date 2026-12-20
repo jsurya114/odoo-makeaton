@@ -5,24 +5,13 @@
 
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
-import type { BreakdownInput } from '@dharti/shared';
+import type { BreakdownInput, BreakdownResult } from '@dharti/shared';
 import type { Database } from '../../lib/db.ts';
 import { HttpError } from '../../lib/http-error.ts';
 import { queueBreakdownAlert, queueMessage, whenText } from './notify.ts';
 
 interface Row {
   [column: string]: unknown;
-}
-
-export interface BreakdownResult {
-  maintenanceEventId: number;
-  machine: string;
-  from: string;
-  to: string;
-  moved: { bookingId: number; toMachine: string }[];
-  backInQueue: { bookingId: number; farmerName: string; farmerPhone: string }[];
-  /** Owner and staff alerted in the outbox. */
-  alerted: number;
 }
 
 const HOUR_MS = 3_600_000;
@@ -72,8 +61,9 @@ export async function reportBreakdown(
 
     const affected = (
       await sql<Row>`
-        SELECT ms.id, ms.booking_id, ms.starts_at, ms.ends_at, ms.travel_minutes, b.farmer_id
-        FROM machine_schedule ms JOIN booking b ON b.id = ms.booking_id
+        SELECT ms.id, ms.booking_id, ms.starts_at, ms.ends_at, ms.travel_minutes, b.farmer_id,
+               f.full_name AS farmer_name, f.phone AS farmer_phone
+        FROM machine_schedule ms JOIN booking b ON b.id = ms.booking_id JOIN farmer f ON f.id = b.farmer_id
         WHERE ms.machine_id = ${machineId} AND ms.kind = 'job' AND NOT ms.is_cancelled
           -- Only work that has not started: a finished or running job, or one with a job card, is never moved.
           AND b.status = 'scheduled' AND NOT EXISTS (SELECT 1 FROM job_card jc WHERE jc.booking_id = b.id)
@@ -120,11 +110,12 @@ export async function reportBreakdown(
       }
 
       const bookingId = Number(block.booking_id);
+      const farmer = { farmerName: String(block.farmer_name), farmerPhone: String(block.farmer_phone) };
       const workStart = new Date(
         new Date(block.starts_at as string).getTime() + Number(block.travel_minutes) * 60_000,
       );
       if (movedTo) {
-        result.moved.push({ bookingId, toMachine: movedTo });
+        result.moved.push({ bookingId, ...farmer, toMachine: movedTo });
         await queueMessage(trx, {
           farmerId: Number(block.farmer_id),
           templateCode: 'breakdown_delay',
@@ -140,16 +131,7 @@ export async function reportBreakdown(
           trx,
         );
         await sql`UPDATE booking SET status = 'queued' WHERE id = ${bookingId}`.execute(trx);
-        const farmer = (
-          await sql<Row>`SELECT full_name, phone FROM farmer WHERE id = ${Number(block.farmer_id)}`.execute(
-            trx,
-          )
-        ).rows[0]!;
-        result.backInQueue.push({
-          bookingId,
-          farmerName: String(farmer.full_name),
-          farmerPhone: String(farmer.phone),
-        });
+        result.backInQueue.push({ bookingId, ...farmer });
       }
     }
 
@@ -169,7 +151,7 @@ export async function reportBreakdown(
     });
     await sql`
       INSERT INTO audit_log (actor_id, action, entity, entity_id, details)
-      VALUES (${actor.id}, 'machine_breakdown', 'machine', ${machineId}, ${JSON.stringify({ maintenanceEventId: eventId, from, to, moved: result.moved, backInQueue: result.backInQueue.map((b) => b.bookingId) })}::jsonb)`.execute(
+      VALUES (${actor.id}, 'machine_breakdown', 'machine', ${machineId}, ${JSON.stringify({ maintenanceEventId: eventId, from, to, moved: result.moved.map(({ bookingId, toMachine }) => ({ bookingId, toMachine })), backInQueue: result.backInQueue.map((b) => b.bookingId) })}::jsonb)`.execute(
       trx,
     );
     return result;

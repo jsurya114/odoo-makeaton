@@ -4,7 +4,7 @@
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Version           | 1.0                                                                                                                                                        |
 | Owner             | Database owner (Jasil M)                                                                                                                                   |
-| Generated from    | Migrations `0001` to `0004`                                                                                                                                |
+| Generated from    | Migrations `0001` to `0012`                                                                                                                                |
 | Source of truth   | [`db/migrations/`](../db/migrations)                                                                                                                       |
 | Related documents | [Data model and ER diagram](data-model.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) |
 
@@ -24,7 +24,7 @@ This document lists every table, column, rule and index in the database. It is *
 
 ## Contents
 
-- [Summary](#summary): 39 tables, 14 views, 23 enumerated types
+- [Summary](#summary): 42 tables, 14 views, 26 enumerated types
 - [People and places](#people-and-places)
 - [Requests, bookings and seasons](#requests-bookings-and-seasons)
 - [Fleet, services and rates](#fleet-services-and-rates)
@@ -42,19 +42,19 @@ This document lists every table, column, rule and index in the database. It is *
 
 ## Summary
 
-| Area                           | Tables                                                                                                                                                      |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| People and places              | [app_user](#app-user), [district](#district), [village](#village), [farmer_group](#farmer-group), [farmer](#farmer), [field](#field)                        |
-| Requests, bookings and seasons | [season](#season), [booking_request](#booking-request), [booking](#booking)                                                                                 |
-| Fleet, services and rates      | [machine_type](#machine-type), [machine](#machine), [rental_service](#rental-service), [service_requirement](#service-requirement), [rate_card](#rate-card) |
-| Scheduling                     | [machine_schedule](#machine-schedule), [operator_schedule](#operator-schedule)                                                                              |
-| Field work                     | [job_card](#job-card), [fuel_log](#fuel-log), [job_card_photo](#job-card-photo), [field_cash](#field-cash)                                                  |
-| Tools                          | [tool](#tool), [tool_checkout](#tool-checkout)                                                                                                              |
-| Maintenance and parts          | [maintenance_event](#maintenance-event), [spare_part](#spare-part), [spare_part_movement](#spare-part-movement)                                             |
-| Billing and payments           | [invoice](#invoice), [invoice_line](#invoice-line), [payment](#payment)                                                                                     |
-| Money out                      | [expense](#expense), [machine_loan](#machine-loan), [subsidy_claim](#subsidy-claim), [operator_payout](#operator-payout)                                    |
-| Partners                       | [partner](#partner), [partner_equipment](#partner-equipment), [partner_payout](#partner-payout)                                                             |
-| Messages and system            | [message_template](#message-template), [notification_outbox](#notification-outbox), [audit_log](#audit-log), [report_share](#report-share)                  |
+| Area                           | Tables                                                                                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| People and places              | [app_user](#app-user), [farmer_account](#farmer-account), [district](#district), [village](#village), [farmer_group](#farmer-group), [farmer](#farmer), [field](#field) |
+| Requests, bookings and seasons | [season](#season), [booking_request](#booking-request), [booking](#booking)                                                                                             |
+| Fleet, services and rates      | [machine_type](#machine-type), [machine](#machine), [rental_service](#rental-service), [service_requirement](#service-requirement), [rate_card](#rate-card)             |
+| Scheduling                     | [machine_schedule](#machine-schedule), [operator_schedule](#operator-schedule)                                                                                          |
+| Field work                     | [job_card](#job-card), [fuel_log](#fuel-log), [job_card_photo](#job-card-photo), [field_cash](#field-cash)                                                              |
+| Tools                          | [tool](#tool), [tool_checkout](#tool-checkout), [tool_inspection](#tool-inspection)                                                                                     |
+| Maintenance and parts          | [maintenance_event](#maintenance-event), [spare_part](#spare-part), [spare_part_movement](#spare-part-movement)                                                         |
+| Billing and payments           | [invoice](#invoice), [invoice_line](#invoice-line), [payment_claim](#payment-claim), [payment](#payment)                                                                |
+| Money out                      | [expense](#expense), [machine_loan](#machine-loan), [subsidy_claim](#subsidy-claim), [operator_payout](#operator-payout)                                                |
+| Partners                       | [partner](#partner), [partner_equipment](#partner-equipment), [partner_payout](#partner-payout)                                                                         |
+| Messages and system            | [message_template](#message-template), [notification_outbox](#notification-outbox), [audit_log](#audit-log), [report_share](#report-share)                              |
 
 ## People and places
 
@@ -64,26 +64,53 @@ Who the business works with and where.
 
 Staff and operators who sign in. `role` decides what they may do; operators also carry an hourly wage and a PIN.
 
-| Column          | Type                       | Null     | Default            | Notes                                   |
-| --------------- | -------------------------- | -------- | ------------------ | --------------------------------------- |
-| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                      |
-| `full_name`     | `text`                     | NOT NULL |                    |                                         |
-| `phone`         | `text`                     | NOT NULL |                    | Unique                                  |
-| `role`          | `user_role`                | NOT NULL |                    | One of: owner, staff, operator, partner |
-| `password_hash` | `text`                     | NOT NULL |                    |                                         |
-| `hourly_wage`   | `numeric(8,2)`             | null     |                    |                                         |
-| `is_active`     | `boolean`                  | NOT NULL | `true`             |                                         |
-| `created_at`    | `timestamp with time zone` | NOT NULL | `now()`            |                                         |
+| Column            | Type                       | Null     | Default            | Notes                                           |
+| ----------------- | -------------------------- | -------- | ------------------ | ----------------------------------------------- |
+| `id`              | `bigint`                   | NOT NULL | `generated always` | PK                                              |
+| `full_name`       | `text`                     | NOT NULL |                    |                                                 |
+| `phone`           | `text`                     | NOT NULL |                    | Unique                                          |
+| `role`            | `user_role`                | NOT NULL |                    | One of: owner, staff, operator, partner, farmer |
+| `password_hash`   | `text`                     | NOT NULL |                    |                                                 |
+| `hourly_wage`     | `numeric(8,2)`             | null     |                    |                                                 |
+| `is_active`       | `boolean`                  | NOT NULL | `true`             |                                                 |
+| `created_at`      | `timestamp with time zone` | NOT NULL | `now()`            |                                                 |
+| `session_version` | `integer`                  | NOT NULL | `1`                |                                                 |
 
 **Rules**
 
-| Name                         | Kind   | Definition                                                               |
-| ---------------------------- | ------ | ------------------------------------------------------------------------ |
-| `app_user_full_name_check`   | Check  | `CHECK ((length(TRIM(BOTH FROM full_name)) > 0))`                        |
-| `app_user_hourly_wage_check` | Check  | `CHECK ((hourly_wage >= (0)::numeric))`                                  |
-| `app_user_phone_check`       | Check  | `CHECK ((phone ~ '^[6-9][0-9]{9}$'::text))`                              |
-| `operator_has_wage`          | Check  | `CHECK (((role <> 'operator'::user_role) OR (hourly_wage IS NOT NULL)))` |
-| `app_user_id_role_key`       | Unique | `UNIQUE (id, role)`                                                      |
+| Name                             | Kind   | Definition                                                               |
+| -------------------------------- | ------ | ------------------------------------------------------------------------ |
+| `app_user_full_name_check`       | Check  | `CHECK ((length(TRIM(BOTH FROM full_name)) > 0))`                        |
+| `app_user_hourly_wage_check`     | Check  | `CHECK ((hourly_wage >= (0)::numeric))`                                  |
+| `app_user_phone_check`           | Check  | `CHECK ((phone ~ '^[6-9][0-9]{9}$'::text))`                              |
+| `app_user_session_version_check` | Check  | `CHECK ((session_version > 0))`                                          |
+| `operator_has_wage`              | Check  | `CHECK (((role <> 'operator'::user_role) OR (hourly_wage IS NOT NULL)))` |
+| `app_user_id_role_key`           | Unique | `UNIQUE (id, role)`                                                      |
+
+### farmer_account
+
+A farmer's own sign-in to the portal: joins one login to one farmer, so a farmer sees only their own records.
+
+| Column       | Type                       | Null     | Default    | Notes                                                                      |
+| ------------ | -------------------------- | -------- | ---------- | -------------------------------------------------------------------------- |
+| `user_id`    | `bigint`                   | NOT NULL |            | FK (composite) → app_user; PK                                              |
+| `user_role`  | `user_role`                | NOT NULL | `'farmer'` | FK (composite) → app_user; One of: owner, staff, operator, partner, farmer |
+| `farmer_id`  | `bigint`                   | NOT NULL |            | FK → farmer.id; Unique                                                     |
+| `granted_by` | `bigint`                   | null     |            | FK → app_user.id                                                           |
+| `created_at` | `timestamp with time zone` | NOT NULL | `now()`    |                                                                            |
+
+**Rules**
+
+| Name                             | Kind        | Definition                                                       |
+| -------------------------------- | ----------- | ---------------------------------------------------------------- |
+| `farmer_account_user_role_check` | Check       | `CHECK ((user_role = 'farmer'::user_role))`                      |
+| `farmer_account_user_fkey`       | Foreign key | `FOREIGN KEY (user_id, user_role) REFERENCES app_user(id, role)` |
+
+**Indexes**
+
+| Name                         | Definition                                           |
+| ---------------------------- | ---------------------------------------------------- |
+| `farmer_account_waiting_idx` | `USING btree (farmer_id) WHERE (granted_by IS NULL)` |
 
 ### district
 
@@ -483,17 +510,17 @@ The machine calendar. Jobs, services and breakdowns share it, so a broken machin
 
 The operator calendar for jobs and leave, so an operator on leave cannot be booked.
 
-| Column          | Type                       | Null     | Default            | Notes                                                              |
-| --------------- | -------------------------- | -------- | ------------------ | ------------------------------------------------------------------ |
-| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                                                 |
-| `operator_id`   | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                          |
-| `operator_role` | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner |
-| `kind`          | `operator_block_kind`      | NOT NULL |                    | One of: job, leave                                                 |
-| `booking_id`    | `bigint`                   | null     |                    | FK → booking.id                                                    |
-| `starts_at`     | `timestamp with time zone` | NOT NULL |                    |                                                                    |
-| `ends_at`       | `timestamp with time zone` | NOT NULL |                    |                                                                    |
-| `is_cancelled`  | `boolean`                  | NOT NULL | `false`            |                                                                    |
-| `note`          | `text`                     | null     |                    |                                                                    |
+| Column          | Type                       | Null     | Default            | Notes                                                                      |
+| --------------- | -------------------------- | -------- | ------------------ | -------------------------------------------------------------------------- |
+| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                                                         |
+| `operator_id`   | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                                  |
+| `operator_role` | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner, farmer |
+| `kind`          | `operator_block_kind`      | NOT NULL |                    | One of: job, leave                                                         |
+| `booking_id`    | `bigint`                   | null     |                    | FK → booking.id                                                            |
+| `starts_at`     | `timestamp with time zone` | NOT NULL |                    |                                                                            |
+| `ends_at`       | `timestamp with time zone` | NOT NULL |                    |                                                                            |
+| `is_cancelled`  | `boolean`                  | NOT NULL | `false`            |                                                                            |
+| `note`          | `text`                     | null     |                    |                                                                            |
 
 **Rules**
 
@@ -519,26 +546,26 @@ What happened in the field.
 
 The operator's record of one job: start and end meter readings, stuck time, area covered, finished-field photo and the farmer's confirmation. Billing is calculated from it.
 
-| Column                      | Type                       | Null     | Default            | Notes                                                              |
-| --------------------------- | -------------------------- | -------- | ------------------ | ------------------------------------------------------------------ |
-| `id`                        | `bigint`                   | NOT NULL | `generated always` | PK                                                                 |
-| `booking_id`                | `bigint`                   | NOT NULL |                    | FK → booking.id; Unique                                            |
-| `machine_id`                | `integer`                  | NOT NULL |                    | FK → machine.id                                                    |
-| `operator_id`               | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                          |
-| `operator_role`             | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner |
-| `started_at`                | `timestamp with time zone` | NOT NULL |                    |                                                                    |
-| `ended_at`                  | `timestamp with time zone` | null     |                    |                                                                    |
-| `hour_meter_start`          | `numeric(9,1)`             | NOT NULL |                    |                                                                    |
-| `hour_meter_end`            | `numeric(9,1)`             | null     |                    |                                                                    |
-| `downtime_minutes`          | `smallint`                 | NOT NULL | `0`                |                                                                    |
-| `downtime_reason`           | `text`                     | null     |                    |                                                                    |
-| `area_covered_acres`        | `numeric(7,2)`             | null     |                    |                                                                    |
-| `finished_field_photo_path` | `text`                     | null     |                    |                                                                    |
-| `farmer_confirmed_at`       | `timestamp with time zone` | null     |                    |                                                                    |
-| `farmer_dispute_note`       | `text`                     | null     |                    |                                                                    |
-| `counted_engine_hours`      | `numeric(9,1)`             | NOT NULL | `0`                |                                                                    |
-| `farmer_disputed_at`        | `timestamp with time zone` | null     |                    |                                                                    |
-| `client_uuid`               | `uuid`                     | null     |                    | Unique                                                             |
+| Column                      | Type                       | Null     | Default            | Notes                                                                      |
+| --------------------------- | -------------------------- | -------- | ------------------ | -------------------------------------------------------------------------- |
+| `id`                        | `bigint`                   | NOT NULL | `generated always` | PK                                                                         |
+| `booking_id`                | `bigint`                   | NOT NULL |                    | FK → booking.id; Unique                                                    |
+| `machine_id`                | `integer`                  | NOT NULL |                    | FK → machine.id                                                            |
+| `operator_id`               | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                                  |
+| `operator_role`             | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner, farmer |
+| `started_at`                | `timestamp with time zone` | NOT NULL |                    |                                                                            |
+| `ended_at`                  | `timestamp with time zone` | null     |                    |                                                                            |
+| `hour_meter_start`          | `numeric(9,1)`             | NOT NULL |                    |                                                                            |
+| `hour_meter_end`            | `numeric(9,1)`             | null     |                    |                                                                            |
+| `downtime_minutes`          | `smallint`                 | NOT NULL | `0`                |                                                                            |
+| `downtime_reason`           | `text`                     | null     |                    |                                                                            |
+| `area_covered_acres`        | `numeric(7,2)`             | null     |                    |                                                                            |
+| `finished_field_photo_path` | `text`                     | null     |                    |                                                                            |
+| `farmer_confirmed_at`       | `timestamp with time zone` | null     |                    |                                                                            |
+| `farmer_dispute_note`       | `text`                     | null     |                    |                                                                            |
+| `counted_engine_hours`      | `numeric(9,1)`             | NOT NULL | `0`                |                                                                            |
+| `farmer_disputed_at`        | `timestamp with time zone` | null     |                    |                                                                            |
+| `client_uuid`               | `uuid`                     | null     |                    | Unique                                                                     |
 
 **Rules**
 
@@ -675,32 +702,40 @@ One tool that can be checked out, such as a sprayer or a pump.
 
 ### tool_checkout
 
-One loan of a tool: condition out and back, due date, deposit and the late and damage charges. A tool has at most one open checkout.
+One loan of a tool: condition out and back, due date, the deposit and how it was paid, the late and damage charges, and how the refund was handed back. A tool has at most one open checkout.
 
-| Column             | Type                       | Null     | Default            | Notes                             |
-| ------------------ | -------------------------- | -------- | ------------------ | --------------------------------- |
-| `id`               | `bigint`                   | NOT NULL | `generated always` | PK                                |
-| `tool_id`          | `integer`                  | NOT NULL |                    | FK → tool.id                      |
-| `farmer_id`        | `bigint`                   | NOT NULL |                    | FK → farmer.id                    |
-| `booking_id`       | `bigint`                   | null     |                    | FK → booking.id                   |
-| `checked_out_at`   | `timestamp with time zone` | NOT NULL | `now()`            |                                   |
-| `due_back_at`      | `timestamp with time zone` | NOT NULL |                    |                                   |
-| `daily_rate`       | `numeric(8,2)`             | NOT NULL |                    |                                   |
-| `deposit_amount`   | `numeric(8,2)`             | NOT NULL |                    |                                   |
-| `condition_out`    | `tool_condition`           | NOT NULL |                    | One of: good, worn, damaged, lost |
-| `checked_out_by`   | `bigint`                   | NOT NULL |                    | FK → app_user.id                  |
-| `returned_at`      | `timestamp with time zone` | null     |                    |                                   |
-| `condition_in`     | `tool_condition`           | null     |                    | One of: good, worn, damaged, lost |
-| `damage_note`      | `text`                     | null     |                    |                                   |
-| `damage_charge`    | `numeric(8,2)`             | NOT NULL | `0`                |                                   |
-| `deposit_refunded` | `numeric(8,2)`             | null     |                    |                                   |
-| `checked_in_by`    | `bigint`                   | null     |                    | FK → app_user.id                  |
+| Column              | Type                       | Null     | Default            | Notes                             |
+| ------------------- | -------------------------- | -------- | ------------------ | --------------------------------- |
+| `id`                | `bigint`                   | NOT NULL | `generated always` | PK                                |
+| `tool_id`           | `integer`                  | NOT NULL |                    | FK → tool.id                      |
+| `farmer_id`         | `bigint`                   | NOT NULL |                    | FK → farmer.id                    |
+| `booking_id`        | `bigint`                   | null     |                    | FK → booking.id                   |
+| `checked_out_at`    | `timestamp with time zone` | NOT NULL | `now()`            |                                   |
+| `due_back_at`       | `timestamp with time zone` | NOT NULL |                    |                                   |
+| `daily_rate`        | `numeric(8,2)`             | NOT NULL |                    |                                   |
+| `deposit_amount`    | `numeric(8,2)`             | NOT NULL |                    |                                   |
+| `condition_out`     | `tool_condition`           | NOT NULL |                    | One of: good, worn, damaged, lost |
+| `checked_out_by`    | `bigint`                   | NOT NULL |                    | FK → app_user.id                  |
+| `returned_at`       | `timestamp with time zone` | null     |                    |                                   |
+| `condition_in`      | `tool_condition`           | null     |                    | One of: good, worn, damaged, lost |
+| `damage_note`       | `text`                     | null     |                    |                                   |
+| `damage_charge`     | `numeric(8,2)`             | NOT NULL | `0`                |                                   |
+| `deposit_refunded`  | `numeric(8,2)`             | null     |                    |                                   |
+| `checked_in_by`     | `bigint`                   | null     |                    | FK → app_user.id                  |
+| `deposit_method`    | `payment_method`           | null     |                    | One of: cash, upi, bank_transfer  |
+| `deposit_reference` | `text`                     | null     |                    |                                   |
+| `refund_method`     | `payment_method`           | null     |                    | One of: cash, upi, bank_transfer  |
+| `refund_reference`  | `text`                     | null     |                    |                                   |
 
 **Rules**
 
 | Name                                 | Kind  | Definition                                                                                                                                                                                                                                                 |
 | ------------------------------------ | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `damage_is_explained`                | Check | `CHECK (((damage_charge = (0)::numeric) OR ((damage_note IS NOT NULL) AND (length(TRIM(BOTH FROM damage_note)) > 0))))`                                                                                                                                    |
+| `deposit_is_paid`                    | Check | `CHECK (((deposit_amount > (0)::numeric) = (deposit_method IS NOT NULL)))`                                                                                                                                                                                 |
+| `deposit_upi_has_reference`          | Check | `CHECK (((deposit_method IS DISTINCT FROM 'upi'::payment_method) OR ((deposit_reference IS NOT NULL) AND (length(TRIM(BOTH FROM deposit_reference)) > 0))))`                                                                                               |
+| `refund_is_handed_back`              | Check | `CHECK (((COALESCE(deposit_refunded, (0)::numeric) > (0)::numeric) = (refund_method IS NOT NULL)))`                                                                                                                                                        |
+| `refund_upi_has_reference`           | Check | `CHECK (((refund_method IS DISTINCT FROM 'upi'::payment_method) OR ((refund_reference IS NOT NULL) AND (length(TRIM(BOTH FROM refund_reference)) > 0))))`                                                                                                  |
 | `refund_within_deposit`              | Check | `CHECK (((deposit_refunded IS NULL) OR ((deposit_refunded >= (0)::numeric) AND (deposit_refunded <= deposit_amount))))`                                                                                                                                    |
 | `return_is_complete`                 | Check | `CHECK ((((returned_at IS NULL) AND (condition_in IS NULL) AND (checked_in_by IS NULL) AND (deposit_refunded IS NULL)) OR ((returned_at IS NOT NULL) AND (condition_in IS NOT NULL) AND (checked_in_by IS NOT NULL) AND (deposit_refunded IS NOT NULL))))` |
 | `tool_checkout_check`                | Check | `CHECK ((due_back_at > checked_out_at))`                                                                                                                                                                                                                   |
@@ -717,6 +752,25 @@ One loan of a tool: condition out and back, due date, deposit and the late and d
 | `tool_checkout_farmer_idx`        | `USING btree (farmer_id)`                                  |
 | `tool_checkout_one_open_per_tool` | `UNIQUE USING btree (tool_id) WHERE (returned_at IS NULL)` |
 | `tool_checkout_open_idx`          | `USING btree (due_back_at) WHERE (returned_at IS NULL)`    |
+
+### tool_inspection
+
+One checklist item seen when a tool went out or came back: fine, or what was wrong with it.
+
+| Column             | Type               | Null     | Default | Notes                                                                |
+| ------------------ | ------------------ | -------- | ------- | -------------------------------------------------------------------- |
+| `tool_checkout_id` | `bigint`           | NOT NULL |         | FK → tool_checkout.id; PK (part)                                     |
+| `stage`            | `inspection_stage` | NOT NULL |         | PK (part); One of: out, in                                           |
+| `item`             | `tool_check_item`  | NOT NULL |         | PK (part); One of: body, blade_nozzle, tank_hose, accessories, clean |
+| `is_ok`            | `boolean`          | NOT NULL |         |                                                                      |
+| `note`             | `text`             | null     |         |                                                                      |
+
+**Rules**
+
+| Name                         | Kind  | Definition                                                                       |
+| ---------------------------- | ----- | -------------------------------------------------------------------------------- |
+| `problem_is_explained`       | Check | `CHECK ((is_ok OR ((note IS NOT NULL) AND (length(TRIM(BOTH FROM note)) > 0))))` |
+| `tool_inspection_note_check` | Check | `CHECK (((note IS NULL) OR (length(note) <= 200)))`                              |
 
 ## Maintenance and parts
 
@@ -876,6 +930,40 @@ One charge on an invoice, from a job card or a tool checkout, or entered by hand
 | `invoice_line_invoice_idx`  | `USING btree (invoice_id)`  |
 | `invoice_line_job_card_idx` | `USING btree (job_card_id)` |
 
+### payment_claim
+
+A UPI payment a farmer reported. Waits until the office accepts it, which adds a payment, or rejects it with a reason.
+
+| Column          | Type                       | Null     | Default            | Notes                               |
+| --------------- | -------------------------- | -------- | ------------------ | ----------------------------------- |
+| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                  |
+| `farmer_id`     | `bigint`                   | NOT NULL |                    | FK → farmer.id                      |
+| `amount`        | `numeric(12,2)`            | NOT NULL |                    |                                     |
+| `reference`     | `text`                     | NOT NULL |                    | Unique                              |
+| `status`        | `payment_claim_status`     | NOT NULL | `'pending'`        | One of: pending, accepted, rejected |
+| `submitted_at`  | `timestamp with time zone` | NOT NULL | `now()`            |                                     |
+| `reviewed_by`   | `bigint`                   | null     |                    | FK → app_user.id                    |
+| `reviewed_at`   | `timestamp with time zone` | null     |                    |                                     |
+| `reject_reason` | `text`                     | null     |                    |                                     |
+| `payment_id`    | `bigint`                   | null     |                    | FK → payment.id; Unique             |
+
+**Rules**
+
+| Name                            | Kind  | Definition                                                                                                                                                |
+| ------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `accepted_claim_has_payment`    | Check | `CHECK (((status = 'accepted'::payment_claim_status) = (payment_id IS NOT NULL)))`                                                                        |
+| `claim_rejection_is_explained`  | Check | `CHECK (((status = 'rejected'::payment_claim_status) = ((reject_reason IS NOT NULL) AND (length(TRIM(BOTH FROM reject_reason)) > 0))))`                   |
+| `claim_review_names_reviewer`   | Check | `CHECK ((((status = 'pending'::payment_claim_status) = (reviewed_by IS NULL)) AND ((status = 'pending'::payment_claim_status) = (reviewed_at IS NULL))))` |
+| `payment_claim_amount_check`    | Check | `CHECK ((amount > (0)::numeric))`                                                                                                                         |
+| `payment_claim_reference_check` | Check | `CHECK ((reference ~ '^[A-Z0-9]{6,35}$'::text))`                                                                                                          |
+
+**Indexes**
+
+| Name                       | Definition                         |
+| -------------------------- | ---------------------------------- |
+| `payment_claim_farmer_idx` | `USING btree (farmer_id, id DESC)` |
+| `payment_claim_status_idx` | `USING btree (status, id)`         |
+
 ### payment
 
 Money received from a farmer by cash, UPI or bank transfer. UPI needs a reference.
@@ -899,9 +987,10 @@ Money received from a farmer by cash, UPI or bank transfer. UPI needs a referenc
 
 **Indexes**
 
-| Name                 | Definition                |
-| -------------------- | ------------------------- |
-| `payment_farmer_idx` | `USING btree (farmer_id)` |
+| Name                        | Definition                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `payment_farmer_idx`        | `USING btree (farmer_id)`                                                                                                       |
+| `payment_upi_reference_key` | `UNIQUE USING btree (upper(regexp_replace(reference, '\s'::text, ''::text, 'g'::text))) WHERE (method = 'upi'::payment_method)` |
 
 ## Money out
 
@@ -991,16 +1080,16 @@ A government subsidy claim and its status.
 
 What an operator was paid for a date range. Ranges for one operator never overlap.
 
-| Column          | Type                       | Null     | Default            | Notes                                                              |
-| --------------- | -------------------------- | -------- | ------------------ | ------------------------------------------------------------------ |
-| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                                                 |
-| `operator_id`   | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                          |
-| `operator_role` | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner |
-| `period_start`  | `date`                     | NOT NULL |                    |                                                                    |
-| `period_end`    | `date`                     | NOT NULL |                    |                                                                    |
-| `hours`         | `numeric(7,1)`             | NOT NULL |                    |                                                                    |
-| `amount`        | `numeric(10,2)`            | NOT NULL |                    |                                                                    |
-| `paid_at`       | `timestamp with time zone` | null     |                    |                                                                    |
+| Column          | Type                       | Null     | Default            | Notes                                                                      |
+| --------------- | -------------------------- | -------- | ------------------ | -------------------------------------------------------------------------- |
+| `id`            | `bigint`                   | NOT NULL | `generated always` | PK                                                                         |
+| `operator_id`   | `bigint`                   | NOT NULL |                    | FK (composite) → app_user                                                  |
+| `operator_role` | `user_role`                | NOT NULL | `'operator'`       | FK (composite) → app_user; One of: owner, staff, operator, partner, farmer |
+| `period_start`  | `date`                     | NOT NULL |                    |                                                                            |
+| `period_end`    | `date`                     | NOT NULL |                    |                                                                            |
+| `hours`         | `numeric(7,1)`             | NOT NULL |                    |                                                                            |
+| `amount`        | `numeric(10,2)`            | NOT NULL |                    |                                                                            |
+| `paid_at`       | `timestamp with time zone` | null     |                    |                                                                            |
 
 **Rules**
 
@@ -1021,12 +1110,12 @@ Machine owners who lend their equipment through us (migration 0010).
 
 A user with the partner role, with their village and UPI id for payouts.
 
-| Column       | Type        | Null     | Default     | Notes                                                              |
-| ------------ | ----------- | -------- | ----------- | ------------------------------------------------------------------ |
-| `user_id`    | `bigint`    | NOT NULL |             | FK (composite) → app_user; PK                                      |
-| `user_role`  | `user_role` | NOT NULL | `'partner'` | FK (composite) → app_user; One of: owner, staff, operator, partner |
-| `village_id` | `integer`   | null     |             | FK → village.id                                                    |
-| `upi_id`     | `text`      | null     |             |                                                                    |
+| Column       | Type        | Null     | Default     | Notes                                                                      |
+| ------------ | ----------- | -------- | ----------- | -------------------------------------------------------------------------- |
+| `user_id`    | `bigint`    | NOT NULL |             | FK (composite) → app_user; PK                                              |
+| `user_role`  | `user_role` | NOT NULL | `'partner'` | FK (composite) → app_user; One of: owner, staff, operator, partner, farmer |
+| `village_id` | `integer`   | null     |             | FK → village.id                                                            |
+| `upi_id`     | `text`      | null     |             |                                                                            |
 
 **Rules**
 
@@ -1222,31 +1311,34 @@ Views calculate values from the tables, so balances, stock and profit are never 
 
 A column of an enumerated type accepts only the listed values. The same values are mirrored in `packages/shared/src/enums.ts`.
 
-| Type                  | Values                                                                         |
-| --------------------- | ------------------------------------------------------------------------------ |
-| `area_unit`           | `acre`, `bigha`                                                                |
-| `billing_unit`        | `hour`, `acre`, `day`                                                          |
-| `booking_status`      | `queued`, `scheduled`, `in_progress`, `completed`, `cancelled`                 |
-| `crop`                | `soybean`, `wheat`, `other`                                                    |
-| `equipment_condition` | `new`, `good`, `fair`, `needs_repair`                                          |
-| `equipment_status`    | `pending`, `approved`, `rejected`                                              |
-| `expense_category`    | `loan_emi`, `insurance`, `salary`, `repair`, `other`                           |
-| `language_code`       | `hi`, `en`                                                                     |
-| `line_unit`           | `hour`, `acre`, `day`, `item`                                                  |
-| `machine_block_kind`  | `job`, `service`, `breakdown`                                                  |
-| `machine_status`      | `available`, `under_repair`, `retired`                                         |
-| `maintenance_kind`    | `scheduled_service`, `repair`, `breakdown`                                     |
-| `operator_block_kind` | `job`, `leave`                                                                 |
-| `outbox_channel`      | `sms`, `whatsapp`                                                              |
-| `outbox_status`       | `queued`, `sent`, `failed`                                                     |
-| `part_movement_kind`  | `purchase`, `used`, `adjustment`                                               |
-| `payment_method`      | `cash`, `upi`, `bank_transfer`                                                 |
-| `request_channel`     | `call`, `missed_call`, `whatsapp_voice`, `walk_in`, `group`, `system_followup` |
-| `request_status`      | `new`, `called_back`, `booked`, `declined`                                     |
-| `subsidy_status`      | `draft`, `submitted`, `approved`, `received`, `rejected`                       |
-| `tool_condition`      | `good`, `worn`, `damaged`, `lost`                                              |
-| `tool_kind`           | `battery_sprayer`, `water_pump`                                                |
-| `user_role`           | `owner`, `staff`, `operator`, `partner`                                        |
+| Type                   | Values                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------ |
+| `area_unit`            | `acre`, `bigha`                                                                |
+| `billing_unit`         | `hour`, `acre`, `day`                                                          |
+| `booking_status`       | `queued`, `scheduled`, `in_progress`, `completed`, `cancelled`                 |
+| `crop`                 | `soybean`, `wheat`, `other`                                                    |
+| `equipment_condition`  | `new`, `good`, `fair`, `needs_repair`                                          |
+| `equipment_status`     | `pending`, `approved`, `rejected`                                              |
+| `expense_category`     | `loan_emi`, `insurance`, `salary`, `repair`, `other`                           |
+| `inspection_stage`     | `out`, `in`                                                                    |
+| `language_code`        | `hi`, `en`                                                                     |
+| `line_unit`            | `hour`, `acre`, `day`, `item`                                                  |
+| `machine_block_kind`   | `job`, `service`, `breakdown`                                                  |
+| `machine_status`       | `available`, `under_repair`, `retired`                                         |
+| `maintenance_kind`     | `scheduled_service`, `repair`, `breakdown`                                     |
+| `operator_block_kind`  | `job`, `leave`                                                                 |
+| `outbox_channel`       | `sms`, `whatsapp`                                                              |
+| `outbox_status`        | `queued`, `sent`, `failed`                                                     |
+| `part_movement_kind`   | `purchase`, `used`, `adjustment`                                               |
+| `payment_claim_status` | `pending`, `accepted`, `rejected`                                              |
+| `payment_method`       | `cash`, `upi`, `bank_transfer`                                                 |
+| `request_channel`      | `call`, `missed_call`, `whatsapp_voice`, `walk_in`, `group`, `system_followup` |
+| `request_status`       | `new`, `called_back`, `booked`, `declined`                                     |
+| `subsidy_status`       | `draft`, `submitted`, `approved`, `received`, `rejected`                       |
+| `tool_check_item`      | `body`, `blade_nozzle`, `tank_hose`, `accessories`, `clean`                    |
+| `tool_condition`       | `good`, `worn`, `damaged`, `lost`                                              |
+| `tool_kind`            | `battery_sprayer`, `water_pump`                                                |
+| `user_role`            | `owner`, `staff`, `operator`, `partner`, `farmer`                              |
 
 ## Functions
 

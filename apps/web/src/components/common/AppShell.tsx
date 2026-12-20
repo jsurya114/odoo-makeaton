@@ -1,17 +1,21 @@
-// Responsive, role-aware navigation shared by owner, staff, operator and partner screens.
+// Responsive, role-aware navigation shared by the screens of every role.
 import { useEffect, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Briefcase,
+  BadgeIndianRupee,
   CalendarDays,
   ChartColumn,
   ClipboardCheck,
   ClipboardList,
   Handshake,
+  IndianRupee,
   LayoutDashboard,
   LogOut,
   Mail,
+  MapPinned,
+  SprayCan,
   Menu,
   Tractor,
   UsersRound,
@@ -22,6 +26,8 @@ import {
 } from 'lucide-react';
 import { ApiError } from '../../lib/api-client';
 import { useLiveUpdates } from '../../lib/sse';
+import { useDrafts, useOfflineSync } from '../../features/jobs/offline/use-offline';
+import { ConfirmDialog } from './ConfirmDialog';
 import { initials, longDate, ui } from '../../lib/ui';
 import { canOpenScreen, type Screen } from '@dharti/shared';
 import { useCurrentUser, useLogout, type AuthUser } from '../../features/auth/auth.api';
@@ -40,12 +46,18 @@ const MENU_ITEMS: MenuItem[] = [
   { screen: 'requests', icon: ClipboardList },
   { screen: 'machines', icon: Tractor },
   { screen: 'workshop', icon: Wrench },
+  { screen: 'tools', icon: SprayCan },
   { screen: 'review', icon: ClipboardCheck },
+  { screen: 'billing', icon: IndianRupee },
+  { screen: 'payments', icon: BadgeIndianRupee },
   { screen: 'partners', icon: Handshake },
   { screen: 'jobs', icon: Briefcase },
   { screen: 'outbox', icon: Mail },
   { screen: 'equipment', icon: Tractor },
   { screen: 'wallet', icon: Wallet },
+  { screen: 'myBookings', icon: CalendarDays },
+  { screen: 'myFields', icon: MapPinned },
+  { screen: 'myPayments', icon: BadgeIndianRupee },
 ];
 
 export function AppShell() {
@@ -53,7 +65,10 @@ export function AppShell() {
   const { data: session, isPending, error, refetch } = useCurrentUser();
   const [isMenuOpen, setMenuOpen] = useState(false);
   // The API refuses the live stream to partners (it carries the business's own activity).
-  useLiveUpdates(Boolean(session?.user) && session?.user.role !== 'partner');
+  const role = session?.user.role;
+  useLiveUpdates(role === 'owner' || role === 'staff' || role === 'operator');
+  // Jobs an operator did without signal are sent from here, whichever screen is open.
+  useOfflineSync(role === 'operator');
   useEffect(() => {
     document.title = t('app.name');
   }, [t, i18n.resolvedLanguage]);
@@ -166,10 +181,25 @@ function SignOutButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const logout = useLogout();
+  const unsent = useDrafts().length;
+  const [confirming, setConfirming] = useState(false);
+  const signOut = () => {
+    setConfirming(false);
+    logout.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) });
+  };
   const label = t(logout.isPending ? 'common.loading' : 'common.signOut');
 
   return (
     <div className="grid justify-items-end gap-1">
+      <ConfirmDialog
+        open={confirming}
+        title={t('common.signOut')}
+        description={t('jobs.signOutUnsent', { count: unsent })}
+        confirmLabel={t('jobs.signOutAnyway')}
+        cancelLabel={t('common.cancel')}
+        onConfirm={signOut}
+        onCancel={() => setConfirming(false)}
+      />
       <button
         type="button"
         title={label}
@@ -180,7 +210,8 @@ function SignOutButton({ iconOnly = false }: { iconOnly?: boolean }) {
             : ui.secondary
         }
         disabled={logout.isPending}
-        onClick={() => logout.mutate(undefined, { onSuccess: () => navigate('/login', { replace: true }) })}
+        // Signing out clears what is saved on the phone, so unsent jobs are mentioned first.
+        onClick={() => (unsent > 0 ? setConfirming(true) : signOut())}
       >
         <LogOut className="size-5" aria-hidden />
         {!iconOnly && label}
@@ -203,7 +234,7 @@ function Navigation({ items, onNavigate }: { items: MenuItem[]; onNavigate: () =
           <li key={item.screen}>
             <NavLink
               to={SCREEN_PATHS[item.screen]}
-              end={item.screen === 'home'}
+              end={item.screen === 'home' || item.screen === 'myBookings'}
               onClick={onNavigate}
               className={({ isActive }) =>
                 `group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-[0.95rem] font-medium no-underline transition ${

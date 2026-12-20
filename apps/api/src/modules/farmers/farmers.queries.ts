@@ -22,7 +22,7 @@ import { dateText } from '../../lib/sql.ts';
 /** How many recent bookings and open tools a profile shows. The full lists have their own screens. */
 export const PROFILE_ROW_LIMIT = 10;
 
-type ListFilters = Pick<FarmerListQuery, 'q' | 'villageId'>;
+type ListFilters = Pick<FarmerListQuery, 'q' | 'villageId' | 'login'>;
 type PageParameters = Pick<FarmerListQuery, 'page' | 'pageSize'>;
 type FarmerBase = Omit<FarmerProfile, 'fieldCount' | 'khata' | 'bookings' | 'toolsOut'>;
 
@@ -63,10 +63,21 @@ function escapeLike(text: string): string {
 // One place builds the filter, so the page of rows and its count always agree.
 function matchesFilters(
   eb: ExpressionBuilder<Database, 'farmer' | 'village'>,
-  { q, villageId }: ListFilters,
+  { q, villageId, login }: ListFilters,
 ) {
   const conditions = [];
   if (villageId !== undefined) conditions.push(eb('farmer.village_id', '=', villageId));
+  // A sign-up nobody in the office has checked yet.
+  if (login === 'waiting')
+    conditions.push(
+      eb.exists(
+        eb
+          .selectFrom('farmer_account as fa')
+          .select('fa.user_id')
+          .whereRef('fa.farmer_id', '=', 'farmer.id')
+          .where('fa.granted_by', 'is', null),
+      ),
+    );
   if (q) {
     const text = escapeLike(q);
     conditions.push(

@@ -3,7 +3,7 @@
 import type { ToolCondition } from '@dharti/shared';
 import { HttpError } from '../../lib/http-error.ts';
 
-const UNUSABLE_CONDITIONS: readonly ToolCondition[] = ['damaged', 'lost'];
+export const UNUSABLE_CONDITIONS: readonly ToolCondition[] = ['damaged', 'lost'];
 
 /** Refuses a checkout when the tool's last recorded condition is damaged or lost. */
 export function assertToolUsable(condition: ToolCondition): void {

@@ -67,6 +67,8 @@ export function createJobCardsService(
   notify: Notifier,
   now: () => Date = () => new Date(),
   offerStrawReaper?: (bookingId: number) => Promise<unknown>,
+  /** The farmer a login belongs to. Without it no farmer can open a job card. */
+  findFarmerId?: (userId: number) => Promise<number | undefined>,
 ): JobCardsService {
   // The change is already saved when we announce it, so a failed announcement is logged, not returned.
   async function announce(card: { id: number; bookingId: number }): Promise<void> {
@@ -77,11 +79,17 @@ export function createJobCardsService(
     }
   }
 
-  // An operator sees only their own cards; for anyone else's the answer is "not found", never "not yours".
+  async function mayOpen(actor: Actor, card: OwnedJobCard): Promise<boolean> {
+    if (actor.role === 'operator') return card.operatorId === actor.id;
+    if (actor.role === 'farmer') return (await findFarmerId?.(actor.id)) === card.farmerId;
+    return true;
+  }
+
+  // An operator sees only their own cards and a farmer only the work done for them; for anyone else's the
+  // answer is "not found", never "not yours".
   async function load(actor: Actor, id: number): Promise<OwnedJobCard> {
     const card = await store.findCard(id);
-    if (!card || (actor.role === 'operator' && card.operatorId !== actor.id))
-      throw new HttpError(404, 'Job card not found');
+    if (!card || !(await mayOpen(actor, card))) throw new HttpError(404, 'Job card not found');
     return card;
   }
 
@@ -108,10 +116,13 @@ export function createJobCardsService(
         operatorId: actor.id,
         startedAt: resolveMoment(input.startedAt, now(), START_TIME),
         hourMeterStart: input.hourMeterStart,
+        ...(input.clientUuid ? { clientUuid: input.clientUuid } : {}),
       });
       // "Not assigned" covers a booking that does not exist, is not this operator's, or was cancelled or
       // reassigned a moment ago; none of them says anything about other people's jobs.
       if (result.outcome === 'not_assigned') throw new HttpError(404, 'Job not found');
+      if (result.outcome === 'uuid_taken')
+        throw handled('CLIENT_UUID_TAKEN', 'This offline id was already used for another job');
       if (result.outcome === 'already_started')
         throw handled('JOB_STARTED', 'This job has already been started');
       return reload(actor, result.id);

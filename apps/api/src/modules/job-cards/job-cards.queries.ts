@@ -24,13 +24,19 @@ type PageParameters = Pick<JobListQuery, 'page' | 'pageSize'>;
 
 /** What starting a job can come to: a new card, or the reason there is none. */
 export type StartResult =
-  { outcome: 'started'; id: number } | { outcome: 'not_assigned' } | { outcome: 'already_started' };
+  | { outcome: 'started'; id: number }
+  | { outcome: 'not_assigned' }
+  | { outcome: 'already_started' }
+  /** The offline id was already used for a different job or operator. */
+  | { outcome: 'uuid_taken' };
 
 export interface NewJobCard {
   bookingId: number;
   operatorId: number;
   startedAt: Date;
   hourMeterStart: string;
+  /** Set when the phone started the job offline. The same id again returns the card it already made. */
+  clientUuid?: string;
 }
 
 export interface JobCardFinish {
@@ -140,6 +146,7 @@ const toJob = (row: Record<string, unknown>): OperatorJob => ({
   machineCode: String(row.machine_code),
   machineEngineHours: String(row.machine_engine_hours),
   jobCardId: row.job_card_id === null ? null : Number(row.job_card_id),
+  hourMeterStart: (row.hour_meter_start as string | null) ?? null,
   stage: stageOf(row),
 });
 
@@ -157,31 +164,34 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
       const { operator, day } = jobsWhere(filter);
       const rows = await db
         .selectFrom('operator_job')
+        // The start reading travels with the day, so a phone that saved the day can finish a started job offline.
+        .leftJoin('job_card as jc', 'jc.id', 'operator_job.job_card_id')
         .select([
-          'operator_id',
-          'booking_id',
-          'starts_at',
-          'ends_at',
-          'farmer_name',
-          'farmer_phone',
-          'field_label',
-          numberText('area_acres', 'area_acres'),
-          'village_name',
-          'village_name_hi',
-          'service_name',
-          'service_name_hi',
-          'billing_unit',
-          'machine_id',
-          'machine_code',
-          numberText('machine_engine_hours', 'machine_engine_hours'),
-          'job_card_id',
-          'job_ended_at',
-          'job_confirmed_at',
+          'operator_job.operator_id',
+          'operator_job.booking_id',
+          'operator_job.starts_at',
+          'operator_job.ends_at',
+          'operator_job.farmer_name',
+          'operator_job.farmer_phone',
+          'operator_job.field_label',
+          numberText('operator_job.area_acres', 'area_acres'),
+          'operator_job.village_name',
+          'operator_job.village_name_hi',
+          'operator_job.service_name',
+          'operator_job.service_name_hi',
+          'operator_job.billing_unit',
+          'operator_job.machine_id',
+          'operator_job.machine_code',
+          numberText('operator_job.machine_engine_hours', 'machine_engine_hours'),
+          'operator_job.job_card_id',
+          'operator_job.job_ended_at',
+          'operator_job.job_confirmed_at',
+          numberText<string | null>('jc.hour_meter_start', 'hour_meter_start'),
         ])
-        .where(sql<boolean>`(starts_at AT TIME ZONE 'Asia/Kolkata')::date = ${day}`)
-        .$call((qb) => (operator === undefined ? qb : qb.where('operator_id', '=', operator)))
-        .orderBy('starts_at')
-        .orderBy('booking_id')
+        .where(sql<boolean>`(operator_job.starts_at AT TIME ZONE 'Asia/Kolkata')::date = ${day}`)
+        .$call((qb) => (operator === undefined ? qb : qb.where('operator_job.operator_id', '=', operator)))
+        .orderBy('operator_job.starts_at')
+        .orderBy('operator_job.booking_id')
         .limit(page.pageSize)
         .offset(getOffset(page))
         .execute();
@@ -264,6 +274,19 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
       return withTransaction(db, async (trx): Promise<StartResult> => {
         // Scheduling changes lock the same booking row, so this waits for a concurrent cancel or reschedule.
         await sql`SELECT id FROM booking WHERE id = ${card.bookingId} FOR UPDATE`.execute(trx);
+        // A phone that lost its signal sends the same start again. The booking is locked, so two copies of it
+        // arrive one after the other, and the second one finds the first one's card and returns it.
+        if (card.clientUuid) {
+          const same = await trx
+            .selectFrom('job_card')
+            .select(['id', 'booking_id', 'operator_id'])
+            .where('client_uuid', '=', card.clientUuid)
+            .executeTakeFirst();
+          if (same)
+            return Number(same.booking_id) === card.bookingId && Number(same.operator_id) === card.operatorId
+              ? { outcome: 'started', id: Number(same.id) }
+              : { outcome: 'uuid_taken' };
+        }
         const job = await trx
           .selectFrom('operator_job')
           .select(['machine_id', 'job_card_id'])
@@ -280,6 +303,7 @@ export function createJobCardsStore(db: Kysely<Database>): JobCardsStore {
             operator_id: card.operatorId,
             started_at: card.startedAt.toISOString(),
             hour_meter_start: card.hourMeterStart,
+            ...(card.clientUuid ? { client_uuid: card.clientUuid } : {}),
           })
           .returning('id')
           .executeTakeFirstOrThrow();

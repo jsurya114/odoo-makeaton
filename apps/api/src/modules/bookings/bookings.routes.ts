@@ -10,6 +10,7 @@ import {
   cancelSchema,
   idParamsSchema,
   leaveSchema,
+  listQuerySchema,
   queueJumpSchema,
   queueQuerySchema,
   rescheduleSchema,
@@ -19,6 +20,7 @@ import {
   type BreakdownInput,
   type CancelInput,
   type LeaveInput,
+  type ListQuery,
   type QueueJumpInput,
   type QueueQuery,
   type RescheduleInput,
@@ -31,7 +33,7 @@ import { findAvailability } from './availability.service.ts';
 import { reportBreakdown } from './breakdown.service.ts';
 import { createBooking } from './bookings.service.ts';
 import { cancelBooking, rescheduleBooking } from './changes.service.ts';
-import { addLeave } from './leave.service.ts';
+import { addLeave, listOperators } from './leave.service.ts';
 import { jumpQueue, listQueue } from './queue.service.ts';
 import { getDaySchedule } from './schedule.service.ts';
 
@@ -52,7 +54,8 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
   });
 
   // The rental services a booking can be made for, for the booking form's choice list.
-  router.get('/services', ...office, async (_req, res) => {
+  // A farmer chooses from the same list in the portal.
+  router.get('/services', auth, requireRole('owner', 'staff', 'farmer'), async (_req, res) => {
     const rows = (
       await sql<{
         id: string;
@@ -140,6 +143,10 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
       res.json(result);
     },
   );
+
+  router.get('/operators', ...office, validate(listQuerySchema, 'query'), async (req, res) => {
+    res.json(await listOperators(db, req.validated?.query as ListQuery));
+  });
 
   router.post(
     '/operators/:id/leave',

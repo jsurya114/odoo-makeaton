@@ -6,12 +6,13 @@ import { createApp } from '../../app.ts';
 import { createRateLimiter } from '../../lib/rate-limit.ts';
 import { createEventHub } from '../../lib/sse.ts';
 import { AUTH_COOKIE, signSession } from '../../middleware/auth.ts';
+import type { MachinesService } from '../machines/machines.service.ts';
 import type { MaintenanceService } from './maintenance.service.ts';
 
 const secret = 'test-secret-with-enough-length-32chars';
 const roles: Record<number, string> = { 1: 'owner', 2: 'staff', 3: 'operator' };
 
-function build() {
+function build(machines?: MachinesService) {
   const service: MaintenanceService = {
     listServiceDue: vi.fn(async () => ({ items: [], total: 0, page: 1, pageSize: 20, pages: 0 })),
   };
@@ -24,6 +25,7 @@ function build() {
     accountLimiter: createRateLimiter(20, 60_000),
     hub: createEventHub(),
     maintenance: service,
+    ...(machines ? { machines } : {}),
   });
   return { app, service };
 }
@@ -47,6 +49,15 @@ describe('GET /machines/service-due', () => {
     const res = await request(app).get('/api/machines/service-due?dueOnly=true').set('Cookie', as(2));
     expect(service.listServiceDue).toHaveBeenCalledWith({ page: 1, pageSize: 20, dueOnly: true });
     expect(res.headers['cache-control']).toBe('no-store');
+  });
+
+  it('is not read as a machine id when the machines routes are mounted too', async () => {
+    const machines = { get: vi.fn() } as unknown as MachinesService;
+    const { app, service } = build(machines);
+    const res = await request(app).get('/api/machines/service-due').set('Cookie', as(2));
+    expect(res.status).toBe(200);
+    expect(service.listServiceDue).toHaveBeenCalledOnce();
+    expect(machines.get).not.toHaveBeenCalled();
   });
 
   it('refuses a dueOnly that is not true or false', async () => {

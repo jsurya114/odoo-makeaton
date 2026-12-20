@@ -14,6 +14,9 @@ import type {
 } from '@dharti/shared';
 import { deleteRequest, getJson, postForm, postJson } from '../../lib/api-client';
 import { toQueryString } from '../../lib/query-string';
+import { todayInIndia } from '../../lib/today';
+import { loadDay } from './offline/day-loader';
+import { dayStore, offlineUserId } from './offline/offline.db';
 
 export const JOBS_PAGE_SIZE = 20;
 /** One operator has a handful of jobs a day, so the job screen reads the whole day in one request. */
@@ -28,12 +31,32 @@ export const jobKeys = {
   photos: (id: number) => [...jobKeys.all, 'photos', id] as const,
 };
 
+function fetchJobs(filters: JobFilters): Promise<PageResult<OperatorJob>> {
+  return loadDay(
+    {
+      date: filters.date ?? todayInIndia(),
+      page: filters.page,
+      pageSize: filters.pageSize,
+      // The whole day is kept on the phone so the list and each job can still be read without signal.
+      keepDay: filters.pageSize === WHOLE_DAY,
+    },
+    {
+      currentUser: offlineUserId,
+      fetchPage: () => getJson<PageResult<OperatorJob>>(`/jobs${toQueryString(filters)}`),
+      save: dayStore.save,
+      read: dayStore.get,
+    },
+  );
+}
+
 /** One page of the operator's jobs for a day (today when no date is given), earliest first. */
 export function useJobs(filters: JobFilters) {
   return useQuery({
     queryKey: jobKeys.list(filters),
-    queryFn: () => getJson<PageResult<OperatorJob>>(`/jobs${toQueryString(filters)}`),
+    queryFn: () => fetchJobs(filters),
     placeholderData: keepPreviousData,
+    // Run even without signal, so the saved day can answer.
+    networkMode: 'always',
   });
 }
 
@@ -55,6 +78,8 @@ export function useStartJob() {
   return useMutation({
     mutationFn: (input: JobCardStartInput) => postJson<JobCardItem>('/job-cards', input),
     onSuccess: refresh,
+    // Run even without signal, so the screen can save the work on the phone instead of waiting.
+    networkMode: 'always',
   });
 }
 
@@ -63,6 +88,7 @@ export function useFinishJob(cardId: number) {
   return useMutation({
     mutationFn: (input: JobCardFinishInput) => postJson<JobCardItem>(`/job-cards/${cardId}/finish`, input),
     onSuccess: refresh,
+    networkMode: 'always',
   });
 }
 

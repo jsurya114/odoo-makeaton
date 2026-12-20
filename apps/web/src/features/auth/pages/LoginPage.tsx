@@ -3,7 +3,7 @@
 // A machine owner who wants to lend equipment signs up as a partner on the same page.
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { ArrowRight, CalendarDays, Languages, ListOrdered, Lock, Phone } from 'lucide-react';
@@ -192,6 +192,14 @@ export function LoginPage() {
               {t(isSigningUp ? 'auth.signIn' : 'auth.signUpAsPartner')}
             </button>
           </p>
+          {!isSigningUp && (
+            <p className="mt-3 text-center text-sm text-muted">
+              {t('portal.newFarmer')}{' '}
+              <Link to="/signup" className="font-semibold text-brand-700 underline-offset-4 hover:underline">
+                {t('portal.createAccount')}
+              </Link>
+            </p>
+          )}
           <p className="mt-8 text-center text-xs text-muted">{t('auth.footer')}</p>
         </div>
       </section>

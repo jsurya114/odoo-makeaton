@@ -10,14 +10,18 @@ import { errorHandler } from './error-handler.ts';
 
 const secret = 'test-secret-with-enough-length-32chars';
 
-type Row = { id: number; role: string; isActive: boolean };
+type Row = { id: number; role: string; isActive: boolean; version?: number };
 const users = new Map<number, Row>([
   [1, { id: 1, role: 'owner', isActive: true }],
   [2, { id: 2, role: 'operator', isActive: true }],
   [3, { id: 3, role: 'staff', isActive: false }],
   [4, { id: 4, role: 'mechanic', isActive: true }],
+  [5, { id: 5, role: 'owner', isActive: true, version: 2 }],
 ]);
-const loadUser: UserLoader = async (id) => users.get(id);
+const loadUser: UserLoader = async (id, sessionVersion) => {
+  const user = users.get(id);
+  return user && (user.version ?? 1) === sessionVersion ? user : undefined;
+};
 
 function app() {
   const a = express();
@@ -57,9 +61,17 @@ describe('auth', () => {
   });
 
   it('applies a role change at once, whatever the token says', async () => {
-    const forged = jwt.sign({ role: 'owner' }, secret, { subject: '2', algorithm: 'HS256' });
+    const forged = jwt.sign({ role: 'owner', ver: 1 }, secret, { subject: '2', algorithm: 'HS256' });
     const res = await request(app()).get('/owner').set('Cookie', `${AUTH_COOKIE}=${forged}`);
     expect(res.status).toBe(403); // user 2 is an operator in the database
+  });
+
+  it('refuses a session from before the secret was changed, and one with no version', async () => {
+    const get = (token: string) => request(app()).get('/owner').set('Cookie', `${AUTH_COOKIE}=${token}`);
+    expect((await get(signSession(5, secret, 2))).status).toBe(200);
+    expect((await get(signSession(5, secret, 1))).status).toBe(401);
+    const unversioned = jwt.sign({}, secret, { subject: '1', algorithm: 'HS256' });
+    expect((await get(unversioned)).status).toBe(401);
   });
 
   it('refuses a token signed with another secret', async () => {

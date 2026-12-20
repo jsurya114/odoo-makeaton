@@ -121,3 +121,26 @@ export type CancelInput = z.infer<typeof cancelSchema>;
 export type RescheduleInput = z.infer<typeof rescheduleSchema>;
 export type LeaveInput = z.infer<typeof leaveSchema>;
 export type BreakdownInput = z.infer<typeof breakdownSchema>;
+
+/** An operator for the choice lists. */
+export interface OperatorItem {
+  id: number;
+  fullName: string;
+  phone: string;
+}
+
+type AffectedBooking = { bookingId: number; farmerName: string; farmerPhone: string };
+
+/** What reporting a breakdown did to the machine's booked jobs. */
+export interface BreakdownResult {
+  maintenanceEventId: number;
+  machine: string;
+  from: string;
+  to: string;
+  /** Jobs another machine took over at the same time. The farmers get a text. */
+  moved: (AffectedBooking & { toMachine: string })[];
+  /** Jobs no machine could take over: back on the waiting list, and the farmer must be called. */
+  backInQueue: AffectedBooking[];
+  /** Owner and staff alerted in the outbox. */
+  alerted: number;
+}

@@ -11,6 +11,9 @@ const OFFICE_SCREENS: Screen[] = [
   'machines',
   'workshop',
   'review',
+  'billing',
+  'payments',
+  'tools',
 ];
 
 describe('screen access', () => {
@@ -34,12 +37,22 @@ describe('screen access', () => {
     expect(canOpenScreen('staff', 'jobs')).toBe(false);
   });
 
+  it('opens only the portal to a farmer, and the portal only to a farmer', () => {
+    const open = (Object.keys(SCREEN_ROLES) as Screen[]).filter((screen) => canOpenScreen('farmer', screen));
+    expect(open).toEqual(['myBookings', 'myFields', 'myPayments']);
+    for (const role of USER_ROLES.filter((other) => other !== 'farmer')) {
+      expect(canOpenScreen(role, 'myBookings')).toBe(false);
+      expect(canOpenScreen(role, 'myFields')).toBe(false);
+      expect(canOpenScreen(role, 'myPayments')).toBe(false);
+    }
+  });
+
   it('opens only the equipment and wallet screens to a partner, and those to no one else', () => {
     const partnerScreens = (Object.keys(SCREEN_ROLES) as Screen[]).filter((screen) =>
       canOpenScreen('partner', screen),
     );
     expect(partnerScreens).toEqual(['equipment', 'wallet']);
-    for (const role of ['owner', 'staff', 'operator'] as const) {
+    for (const role of ['owner', 'staff', 'operator', 'farmer'] as const) {
       expect(canOpenScreen(role, 'equipment')).toBe(false);
       expect(canOpenScreen(role, 'wallet')).toBe(false);
     }
@@ -57,6 +70,7 @@ describe('screen access', () => {
     expect(homeScreen('owner')).toBe('home');
     expect(homeScreen('staff')).toBe('home');
     expect(homeScreen('operator')).toBe('jobs');
+    expect(homeScreen('farmer')).toBe('myBookings');
     for (const role of USER_ROLES) {
       const home = homeScreen(role);
       if (home) expect(canOpenScreen(role, home)).toBe(true);

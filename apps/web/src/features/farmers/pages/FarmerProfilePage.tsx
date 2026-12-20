@@ -7,6 +7,7 @@ import { PageHeader } from '../../../components/common/PageHeader';
 import { ApiError } from '../../../lib/api-client';
 import { localizedName } from '../../../lib/localized';
 import { initials, ui } from '../../../lib/ui';
+import { FarmerAccessCard } from '../components/FarmerAccessCard';
 import { FarmerActivity } from '../components/FarmerActivity';
 import { FieldsSection } from '../components/FieldsSection';
 import { KhataCard } from '../components/KhataCard';
@@ -102,6 +103,7 @@ export function FarmerProfilePage() {
       <KhataCard khata={profile.khata} />
       <FarmerActivity profile={profile} />
       <FieldsSection profile={profile} />
+      <FarmerAccessCard farmerId={profile.id} />
     </section>
   );
 }

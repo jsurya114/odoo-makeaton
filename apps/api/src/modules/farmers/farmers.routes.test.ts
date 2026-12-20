@@ -127,14 +127,8 @@ describe('validation', () => {
 });
 
 describe('villages for the pickers', () => {
-  it.each([
-    [undefined, 401],
-    [1, 200],
-    [2, 200],
-    [3, 403],
-  ])('user %s gets %i', async (userId, status) => {
-    const req = request(build().app).get('/api/villages');
-    expect((await (userId ? req.set('Cookie', as(userId)) : req)).status).toBe(status);
+  it('lists village names without a sign-in, because a farmer picks theirs while signing up', async () => {
+    expect((await request(build().app).get('/api/villages')).status).toBe(200);
   });
 
   it('passes the search and page to the service, and keeps nothing in a cache', async () => {
