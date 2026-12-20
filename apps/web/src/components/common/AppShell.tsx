@@ -112,7 +112,7 @@ export function AppShell() {
         </div>
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-line/70 bg-canvas/85 px-4 backdrop-blur-md sm:px-6 md:px-8">
+        <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-line/70 bg-canvas/85 px-4 backdrop-blur-md sm:px-6 md:px-8">
           <button
             type="button"
             className="grid size-11 place-items-center rounded-xl border border-line bg-surface md:hidden"
@@ -123,7 +123,7 @@ export function AppShell() {
           >
             {isMenuOpen ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
           </button>
-          <Link to="/" className="no-underline md:hidden">
+          <Link to="/" className="min-w-0 no-underline md:hidden">
             <Logo compact />
           </Link>
           <div className="ml-auto flex items-center gap-3">

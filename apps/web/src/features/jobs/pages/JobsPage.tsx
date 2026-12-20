@@ -137,19 +137,19 @@ function JobRow({
           <ServiceIcon service={job.serviceName} className="size-7" />
         </span>
         <span className="grid min-w-0 flex-1 gap-1">
-          <span className="flex items-start justify-between gap-3">
+          <span className="flex flex-col items-start gap-1.5 sm:flex-row sm:justify-between sm:gap-3">
             <span className="text-lg font-bold leading-tight text-ink">
               {localizedName(job.serviceName, job.serviceNameHi, language)}
             </span>
             <JobStageBadge stage={job.stage} />
           </span>
-          <span className="flex items-center gap-1.5 text-sm text-muted">
-            <MapPin className="size-4" aria-hidden />
+          <span className="flex items-start gap-1.5 text-sm text-muted">
+            <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
             {localizedName(job.villageName, job.villageNameHi, language)} · {job.fieldLabel} ·{' '}
             {t('jobs.acres', { acres: job.areaAcres })}
           </span>
-          <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
-            <Clock className="size-4 text-brand-600" aria-hidden />
+          <span className="flex items-start gap-1.5 text-sm font-medium text-ink">
+            <Clock className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden />
             {formatInstantTime(job.startsAt)} – {formatInstantTime(job.endsAt)} ·{' '}
             {t('jobs.machine', { code: job.machineCode })}
           </span>

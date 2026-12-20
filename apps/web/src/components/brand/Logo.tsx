@@ -20,11 +20,11 @@ export function LogoMark({ className = 'size-10' }: { className?: string }) {
 export function Logo({ compact = false, tone = 'dark' }: { compact?: boolean; tone?: 'dark' | 'light' }) {
   const { t } = useTranslation();
   return (
-    <span className="flex items-center gap-2.5">
-      <LogoMark className={compact ? 'size-8' : 'size-10'} />
+    <span className={`flex items-center ${compact ? 'gap-2' : 'gap-2.5'}`}>
+      <LogoMark className={compact ? 'size-8 shrink-0' : 'size-10 shrink-0'} />
       <span className="grid leading-tight">
         <span
-          className={`font-semibold ${compact ? 'text-base' : 'text-lg'} ${tone === 'light' ? 'text-white' : 'text-brand-800'}`}
+          className={`whitespace-nowrap font-semibold tracking-tight max-[379px]:whitespace-normal ${compact ? 'text-[0.9375rem]' : 'text-[1.0625rem]'} ${tone === 'light' ? 'text-white' : 'text-brand-800'}`}
         >
           {t('app.name')}
         </span>

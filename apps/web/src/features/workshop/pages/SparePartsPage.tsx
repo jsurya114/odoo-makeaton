@@ -69,8 +69,17 @@ export function SparePartsPage() {
         />
       ),
     },
-    { key: 'onHand', header: t('workshop.onHand'), align: 'end', render: (row) => row.onHand },
-    { key: 'level', header: t('workshop.reorderLevel'), align: 'end', render: (row) => row.reorderLevel },
+    {
+      key: 'onHand',
+      header: t('workshop.onHand'),
+      align: 'end',
+      render: (row) => (
+        <span className="grid justify-items-end gap-0.5">
+          <span className="font-semibold">{row.onHand}</span>
+          <span className="text-xs text-muted">{t('workshop.reorderAt', { count: row.reorderLevel })}</span>
+        </span>
+      ),
+    },
     {
       key: 'cost',
       header: t('workshop.unitCost'),
@@ -83,7 +92,7 @@ export function SparePartsPage() {
       render: (row) => (
         <button
           type="button"
-          className={ui.secondary}
+          className={ui.rowAction}
           aria-label={t('workshop.recordArrivalOf', { name: row.name })}
           onClick={() => setArrived(row)}
         >
@@ -113,6 +122,7 @@ export function SparePartsPage() {
         />
       </div>
       <DataTable
+        dense
         columns={columns}
         rows={result?.items ?? []}
         isLoading={parts.isPending}

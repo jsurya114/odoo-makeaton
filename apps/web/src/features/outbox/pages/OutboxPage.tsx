@@ -50,7 +50,7 @@ export function OutboxPage() {
       header: t('outbox.message'),
       // The text is stored in the farmer's language and is meant to be read in full and passed on as written.
       render: (row) => (
-        <span className="block max-w-md whitespace-normal break-words max-md:text-left">{row.body}</span>
+        <span className="block max-w-sm whitespace-normal break-words max-xl:text-left">{row.body}</span>
       ),
     },
     {
@@ -102,6 +102,7 @@ export function OutboxPage() {
         </p>
       )}
       <DataTable
+        dense
         columns={columns}
         rows={rows}
         isLoading={outbox.isPending}
