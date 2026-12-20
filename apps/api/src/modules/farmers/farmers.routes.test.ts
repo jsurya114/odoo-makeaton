@@ -19,6 +19,7 @@ function fakeService(): FarmersService {
     profile: vi.fn(async (id: number) => ({ id }) as never),
     findIdByPhone: vi.fn(async () => undefined),
     create: vi.fn(async () => ({ id: 1 }) as never),
+    update: vi.fn(async (id: number) => ({ id }) as never),
     listFields: vi.fn(async () => page),
     addField: vi.fn(async () => ({ id: 1 }) as never),
     listVillages: vi.fn(async () => page),
@@ -103,6 +104,34 @@ describe('validation', () => {
       .set('Cookie', as(2))
       .send({ fullName: 'Ramesh Patel', phone: '9811111111', villageId: 4 });
     expect(res.status).toBe(201);
+  });
+
+  it('corrects a farmer for the office, with the office user named for the audit log', async () => {
+    const { app, service } = build();
+    const res = await request(app)
+      .patch('/api/farmers/7')
+      .set('Cookie', as(2))
+      .send({ fullName: ' Ramesh Patel ', phone: '9822222222' });
+    expect(res.status).toBe(200);
+    expect(service.update).toHaveBeenCalledWith(7, { fullName: 'Ramesh Patel', phone: '9822222222' }, 2);
+  });
+
+  it('refuses an empty change, a bad phone, and a language that does not exist', async () => {
+    const { app, service } = build();
+    for (const body of [{}, { phone: '12345' }, { preferredLanguage: 'fr' }, { villageId: 0 }]) {
+      const res = await request(app).patch('/api/farmers/7').set('Cookie', as(1)).send(body);
+      expect(res.status).toBe(400);
+    }
+    expect(service.update).not.toHaveBeenCalled();
+  });
+
+  it('keeps operators and partners from editing a farmer', async () => {
+    const { app, service } = build();
+    for (const user of [3, 4])
+      expect(
+        (await request(app).patch('/api/farmers/7').set('Cookie', as(user)).send({ fullName: 'X Y' })).status,
+      ).toBe(403);
+    expect(service.update).not.toHaveBeenCalled();
   });
 
   it('refuses an id in the URL that is not a number', async () => {

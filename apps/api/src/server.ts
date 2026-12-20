@@ -10,6 +10,7 @@ import { createPhotoStorage } from './lib/uploads.ts';
 import { createEventHub } from './lib/sse.ts';
 import { createUserLoader } from './middleware/auth.ts';
 import { createUserFinder } from './modules/auth/auth.queries.ts';
+import { createSessionStore } from './modules/auth/sessions.queries.ts';
 import { hashSecret } from './modules/auth/auth.service.ts';
 import { createBooking } from './modules/bookings/bookings.service.ts';
 import { createFarmerPortalStore } from './modules/farmer-portal/farmer-portal.queries.ts';
@@ -95,6 +96,7 @@ const app = createApp({
   secret: config.JWT_SECRET,
   webOrigin: config.WEB_ORIGIN,
   secureCookie: process.env.NODE_ENV === 'production',
+  sessions: createSessionStore(db),
   findUser: createUserFinder(db),
   loadUser: createUserLoader(db),
   invoices: createInvoiceService(invoiceQueries, notify),

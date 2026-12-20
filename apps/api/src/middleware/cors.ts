@@ -2,9 +2,9 @@
 
 import type { RequestHandler } from 'express';
 
-// The API only has GET and POST routes, and the web client only sends Content-Type.
-const ALLOWED_METHODS = 'GET, POST';
-const ALLOWED_HEADERS = 'Content-Type';
+// The web app sends its expected account id alongside JSON requests.
+const ALLOWED_METHODS = 'GET, POST, PATCH, DELETE';
+const ALLOWED_HEADERS = 'Content-Type, X-Account-Id';
 const PREFLIGHT_MAX_AGE_SECONDS = '600';
 
 /**

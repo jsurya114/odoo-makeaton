@@ -26,6 +26,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ApiError } from '../../lib/api-client';
+import { keepSessionAlive } from '../../lib/session-keep-alive';
 import { useLiveUpdates } from '../../lib/sse';
 import { useDrafts, useOfflineSync } from '../../features/jobs/offline/use-offline';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -69,6 +70,9 @@ export function AppShell() {
   // The API refuses the live stream to partners (it carries the business's own activity).
   const role = session?.user.role;
   useLiveUpdates(role === 'owner' || role === 'staff' || role === 'operator');
+  // Renews the session while the app is open, so pictures and printable bills, which the browser opens by itself,
+  // never meet an ended access token.
+  useEffect(() => (role ? keepSessionAlive() : undefined), [role]);
   // Jobs an operator did without signal are sent from here, whichever screen is open.
   useOfflineSync(role === 'operator');
   useEffect(() => {
@@ -106,8 +110,11 @@ export function AppShell() {
         <p className="mb-2 mt-9 px-3 text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-muted">
           {t('shell.workspace')}
         </p>
-        <Navigation items={menuItems} onNavigate={() => setMenuOpen(false)} />
-        <div className="mt-auto">
+        {/* The menu scrolls on its own when it is long (owner), so the user card and sign out stay in view. */}
+        <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+          <Navigation items={menuItems} onNavigate={() => setMenuOpen(false)} />
+        </div>
+        <div className="shrink-0 pt-4">
           <UserCard user={user} />
         </div>
       </aside>

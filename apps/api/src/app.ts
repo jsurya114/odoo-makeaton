@@ -11,6 +11,7 @@ import { allowWebOrigin } from './middleware/cors.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import type { UserFinder } from './modules/auth/auth.queries.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
+import { createMemorySessionStore, type SessionStore } from './modules/auth/sessions.queries.ts';
 import { billingRouter } from './modules/billing/invoices.routes.ts';
 import type { InvoiceService } from './modules/billing/invoices.service.ts';
 import { khataRouter } from './modules/khata/khata.routes.ts';
@@ -61,6 +62,8 @@ export interface AppDeps {
   /** The web app's origin, the only one given CORS headers. Leave out in tests that do not need CORS. */
   webOrigin?: string;
   secureCookie: boolean;
+  /** The sign-in sessions behind refresh tokens. Tests that do not care leave it out and get an in-memory one. */
+  sessions?: SessionStore;
   findUser: UserFinder;
   loadUser: UserLoader;
   limiter: RateLimiter;
@@ -105,7 +108,8 @@ export function createApp(deps?: AppDeps): Express {
 
   app.use('/api', healthRouter());
   if (deps) {
-    app.use('/api', authRouter(deps));
+    const sessions = deps.sessions ?? createMemorySessionStore();
+    app.use('/api', authRouter({ ...deps, sessions }));
     if (deps.invoices)
       app.use(
         '/api',
@@ -154,6 +158,7 @@ export function createApp(deps?: AppDeps): Express {
           authenticate,
           secret: deps.secret,
           secureCookie: deps.secureCookie,
+          sessions,
         }),
       );
     if (deps.signups) app.use('/api', signupsRouter({ ...deps.signups, authenticate }));

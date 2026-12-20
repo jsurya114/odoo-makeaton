@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  BookingUpdateInput,
   BreakdownInput,
   BreakdownResult,
   CancelInput,
@@ -13,7 +14,9 @@ import type {
   RescheduleInput,
   SlotOffer,
 } from '@dharti/shared';
-import { getJson, postJson } from '../../lib/api-client';
+import { getJson, patchJson, postJson } from '../../lib/api-client';
+import { openEventStream } from '../../lib/event-stream';
+import { farmerKeys } from '../farmers/farmers.api';
 import { requestKeys } from '../requests/requests.api';
 
 export type Machine = { id: number; code: string; type: string; status: string };
@@ -89,18 +92,23 @@ export function useQueue(page: number) {
   });
 }
 
-/** Keeps the board live: any schedule or queue event refetches the open screen. */
+/** Keeps the board live: any schedule or queue event refetches the open screen, and so does a reconnect. */
 export function useLiveBoard(onStatusChange?: (connected: boolean) => void) {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
-    const source = new EventSource('/api/events', { withCredentials: true });
     const refresh = () => void queryClient.invalidateQueries({ queryKey: bookingKeys.all });
-    source.addEventListener('schedule.changed', refresh);
-    source.addEventListener('queue.changed', refresh);
-    source.onopen = () => onStatusChange?.(true);
-    source.onerror = () => onStatusChange?.(false);
-    return () => source.close();
+    return openEventStream(
+      { 'schedule.changed': refresh, 'queue.changed': refresh },
+      {
+        onConnected: (reconnected) => {
+          // Changes made while the stream was down were never heard, so the board is read again.
+          if (reconnected) refresh();
+          onStatusChange?.(true);
+        },
+        onDisconnected: () => onStatusChange?.(false),
+      },
+    );
   }, [queryClient, onStatusChange]);
 }
 
@@ -137,13 +145,24 @@ function useBoardAction<Input, Result>(send: (input: Input) => Promise<Result>) 
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: send,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+    // A farmer's profile lists their bookings, so it is read again too.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: bookingKeys.all }),
+        queryClient.invalidateQueries({ queryKey: farmerKeys.all }),
+      ]),
   });
 }
 
 /** Moves a booking to another time, or gives a waiting one its first slot. */
 export const useReschedule = (bookingId: number) =>
   useBoardAction((input: RescheduleInput) => postJson<void>(`/bookings/${bookingId}/reschedule`, input));
+
+/** Corrects the day, crop or size the farmer asked for. */
+export const useUpdateBooking = (bookingId: number) =>
+  useBoardAction((input: BookingUpdateInput) =>
+    patchJson<{ bookingId: number; status: string }>(`/bookings/${bookingId}`, input),
+  );
 
 export const useCancelBooking = (bookingId: number) =>
   useBoardAction((input: CancelInput) => postJson<void>(`/bookings/${bookingId}/cancel`, input));

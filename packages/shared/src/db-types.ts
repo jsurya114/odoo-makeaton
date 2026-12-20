@@ -335,6 +335,16 @@ export interface JobCardPhoto {
   uploaded_by: Int8;
 }
 
+export interface LoginSession {
+  id: Generated<string>;
+  previous_hashes: Generated<string[]>;
+  revoked_at: Timestamp | null;
+  rotated_at: Timestamp | null;
+  signed_in_at: Generated<Timestamp>;
+  token_hash: string;
+  user_id: Int8;
+}
+
 export interface Machine {
   code: string;
   engine_hours: Generated<Numeric>;
@@ -798,6 +808,7 @@ export interface DB {
   job_card: JobCard;
   job_card_billable: JobCardBillable;
   job_card_photo: JobCardPhoto;
+  login_session: LoginSession;
   machine: Machine;
   machine_diesel_check: MachineDieselCheck;
   machine_loan: MachineLoan;

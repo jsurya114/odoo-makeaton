@@ -380,6 +380,53 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
     expect(free.body.requirements[0].options).toHaveLength(8);
   });
 
+  it('edits the day, crop and size of a waiting booking, moving it to the season of the new day', async () => {
+    const made = await book(ids.farmer3!, {
+      serviceId: 2,
+      preferredDate: '2026-09-15',
+      estimatedQuantity: 4,
+    });
+    expect(made.status).toBe(201);
+    const patch = (body: object, user = ids.staff!) =>
+      request(app)
+        .patch(`/api/bookings/${made.body.id}`)
+        .set({ Cookie: cookie(user) })
+        .send(body);
+    expect((await patch({ preferredDate: '2026-12-02', crop: 'wheat', estimatedQuantity: 6 })).status).toBe(
+      200,
+    );
+    const row = await one(
+      sql`SELECT b.preferred_date::text AS d, b.crop, b.estimated_quantity::text AS q, s.name AS season
+          FROM booking b JOIN season s ON s.id = b.season_id WHERE b.id = ${made.body.id}`,
+    );
+    expect(row).toMatchObject({ d: '2026-12-02', crop: 'wheat', q: '6.00', season: 'Rabi 2026-27' });
+    const outside = await patch({ preferredDate: '2028-01-01' });
+    expect([outside.status, outside.body.code]).toEqual([400, 'NO_SEASON']);
+    expect((await patch({})).status).toBe(400);
+    expect((await patch({ crop: 'wheat' }, ids.operatorUser!)).status).toBe(403);
+    expect(
+      (
+        await one(
+          sql`SELECT count(*)::int AS n FROM audit_log WHERE action = 'booking_edited' AND entity_id = ${made.body.id}`,
+        )
+      ).n,
+    ).toBe(1);
+  });
+
+  it('keeps the day of a booking that has a slot, so day and slot cannot disagree', async () => {
+    const made = await book(ids.farmer0!, { preferredDate: d25, slot: { startsAt: at(6, d25), hours: 3 } });
+    const res = await request(app)
+      .patch(`/api/bookings/${made.body.id}`)
+      .set(asStaff())
+      .send({ preferredDate: d25, estimatedQuantity: 5 });
+    expect([res.status, res.body.code]).toEqual([409, 'USE_RESCHEDULE']);
+    const ok = await request(app)
+      .patch(`/api/bookings/${made.body.id}`)
+      .set(asStaff())
+      .send({ estimatedQuantity: 5 });
+    expect(ok.status).toBe(200);
+  });
+
   it('moves a booking to a new slot, keeps the old blocks as history and queues the farmer a message', async () => {
     const made = await book(ids.farmer1!, { preferredDate: d25, slot: { startsAt: at(6, d25), hours: 3 } });
     const res = await post(`/api/bookings/${made.body.id}/reschedule`, {

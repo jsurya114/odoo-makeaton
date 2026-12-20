@@ -257,7 +257,15 @@
     "dueBack": "Due back",
     "notFound": "Farmer not found",
     "notFoundText": "This farmer does not exist or was removed.",
-    "openProfile": "Open profile"
+    "openProfile": "Open profile",
+    "edit": "Edit",
+    "editTitle": "Edit the farmer",
+    "saveChanges": "Save changes",
+    "updated": "Farmer updated.",
+    "nothingChanged": "Nothing was changed.",
+    "phoneEditHint": "If the farmer has a login, it uses this number from now on and their open sessions end.",
+    "changeBooking": "Edit or cancel",
+    "manageBooking": "Edit or cancel the {{service}} booking"
   },
   "portal": {
     "signUp": "Farmer account",
@@ -631,7 +639,19 @@
       "cancelTitle": "Cancel the booking",
       "cancelHint": "Call the farmer too: no text is sent.",
       "cancel": "Cancel the booking",
-      "cancelled": "Booking cancelled."
+      "cancelled": "Booking cancelled.",
+      "detailsTitle": "Change the details",
+      "crop": "Crop",
+      "cropKeep": "Leave as it is",
+      "crops": {
+        "soybean": "Soybean",
+        "wheat": "Wheat",
+        "other": "Other"
+      },
+      "saveDetails": "Save the details",
+      "detailsSaved": "Booking details saved.",
+      "nothingChanged": "Nothing was changed.",
+      "dateHasSlot": "Move the job to change the day."
     },
     "leave": {
       "title": "Operator leave",

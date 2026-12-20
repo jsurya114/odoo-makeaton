@@ -6,7 +6,7 @@
 | Last updated | 19 December 2026 |
 | Related documents | [Engineering standards §6–§8](engineering-standards.md#6-backend-and-api) · [Documentation rules §5](documentation-rules.md#5-api-documentation-format) |
 
-Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and `GET /health` needs the auth cookie.
+Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login`, `POST /auth/refresh` and `GET /health` needs the auth cookie.
 
 ## Conventions
 
@@ -22,6 +22,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | ------ | ------------------------------------- | ------------------------------ | ------------ |
 | GET    | `/health`                             | none                           | none         |
 | POST   | `/auth/login`                         | none                           | none         |
+| POST   | `/auth/refresh`                       | none (refresh cookie)          | none         |
 | POST   | `/auth/logout`                        | none                           | none         |
 | GET    | `/auth/me`                            | any signed-in user             | none         |
 | POST   | `/auth/farmer-signup`                 | none                           | PS-1         |
@@ -53,6 +54,7 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | GET    | `/queue/offers`                       | owner, staff                   | PS-8         |
 | POST   | `/bookings/:id/queue-jump`            | owner, staff                   | PS-8         |
 | GET    | `/schedule`                           | owner, staff                   | PS-6         |
+| PATCH  | `/bookings/:id`                       | owner, staff                   | PS-10        |
 | POST   | `/bookings/:id/cancel`                | owner, staff                   | PS-10        |
 | POST   | `/bookings/:id/reschedule`            | owner, staff                   | PS-10        |
 | GET    | `/operators`                          | owner, staff                   | PS-7         |
@@ -113,14 +115,20 @@ Staff sign in with a password and operators with a PIN; both use the phone numbe
 Request: `{ "phone": "9876543210", "secret": "…" }`. `phone` is 10 digits starting with 6 to 9. `secret` is 4 to 72 characters.
 
 | Result | Meaning |
-| `200 { id, fullName, role }` | Sets an httpOnly, `SameSite=Lax` cookie valid for 12 hours (`Secure` in production). The token holds only the user id; the role is read from the database on every request. |
+| `200 { id, fullName, role }` | Sets two httpOnly, `SameSite=Lax` cookies (`Secure` in production): `dharti_session`, the access token, valid for 15 minutes, and `dharti_refresh`, the refresh token, valid for 7 days and sent only to `/api/auth/*`. Each token holds only the user id and session version; the role is read from the database on every request. |
 | `400` `VALIDATION` | Malformed phone or missing secret; `fields` names each one. |
 | `401` `BAD_LOGIN` | Wrong secret, unknown phone and inactive user all return the same message and take the same time, so the answer never says which was wrong. |
 | `429` `TOO_MANY_TRIES` | More than 5 tries for one phone and address, or more than 20 for one phone from any address, in 15 minutes. A try is counted when it starts, so requests sent at once cannot all pass. `Retry-After` gives the wait in seconds. A correct sign-in clears the address count and gives back the phone's try. |
 
+### POST /auth/refresh
+
+Called by the web app when a request answers `401` because the access token has ended, and every 10 minutes while the app is open. It needs no body: the browser sends the refresh cookie. Returns `204` and sets a new access token and a new refresh token.
+
+Each sign-in is a row in `login_session`, and a refresh token names that session and carries a one-time id. Every refresh swaps the id, so a copied token works once at most. If an id that was already swapped comes back more than two minutes after the swap, the whole session ends and the person signs in again. Within those two minutes (two open tabs refreshing together, or a phone that lost the answer to a refresh) the old id still works and gets a fresh pair of cookies; the two minutes are counted from the swap, so replays cannot stretch them. Every request may carry `X-Account-Id` (the account the page believes it is using); if the cookies belong to another account, because another tab signed in as someone else, the answer is `409 ACCOUNT_CHANGED` and the page reloads. A session cannot be refreshed 30 days after its sign-in, however often it was refreshed, and the user is read from the database, so a deactivated user, or one whose session version was raised, gets `401`. A refresh token cannot open any other route, and an access token cannot refresh.
+
 ### POST /auth/logout
 
-Clears the cookie. Returns `204`.
+Ends the session named by the refresh cookie, so a copy of that refresh token stops working at once, and clears both cookies. Returns `204`. An access token already issued works until its 15 minutes end.
 
 ### GET /auth/me
 
@@ -192,6 +200,10 @@ Body: `{ priority: 1..9, reason }`. Moves a queued booking up. The reason is req
 
 Query: `date` (`YYYY-MM-DD`, India time). Returns everything the booking board draws for that day: `{ date, machines: [{ id, code, type, status }], machineBlocks: [{ id, machineId, kind, bookingId, farmerName, villageName, startsAt, endsAt, travelMinutes, note }], operatorBlocks: [{ id, operatorId, operatorName, kind, bookingId, startsAt, endsAt, note }] }`. Cancelled blocks are left out.
 
+### PATCH /bookings/:id
+
+Body: any of `preferredDate` (`YYYY-MM-DD`), `crop` (`soybean`, `wheat` or `other`) and `estimatedQuantity` (0.5 or more), at least one. Corrects what the farmer asked for on a booking that has not started (`queued` or `scheduled`); the slot is changed with reschedule. A new `preferredDate` must fall inside a season (`400 NO_SEASON`) and moves the booking to that season; the agreed rate stays. A booking that already has a slot keeps its day (`409 USE_RESCHEDULE`): move the job instead. Names only the fields that were sent in the `audit_log` entry `booking_edited`. Returns `{ bookingId, status }`. `409 JOB_STARTED` once the job has started, `409 ALREADY_CANCELLED`, `404` for an unknown booking.
+
 ### POST /bookings/:id/cancel
 
 Body: `{ reason }` (at least 5 characters). Cancels a booking that has not started: the database frees its machine and operator blocks, the reason is saved on the booking and the staff member and reason are written to `audit_log`. Returns `{ bookingId, status: "cancelled" }`. `409 JOB_STARTED` once the job is in progress or has a job card, `409 ALREADY_CANCELLED`. No fee is charged for cancelling (rain or otherwise) until the owner decides a rule.
@@ -222,6 +234,8 @@ Every farmers response sends `Cache-Control: no-store`, because it holds phone n
 
 **`GET /farmers?q=&villageId=&login=&sort=&page=&pageSize=`** returns an offset page of `{ id, fullName, phone, villageId, villageName, villageNameHi }`. `q` (at least 2 characters) matches the name or village anywhere in the text, and the phone from its start, so "9811" finds the number. `login=waiting` keeps only farmers who signed up and wait for the office to call. `sort` is `name` (default) or `newest`; ties are broken by id, so pages never skip or repeat a farmer.
 
+**`PATCH /farmers/:id`** (owner, staff) with any of `{ fullName, phone, villageId, preferredLanguage }`, at least one, corrects a farmer and returns the profile. A phone already in use gives `409 PHONE_TAKEN` on `phone`. If the farmer has a login, its name and number follow, and a new number ends their open sessions. The `audit_log` entry `farmer_updated` names only the fields that changed. A farmer's profile `bookings.recent` items also carry `slot`, `priority`, `crop` and `estimatedQuantity`, so the office can edit or cancel from there.
+
 **`POST /farmers`** with `{ fullName, phone, villageId, farmerGroupId?, preferredLanguage? }` returns `201` and the new farmer's profile. An existing phone number gives `409 PHONE_TAKEN` on `phone`; an unknown village gives `400 BAD_VILLAGE` on `villageId`.
 
 **`GET /farmers/:id`** returns the profile: the list fields plus `preferredLanguage`, `groupName`, `createdAt`, `fieldCount`, `khata` (`totalBilled`, `totalPaid`, `balanceDue`, `oldestDueOn`, from the `farmer_balance` view), `bookings` (`total` and the 10 most recent; `fieldLabel` is `null` for a take-home tool booking, which has no field) and `toolsOut` (open checkouts, at most 10). `404` when the farmer does not exist.
@@ -243,7 +257,7 @@ Every change sends the live event `farmer.changed` with `{ id }`.
 An operator only ever sees and changes their own jobs: for another operator's job or card the answer is `404`, never "not yours". Responses send `Cache-Control: no-store`. Meters (`"1204.5"`), areas, litres and amounts are exact decimal text.
 **`GET /jobs?date=&operatorId=&page=&pageSize=`** returns an offset page of an operator's jobs for one business day (IST; today when `date` is left out), earliest first, from the `operator_job` view: `{ bookingId, operatorId, startsAt, endsAt, farmerName, farmerPhone, fieldLabel, areaAcres, villageName, serviceName, billingUnit, machineId, machineCode, machineEngineHours, jobCardId, hourMeterStart, stage }`. `hourMeterStart` is the job card's start reading once the job has started (null before), so a phone that saved the day can finish the job without signal. `stage` is `not_started`, `working`, `finished` (waiting for the farmer) or `confirmed`. An operator always gets their own day; staff and the owner see every operator, or one with `operatorId`.
 **`POST /job-cards`** with `{ bookingId, hourMeterStart, startedAt? }` starts the job on the machine of its schedule and returns `201` and the job card. `startedAt` is when the operator really started (an ISO time with a zone; now when left out); a time more than 5 minutes ahead or 7 days ago gives `400 BAD_START_TIME`. The booking becomes `in_progress`, and `completed` when the job finishes. A job already started gives `409 JOB_STARTED`. `clientUuid` (a UUID the phone makes) is for starts saved without signal: sending the same one again for the same job returns the same card (`200`, nothing is added), and a UUID already used for another job gives `409 CLIENT_UUID_TAKEN`. It needs the `client_uuid` column on `job_card` (issue #4, PR #46).
-**`POST /job-cards/:id/finish`** with `{ hourMeterEnd, endedAt?, downtimeMinutes?, downtimeReason?, areaCoveredAcres }` finishes the job once. Stuck time needs a reason (on `downtimeReason`). The database refuses an end reading that is impossible for the time worked (`400 METER_IMPLAUSIBLE`) or stuck time longer than the meter hours (`400 DOWNTIME_TOO_LONG`); an end reading below the start gives `400 METER_ORDER`. A finished or confirmed job gives `409`.
+**`POST /job-cards/:id/finish`** with `{ hourMeterEnd, endedAt?, downtimeMinutes?, downtimeReason?, areaCoveredAcres }` finishes the job once. Stuck time needs a reason (on `downtimeReason`). The database refuses an end reading that adds more meter hours than the job can believably have run, a typing slip (`400 METER_IMPLAUSIBLE`): up to 1.5 times the larger of the clock time and the hours booked for the machine, plus one hour. The meter is what the operator reads, so a job finished with the allocated end time and a true reading passes; the office corrects a card that is right but over the limit or stuck time longer than the meter hours (`400 DOWNTIME_TOO_LONG`); an end reading below the start gives `400 METER_ORDER`. A finished or confirmed job gives `409`.
 **`POST /job-cards/:id/photos`** takes `multipart/form-data` with one file in the part `photo` (JPEG, PNG or WebP, at most 5 MB, nothing else in the form) and adds it to the job card. It answers `201` with `{ id, jobCardId, takenAt }`. The type comes from the file's first bytes, not its name: anything else gives `400 BAD_PHOTO`, and a larger file `413 TOO_LARGE`. A job card holds at most 10 photos (`409 TOO_MANY_PHOTOS`), and none can be added once the farmer confirmed (`409 JOB_CONFIRMED`). The first photo is the card's evidence (`job_card.finished_field_photo_path`), which the database needs before a confirmation. **`GET /job-cards/:id/photos`** lists them as a page, oldest first, and **`GET /job-cards/:id/photos/:photoId/file`** returns one image. An operator reads only their own cards' photos.
 
 **`DELETE /job-cards/:id/photos/:photoId`** lets the operator remove a photo they added by mistake and answers `204`. Once the farmer has confirmed (`409 JOB_CONFIRMED`) or disputed the job (`409 JOB_DISPUTED`), nothing can be removed: the photos are the evidence the office judges; another operator's card or an unknown photo gives `404`. In one transaction the row is deleted, the card's evidence moves to its next photo (or to none), and a `job_photo_removed` row is written to `audit_log`; the file is deleted afterwards. A card with no photo cannot be confirmed (`confirm_needs_evidence`), so removing the last photo means adding another before the farmer confirms.
