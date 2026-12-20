@@ -52,11 +52,9 @@
       "preview": "Today on the board"
     },
     "footer": "Dharti Agri Rentals · Indore, Madhya Pradesh",
-    "partnerQuestion": "Own a tractor or harvester you want to rent out?",
-    "signUpAsPartner": "Sign up as a partner",
     "haveAccount": "Already have an account?",
-    "signUpTitle": "Become a partner",
-    "signUpSubtitle": "List the machines you own. Once our office approves them, farmers can book them and you earn a share of every bill.",
+    "signUpTitle": "Create an account",
+    "signUpSubtitle": "Choose who you are. Staff and operators are added by the owner after a check.",
     "fullName": "Your name",
     "newPassword": "Choose a password",
     "newPasswordHint": "At least {{count}} characters.",
@@ -64,7 +62,19 @@
     "upiIdHint": "For example name@bank. We pay your earnings here.",
     "signUp": "Create partner account",
     "signingUp": "Creating account…",
-    "signUpError": "Unable to sign up. Check your details and try again."
+    "signUpError": "Unable to sign up. Check your details and try again.",
+    "newHere": "New here?",
+    "createAccount": "Create an account",
+    "whoAreYou": "Who are you?",
+    "roleHelp": {
+      "partner": "List the machines you own. Once our office approves them, farmers can book them and you earn a share of every bill.",
+      "staff": "For the office team. You can sign in once the owner approves your request.",
+      "operator": "For tractor and harvester drivers. You can sign in once the owner approves your request."
+    },
+    "requestAccess": "Send request",
+    "requestSent": "Request sent",
+    "requestSentText": "The owner will look at your request. Once it is approved, sign in with this phone number and the password you chose.",
+    "backToSignIn": "Back to sign in"
   },
   "navigation": {
     "home": "Overview",
@@ -85,7 +95,8 @@
     "payments": "Farmer payments",
     "partners": "Partners",
     "equipment": "My equipment",
-    "wallet": "Wallet"
+    "wallet": "Wallet",
+    "signups": "Sign-up requests"
   },
   "tools": {
     "title": "Tools desk",
@@ -250,8 +261,6 @@
     "signUpHint": "Send your details. The office calls this number and gives you a PIN.",
     "askForLogin": "Ask for a login",
     "requestSent": "Request sent. The office will call {{phone}} and give you a PIN to sign in.",
-    "newFarmer": "New farmer?",
-    "createAccount": "Create an account",
     "haveAccount": "Already have an account?",
     "pin": "PIN",
     "newPin": "New PIN",
@@ -996,5 +1005,39 @@
     "owed": "Owed",
     "savePayout": "Save payout",
     "payoutSaved": "Payout saved."
+  },
+  "signups": {
+    "help": "Staff and operators who asked for an account. They cannot sign in until you approve.",
+    "name": "Name",
+    "asks": "Asks to join as",
+    "status": "Status",
+    "allStatuses": "All requests",
+    "roles": {
+      "staff": "Staff",
+      "operator": "Operator"
+    },
+    "statuses": {
+      "pending": "Waiting",
+      "approved": "Approved",
+      "rejected": "Rejected"
+    },
+    "approve": "Approve",
+    "reject": "Reject",
+    "approveOf": "Approve {{name}}",
+    "rejectOf": "Reject {{name}}",
+    "approveTitle": "Approve this request",
+    "rejectTitle": "Reject this request",
+    "approveHelp": {
+      "staff": "Approving lets this person sign in as office staff.",
+      "operator": "Approving lets this person sign in as an operator. Set what they are paid per hour."
+    },
+    "hourlyWage": "Hourly wage (₹)",
+    "hourlyWageHint": "Used for the cost of each job they do.",
+    "rejectReason": "Reason",
+    "rejectReasonHint": "Say why, for example \"Not known to us\".",
+    "approved": "{{name}} can now sign in.",
+    "rejected": "Request rejected.",
+    "nothingWaiting": "No requests are waiting.",
+    "none": "No requests."
   }
 }

@@ -69,6 +69,8 @@ export type RequestChannel =
 
 export type RequestStatus = 'booked' | 'called_back' | 'declined' | 'new';
 
+export type SignupStatus = 'approved' | 'pending' | 'rejected';
+
 export type SubsidyStatus = 'approved' | 'draft' | 'received' | 'rejected' | 'submitted';
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
@@ -653,6 +655,21 @@ export interface ServiceRequirement {
   rental_service_id: number;
 }
 
+export interface SignupRequest {
+  created_at: Generated<Timestamp>;
+  full_name: string;
+  hourly_wage: Numeric | null;
+  id: Generated<number>;
+  password_hash: string;
+  phone: string;
+  reject_reason: string | null;
+  reviewed_at: Timestamp | null;
+  reviewed_by: Int8 | null;
+  role: UserRole;
+  status: Generated<SignupStatus>;
+  user_id: Int8 | null;
+}
+
 export interface SparePart {
   id: Generated<number>;
   machine_type_id: number;
@@ -811,6 +828,7 @@ export interface DB {
   season: Season;
   seed_applied: SeedApplied;
   service_requirement: ServiceRequirement;
+  signup_request: SignupRequest;
   spare_part: SparePart;
   spare_part_movement: SparePartMovement;
   spare_part_stock: SparePartStock;

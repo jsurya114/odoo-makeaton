@@ -36,6 +36,12 @@ export type MachineStatus = (typeof MACHINE_STATUSES)[number];
 export const PAYMENT_METHODS = ['cash', 'upi', 'bank_transfer'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+// A staff or operator sign-up waits for the owner, who approves or rejects it.
+export const SIGNUP_ROLES = ['staff', 'operator'] as const;
+export type SignupRole = (typeof SIGNUP_ROLES)[number];
+export const SIGNUP_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type SignupStatus = (typeof SIGNUP_STATUSES)[number];
+
 export const EQUIPMENT_STATUSES = ['pending', 'approved', 'rejected'] as const;
 export type EquipmentStatus = (typeof EQUIPMENT_STATUSES)[number];
 export const EQUIPMENT_CONDITIONS = ['new', 'good', 'fair', 'needs_repair'] as const;

@@ -131,6 +131,14 @@ const AREAS = [
     },
   ],
   [
+    'Sign-up requests',
+    'Staff and operators who asked for an account (migration 0015).',
+    {
+      signup_request:
+        'A request for a staff or operator account. No login exists until the owner approves it; an operator needs an hourly wage.',
+    },
+  ],
+  [
     'Messages and system',
     'Notifications, history and sharing.',
     {

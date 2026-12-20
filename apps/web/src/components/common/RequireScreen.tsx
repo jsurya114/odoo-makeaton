@@ -23,6 +23,7 @@ export const SCREEN_PATHS: Record<Screen, string> = {
   payments: '/payments',
   tools: '/tools',
   partners: '/partners',
+  signups: '/signup-requests',
   equipment: '/my-equipment',
   wallet: '/wallet',
 };

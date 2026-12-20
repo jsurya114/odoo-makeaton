@@ -666,6 +666,33 @@ FROM app_user WHERE phone = '9000000081';
 SELECT pg_temp.expect_error('A session version never goes below 1',
     $$UPDATE app_user SET session_version = 0 WHERE phone = '9000000081'$$, '23514');
 
+-- ---------- Migration 0015: staff and operator sign-up requests ----------
+INSERT INTO signup_request (full_name, phone, role, password_hash) VALUES
+    ('Request Staff', '9100000011', 'staff', 'test-hash'),
+    ('Request Operator', '9100000012', 'operator', 'test-hash');
+SELECT pg_temp.expect_error('A sign-up request cannot ask for the owner role',
+    $$INSERT INTO signup_request (full_name, phone, role, password_hash) VALUES ('X', '9100000013', 'owner', 'h')$$, '23514');
+SELECT pg_temp.expect_error('A sign-up request cannot ask for the partner role',
+    $$INSERT INTO signup_request (full_name, phone, role, password_hash) VALUES ('X', '9100000013', 'partner', 'h')$$, '23514');
+SELECT pg_temp.expect_error('Only one request per phone can wait',
+    $$INSERT INTO signup_request (full_name, phone, role, password_hash) VALUES ('Again', '9100000011', 'staff', 'h')$$, '23505');
+SELECT pg_temp.expect_error('A rejection needs a reason',
+    $$UPDATE signup_request SET status = 'rejected', reviewed_by = (SELECT id FROM app_user WHERE phone = '9000000001'), reviewed_at = now()
+      WHERE phone = '9100000011'$$, '23514');
+SELECT pg_temp.expect_error('An approval must name the account it created',
+    $$UPDATE signup_request SET status = 'approved', reviewed_by = (SELECT id FROM app_user WHERE phone = '9000000001'), reviewed_at = now()
+      WHERE phone = '9100000011'$$, '23514');
+SELECT pg_temp.expect_error('A request cannot be edited while it waits',
+    $$UPDATE signup_request SET role = 'staff' WHERE phone = '9100000012'$$, '23514');
+SELECT pg_temp.expect_ok('A rejection with a reason is allowed',
+    $$UPDATE signup_request SET status = 'rejected', reviewed_by = (SELECT id FROM app_user WHERE phone = '9000000001'), reviewed_at = now(),
+             reject_reason = 'Not known to us' WHERE phone = '9100000011'$$);
+SELECT pg_temp.expect_error('A decided request is final',
+    $$UPDATE signup_request SET status = 'pending', reviewed_by = NULL, reviewed_at = NULL, reject_reason = NULL
+      WHERE phone = '9100000011'$$, '23514');
+SELECT pg_temp.expect_ok('A rejected phone can ask again',
+    $$INSERT INTO signup_request (full_name, phone, role, password_hash) VALUES ('Request Staff', '9100000011', 'staff', 'h')$$);
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='

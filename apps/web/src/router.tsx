@@ -29,6 +29,7 @@ import { MyEquipmentPage } from './features/partners/pages/MyEquipmentPage';
 import { PartnersPage } from './features/partners/pages/PartnersPage';
 import { ToolsPage } from './features/tools/pages/ToolsPage';
 import { WalletPage } from './features/partners/pages/WalletPage';
+import { SignupRequestsPage } from './features/signups/pages/SignupRequestsPage';
 import { MachinesPage } from './features/machines/pages/MachinesPage';
 import { ServiceDuePage } from './features/workshop/pages/ServiceDuePage';
 import { SparePartsPage } from './features/workshop/pages/SparePartsPage';
@@ -117,6 +118,10 @@ export const router = createBrowserRouter([
       {
         element: <RequireScreen screen="payments" />,
         children: [{ path: 'payments', element: <PaymentClaimsPage /> }],
+      },
+      {
+        element: <RequireScreen screen="signups" />,
+        children: [{ path: 'signup-requests', element: <SignupRequestsPage /> }],
       },
       {
         element: <RequireScreen screen="partners" />,

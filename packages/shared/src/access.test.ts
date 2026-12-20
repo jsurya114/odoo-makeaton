@@ -25,6 +25,12 @@ describe('screen access', () => {
     }
   });
 
+  it('opens the sign-up requests to the owner only, because approving one creates a login', () => {
+    expect(canOpenScreen('owner', 'signups')).toBe(true);
+    expect(canOpenScreen('staff', 'signups')).toBe(false);
+    expect(canOpenScreen('operator', 'signups')).toBe(false);
+  });
+
   it('opens the dashboard to the owner only, as its API routes allow', () => {
     expect(canOpenScreen('owner', 'dashboard')).toBe(true);
     expect(canOpenScreen('staff', 'dashboard')).toBe(false);

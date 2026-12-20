@@ -24,7 +24,7 @@ This document lists every table, column, rule and index in the database. It is *
 
 ## Contents
 
-- [Summary](#summary): 42 tables, 14 views, 26 enumerated types
+- [Summary](#summary): 43 tables, 14 views, 27 enumerated types
 - [People and places](#people-and-places)
 - [Requests, bookings and seasons](#requests-bookings-and-seasons)
 - [Fleet, services and rates](#fleet-services-and-rates)
@@ -35,6 +35,7 @@ This document lists every table, column, rule and index in the database. It is *
 - [Billing and payments](#billing-and-payments)
 - [Money out](#money-out)
 - [Partners](#partners)
+- [Sign-up requests](#sign-up-requests)
 - [Messages and system](#messages-and-system)
 - [Views](#views)
 - [Enumerated types](#enumerated-types)
@@ -54,6 +55,7 @@ This document lists every table, column, rule and index in the database. It is *
 | Billing and payments           | [invoice](#invoice), [invoice_line](#invoice-line), [payment_claim](#payment-claim), [payment](#payment)                                                                |
 | Money out                      | [expense](#expense), [machine_loan](#machine-loan), [subsidy_claim](#subsidy-claim), [operator_payout](#operator-payout)                                                |
 | Partners                       | [partner](#partner), [partner_equipment](#partner-equipment), [partner_payout](#partner-payout)                                                                         |
+| Sign-up requests               | [signup_request](#signup-request)                                                                                                                                       |
 | Messages and system            | [message_template](#message-template), [notification_outbox](#notification-outbox), [audit_log](#audit-log), [report_share](#report-share)                              |
 
 ## People and places
@@ -1208,6 +1210,55 @@ Money paid to a partner. UPI and bank transfers need a reference.
 | ---------------------------- | ------------------------------------------------- |
 | `partner_payout_partner_idx` | `USING btree (partner_id, paid_on DESC, id DESC)` |
 
+## Sign-up requests
+
+Staff and operators who asked for an account (migration 0015).
+
+### signup_request
+
+A request for a staff or operator account. No login exists until the owner approves it; an operator needs an hourly wage.
+
+| Column          | Type                       | Null     | Default            | Notes                                           |
+| --------------- | -------------------------- | -------- | ------------------ | ----------------------------------------------- |
+| `id`            | `integer`                  | NOT NULL | `generated always` | PK                                              |
+| `full_name`     | `text`                     | NOT NULL |                    |                                                 |
+| `phone`         | `text`                     | NOT NULL |                    |                                                 |
+| `role`          | `user_role`                | NOT NULL |                    | One of: owner, staff, operator, partner, farmer |
+| `password_hash` | `text`                     | NOT NULL |                    |                                                 |
+| `status`        | `signup_status`            | NOT NULL | `'pending'`        | One of: pending, approved, rejected             |
+| `hourly_wage`   | `numeric(8,2)`             | null     |                    |                                                 |
+| `reviewed_by`   | `bigint`                   | null     |                    | FK → app_user.id                                |
+| `reviewed_at`   | `timestamp with time zone` | null     |                    |                                                 |
+| `reject_reason` | `text`                     | null     |                    |                                                 |
+| `user_id`       | `bigint`                   | null     |                    | FK → app_user.id; Unique                        |
+| `created_at`    | `timestamp with time zone` | NOT NULL | `now()`            |                                                 |
+
+**Rules**
+
+| Name                                | Kind  | Definition                                                                                                                       |
+| ----------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `signup_approval_creates_user`      | Check | `CHECK (((status = 'approved'::signup_status) = (user_id IS NOT NULL)))`                                                         |
+| `signup_operator_approval_has_wage` | Check | `CHECK (((status <> 'approved'::signup_status) OR (role <> 'operator'::user_role) OR (hourly_wage IS NOT NULL)))`                |
+| `signup_rejection_is_explained`     | Check | `CHECK (((status = 'rejected'::signup_status) = ((reject_reason IS NOT NULL) AND (length(TRIM(BOTH FROM reject_reason)) > 0))))` |
+| `signup_request_full_name_check`    | Check | `CHECK ((length(TRIM(BOTH FROM full_name)) > 0))`                                                                                |
+| `signup_request_hourly_wage_check`  | Check | `CHECK ((hourly_wage >= (0)::numeric))`                                                                                          |
+| `signup_request_phone_check`        | Check | `CHECK ((phone ~ '^[6-9][0-9]{9}$'::text))`                                                                                      |
+| `signup_request_role_check`         | Check | `CHECK ((role = ANY (ARRAY['staff'::user_role, 'operator'::user_role])))`                                                        |
+| `signup_review_names_reviewer`      | Check | `CHECK (((status = 'pending'::signup_status) = ((reviewed_by IS NULL) AND (reviewed_at IS NULL))))`                              |
+
+**Indexes**
+
+| Name                                   | Definition                                                             |
+| -------------------------------------- | ---------------------------------------------------------------------- |
+| `signup_request_one_pending_per_phone` | `UNIQUE USING btree (phone) WHERE (status = 'pending'::signup_status)` |
+| `signup_request_status_idx`            | `USING btree (status, created_at)`                                     |
+
+**Triggers**
+
+| Name                             | Fires                                                                                            |
+| -------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `signup_request_review_is_final` | `BEFORE UPDATE ON signup_request FOR EACH ROW EXECUTE FUNCTION signup_request_review_is_final()` |
+
 ## Messages and system
 
 Notifications, history and sharing.
@@ -1334,6 +1385,7 @@ A column of an enumerated type accepts only the listed values. The same values a
 | `payment_method`       | `cash`, `upi`, `bank_transfer`                                                 |
 | `request_channel`      | `call`, `missed_call`, `whatsapp_voice`, `walk_in`, `group`, `system_followup` |
 | `request_status`       | `new`, `called_back`, `booked`, `declined`                                     |
+| `signup_status`        | `pending`, `approved`, `rejected`                                              |
 | `subsidy_status`       | `draft`, `submitted`, `approved`, `received`, `rejected`                       |
 | `tool_check_item`      | `body`, `blade_nozzle`, `tank_hose`, `accessories`, `clean`                    |
 | `tool_condition`       | `good`, `worn`, `damaged`, `lost`                                              |
@@ -1561,6 +1613,7 @@ Rules that a plain constraint cannot express live in functions and triggers, so 
 | `set_limit`                                 | `real`                                                                                          | `real`                                                                                                                                                                                         |
 | `show_limit`                                |                                                                                                 | `real`                                                                                                                                                                                         |
 | `show_trgm`                                 | `text`                                                                                          | `text[]`                                                                                                                                                                                       |
+| `signup_request_review_is_final`            |                                                                                                 | `trigger`                                                                                                                                                                                      |
 | `similarity`                                | `text, text`                                                                                    | `real`                                                                                                                                                                                         |
 | `similarity_dist`                           | `text, text`                                                                                    | `real`                                                                                                                                                                                         |
 | `similarity_op`                             | `text, text`                                                                                    | `boolean`                                                                                                                                                                                      |

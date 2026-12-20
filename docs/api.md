@@ -25,6 +25,10 @@ Base URL: `http://localhost:4000/api`. Every route except `POST /auth/login` and
 | POST   | `/auth/logout`                        | none                           | none         |
 | GET    | `/auth/me`                            | any signed-in user             | none         |
 | POST   | `/auth/farmer-signup`                 | none                           | PS-1         |
+| POST   | `/auth/request-access`                | none                           | none         |
+| GET    | `/signup-requests`                    | owner                          | none         |
+| POST   | `/signup-requests/:id/approve`        | owner                          | none         |
+| POST   | `/signup-requests/:id/reject`         | owner                          | none         |
 | GET    | `/events`                             | owner, staff, operator         | none         |
 | GET    | `/my`                                 | farmer                         | PS-2         |
 | GET    | `/my/fields`                          | farmer                         | PS-4         |
@@ -398,6 +402,18 @@ The office routes are for the owner and staff:
 - Both answer `404` for an unknown listing and `409 ALREADY_REVIEWED` for one already approved or rejected; the database also refuses any later change (`equipment_review_is_final`).
 - **`GET /partners?q=&page=&pageSize=`**: an offset page of partners, the largest balance first: `{ id, fullName, phone, village, upiId, isActive, earned, paidOut, balance }`. `q` matches the name or phone.
 - **`POST /partners/:id/payouts`** with `{ amount, paidOn, method, reference? }` records money paid to the partner and returns `201` with the wallet after it. `method` is `cash`, `upi` or `bank_transfer`; anything but cash needs a reference. More than the balance gives `409 OVER_BALANCE`, checked with the partner locked so two payouts cannot overdraw. Writes `audit_log` and sends `partner_wallet.changed`.
+
+### Sign-up requests (staff and operators)
+
+Anyone can ask for a staff or operator account, but asking never gives access: the request waits for the owner (migration `0015`). Farmers and partners keep signing up directly (`POST /auth/farmer-signup`, `POST /auth/register`).
+
+- **`POST /auth/request-access`** (no sign-in) with `{ fullName, phone, password, role }`, where `role` is `staff` or `operator` (any other role is `400`). Saves a request with the password already hashed, starts no session and returns `202` with `{ status: "pending" }`. The answer is the same when the phone already has an account or a waiting request: nothing is saved and nothing is said, so the page cannot be used to find out who has an account. Five requests per address per hour (`429 TOO_MANY_TRIES`); at most 200 requests wait at once (`503 SIGNUPS_FULL`).
+- Every route below is owner only (staff and operators get `403`) and sends `Cache-Control: no-store`.
+- **`GET /signup-requests?status=&page=&pageSize=`**: an offset page of requests, `{ id, fullName, phone, role, status, hourlyWage, rejectReason, reviewedBy, reviewedAt, createdAt }`. Waiting requests come oldest first, other lists newest first. The password hash is never returned.
+- **`POST /signup-requests/:id/approve`** with `{ hourlyWage? }` creates the login and marks the request approved in one transaction, and writes `audit_log`. An operator needs `hourlyWage` (above 0, at most 9999.99; `400` on that field without it); staff ignore it. Returns the request. The person then signs in on `POST /auth/login`.
+- **`POST /signup-requests/:id/reject`** with `{ reason }` (3 to 300 characters) rejects a waiting request and writes `audit_log`. The same phone can ask again afterwards.
+- Both answer `404` for an unknown request and `409 ALREADY_REVIEWED` for one already decided; the database also refuses any later change.
+- Live event: `signup_request.changed` (`{ id }`, or `{}` for a new request) goes to the owner's screens.
 
 ### Read-only share links
 

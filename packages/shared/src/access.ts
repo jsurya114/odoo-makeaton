@@ -22,6 +22,8 @@ export const SCREEN_ROLES = {
   payments: ['owner', 'staff'],
   // Lending tools, taking them back and settling the deposit.
   tools: ['owner', 'staff'],
+  // Approving or rejecting a staff or operator sign-up gives access to the business, so only the owner does it.
+  signups: ['owner'],
   jobs: ['operator'],
   // Approving partner equipment and recording payouts are owner and staff routes.
   partners: ['owner', 'staff'],
