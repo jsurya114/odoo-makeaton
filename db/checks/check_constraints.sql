@@ -693,7 +693,7 @@ SELECT pg_temp.expect_error('A decided request is final',
 SELECT pg_temp.expect_ok('A rejected phone can ask again',
     $$INSERT INTO signup_request (full_name, phone, role) VALUES ('Request Staff', '9100000011', 'staff')$$);
 
--- ---------- Migration 0017: the machine's engine hours follow the meter the operator reads ----------
+-- ---------- Migration 0016: the machine's engine hours follow the meter the operator reads ----------
 INSERT INTO booking (farmer_id, field_id, rental_service_id, season_id, crop, preferred_date, queued_at, quoted_rate, estimated_quantity, created_by)
 SELECT f.id, fl.id, rs.id, s.id, 'soybean', DATE '2026-06-29', TIMESTAMPTZ '2026-06-28 07:00+05:30', 1000, 2,
        (SELECT id FROM app_user WHERE phone = '9000000001')
