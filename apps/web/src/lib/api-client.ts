@@ -18,25 +18,49 @@ export class ApiError extends Error {
 /** Paths that must not trigger a refresh: a wrong sign-in is a real 401, and refresh itself cannot refresh. */
 const NO_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout'];
 
-let refreshing: Promise<boolean> | null = null;
+// Counts sign-ins and sign-outs. A request remembers the count it started under, and is never sent again, nor given a
+// refreshed session, after the count has moved: it belongs to whoever was signed in then, not to whoever is now.
+let generation = 0;
+let refreshing: { done: Promise<boolean>; cancel: () => void } | null = null;
 
 /** Asks for a new access token. Calls made together share one request, and the answer says whether it worked. */
 export function refreshSession(): Promise<boolean> {
-  refreshing ??= fetch('/api/auth/refresh', { method: 'POST', credentials: 'include' })
-    .then((response) => response.ok)
-    .catch(() => false)
-    .finally(() => {
-      refreshing = null;
-    });
-  return refreshing;
+  if (!refreshing) {
+    const controller = new AbortController();
+    const done = fetch('/api/auth/refresh', {
+      method: 'POST',
+      credentials: 'include',
+      signal: controller.signal,
+    })
+      .then((response) => response.ok)
+      .catch(() => false)
+      .finally(() => {
+        refreshing = null;
+      });
+    refreshing = { done, cancel: () => controller.abort() };
+  }
+  return refreshing.done;
+}
+
+/**
+ * Call before a sign-in, sign-up or sign-out. Requests already on their way will not be sent again as the next
+ * account, and a refresh still in flight is cancelled and waited for, so its cookies cannot arrive after the change.
+ */
+export async function beginAuthChange(): Promise<void> {
+  generation += 1;
+  const pending = refreshing;
+  pending?.cancel();
+  await pending?.done;
 }
 
 /** fetch for the API: sends the cookies, and on a 401 refreshes the session and sends the same request again. */
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
+  const started = generation;
   const send = () => fetch(`/api${path}`, { ...init, credentials: 'include' });
   const response = await send();
-  if (response.status !== 401 || NO_REFRESH.includes(path)) return response;
-  return (await refreshSession()) ? send() : response;
+  if (response.status !== 401 || NO_REFRESH.includes(path) || started !== generation) return response;
+  const refreshed = await refreshSession();
+  return refreshed && started === generation ? send() : response;
 }
 
 export function postJson<TResponse>(path: string, body: unknown): Promise<TResponse> {

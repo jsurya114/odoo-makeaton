@@ -10,6 +10,7 @@ import { createEventHub } from '../../lib/sse.ts';
 import jwt from 'jsonwebtoken';
 import { AUTH_COOKIE, REFRESH_COOKIE, signRefresh, signSession } from '../../middleware/auth.ts';
 import type { LoginUser } from './auth.queries.ts';
+import { createMemorySessionStore, type SessionStore } from './sessions.queries.ts';
 
 const secret = 'test-secret-with-enough-length-32chars';
 const hash = bcrypt.hashSync('correct-pin', 4);
@@ -24,9 +25,10 @@ const users = new Map<string, LoginUser>([
   ],
 ]);
 
-function build(maxFailures = 3, accountMax = 20, webOrigin?: string) {
+function build(maxFailures = 3, accountMax = 20, webOrigin?: string, sessions?: SessionStore) {
   return createApp({
     secret,
+    ...(sessions ? { sessions } : {}),
     ...(webOrigin ? { webOrigin } : {}),
     secureCookie: false,
     findUser: async (phone) => users.get(phone),
@@ -137,7 +139,7 @@ describe('POST /api/auth/login', () => {
 /** The name=value part of each cookie a response sets. */
 const cookiesOf = (res: request.Response) =>
   Object.fromEntries(
-    (res.headers['set-cookie'] as unknown as string[]).map((line) => {
+    ((res.headers['set-cookie'] ?? []) as unknown as string[]).map((line) => {
       const [pair = ''] = line.split(';');
       const at = pair.indexOf('=');
       return [pair.slice(0, at), pair.slice(at + 1)];
@@ -145,7 +147,17 @@ const cookiesOf = (res: request.Response) =>
   );
 
 describe('access and refresh tokens', () => {
-  it('sign-in sets a short access cookie and a refresh cookie kept to the auth routes', async () => {
+  let clock = Date.now();
+  const sessions = () => createMemorySessionStore(() => clock);
+  const appWithClock = () => build(3, 20, undefined, sessions());
+  const refreshWith = (app: ReturnType<typeof build>, token: string | undefined) => {
+    const req = request(app).post('/api/auth/refresh');
+    return token === undefined ? req : req.set('Cookie', `${REFRESH_COOKIE}=${token}`);
+  };
+  const signIn = async (app: ReturnType<typeof build>) =>
+    cookiesOf(await login(app, '9876543210', 'correct-pin'));
+
+  it('sign-in sets a 15 minute access cookie and a 7 day refresh cookie kept to the auth routes', async () => {
     const res = await login(build(), '9876543210', 'correct-pin');
     const lines = res.headers['set-cookie'] as unknown as string[];
     const access = lines.find((line) => line.startsWith(`${AUTH_COOKIE}=`))!;
@@ -154,72 +166,99 @@ describe('access and refresh tokens', () => {
     expect(refresh).toContain('Path=/api/auth');
     expect(refresh).toContain('HttpOnly');
     const cookies = cookiesOf(res);
-    const exp = (token: string) =>
-      (jwt.decode(token) as { exp: number; iat: number }).exp - (jwt.decode(token) as { iat: number }).iat;
-    expect(exp(cookies[AUTH_COOKIE]!)).toBe(15 * 60);
-    expect(exp(cookies[REFRESH_COOKIE]!)).toBe(7 * 24 * 60 * 60);
+    const lifetime = (token: string) => {
+      const { exp, iat } = jwt.decode(token) as { exp: number; iat: number };
+      return exp - iat;
+    };
+    expect(lifetime(cookies[AUTH_COOKIE]!)).toBe(15 * 60);
+    expect(lifetime(cookies[REFRESH_COOKIE]!)).toBe(7 * 24 * 60 * 60);
+    expect(jwt.decode(cookies[REFRESH_COOKIE]!)).toMatchObject({
+      sid: expect.any(String),
+      jti: expect.any(String),
+    });
   });
 
-  it('refresh gives a new pair without the access token, which has ended', async () => {
-    const app = build();
-    const refresh = signRefresh(1, secret);
-    const res = await request(app).post('/api/auth/refresh').set('Cookie', `${REFRESH_COOKIE}=${refresh}`);
+  it('refresh gives a new pair that works, without the access token, which has ended', async () => {
+    const app = appWithClock();
+    const first = await signIn(app);
+    const res = await refreshWith(app, first[REFRESH_COOKIE]);
     expect(res.status).toBe(204);
-    const cookies = cookiesOf(res);
-    const me = await request(app).get('/api/auth/me').set('Cookie', `${AUTH_COOKIE}=${cookies[AUTH_COOKIE]}`);
+    const next = cookiesOf(res);
+    const me = await request(app).get('/api/auth/me').set('Cookie', `${AUTH_COOKIE}=${next[AUTH_COOKIE]}`);
     expect(me.body).toEqual({ id: 1, role: 'owner' });
-    expect(cookies[REFRESH_COOKIE]).toBeTruthy();
+    expect(next[REFRESH_COOKIE]).not.toBe(first[REFRESH_COOKIE]);
   });
 
-  it('refuses refresh with no cookie, a bad token, an expired token or a deactivated user', async () => {
-    const app = build();
-    const expired = jwt.sign({ ver: 1, typ: 'refresh' }, secret, { subject: '1', expiresIn: -10 });
-    const forged = signRefresh(1, 'another-secret-with-enough-length-32c');
-    for (const cookie of [
-      undefined,
-      `${REFRESH_COOKIE}=junk`,
-      `${REFRESH_COOKIE}=${expired}`,
-      `${REFRESH_COOKIE}=${forged}`,
-      `${REFRESH_COOKIE}=${signRefresh(2, secret)}`,
-    ]) {
-      const req = request(app).post('/api/auth/refresh');
-      const res = await (cookie ? req.set('Cookie', cookie) : req);
+  it('refuses a refresh token that was already swapped, and then ends the whole session', async () => {
+    const app = appWithClock();
+    const first = await signIn(app);
+    const second = cookiesOf(await refreshWith(app, first[REFRESH_COOKIE]));
+    clock += 60_000;
+    // The copy of the first token comes back a minute later: refused, and the session is over for everyone.
+    expect((await refreshWith(app, first[REFRESH_COOKIE])).status).toBe(401);
+    expect((await refreshWith(app, second[REFRESH_COOKIE])).status).toBe(401);
+  });
+
+  it('lets two tabs refresh at the same moment without ending the session', async () => {
+    const app = appWithClock();
+    const first = await signIn(app);
+    const winner = cookiesOf(await refreshWith(app, first[REFRESH_COOKIE]));
+    const repeat = await refreshWith(app, first[REFRESH_COOKIE]);
+    expect(repeat.status).toBe(204);
+    expect(repeat.headers['set-cookie']).toBeUndefined();
+    expect((await refreshWith(app, winner[REFRESH_COOKIE])).status).toBe(204);
+  });
+
+  it('logout ends the session on the server, so a copied refresh token stops working', async () => {
+    const app = appWithClock();
+    const signed = await signIn(app);
+    const out = await request(app)
+      .post('/api/auth/logout')
+      .set('Cookie', `${REFRESH_COOKIE}=${signed[REFRESH_COOKIE]}`);
+    expect(out.status).toBe(204);
+    expect(String(out.headers['set-cookie'])).toContain(`${REFRESH_COOKIE}=;`);
+    expect(String(out.headers['set-cookie'])).toContain(`${AUTH_COOKIE}=;`);
+    expect((await refreshWith(app, signed[REFRESH_COOKIE])).status).toBe(401);
+  });
+
+  it('ends a session 30 days after sign-in, however often it was refreshed', async () => {
+    const app = appWithClock();
+    let cookies = await signIn(app);
+    for (const week of [1, 2, 3, 4]) {
+      clock += 7 * 24 * 60 * 60 * 1000;
+      const res = await refreshWith(app, cookies[REFRESH_COOKIE]);
+      expect(res.status, `week ${week}`).toBe(204);
+      cookies = cookiesOf(res);
+    }
+    clock += 3 * 24 * 60 * 60 * 1000;
+    expect((await refreshWith(app, cookies[REFRESH_COOKIE])).status).toBe(401);
+  });
+
+  it('refuses refresh with no cookie, junk, an expired, forged or wrong-kind token, or a deactivated user', async () => {
+    const app = appWithClock();
+    const signed = await signIn(app);
+    const claims = jwt.decode(signed[REFRESH_COOKIE]!) as { sid: string; jti: string };
+    const expired = jwt.sign({ ver: 1, typ: 'refresh', sid: claims.sid }, secret, {
+      subject: '1',
+      jwtid: claims.jti,
+      expiresIn: -10,
+    });
+    const forged = signRefresh(1, 'another-secret-with-enough-length-32c', 1, claims.sid, claims.jti);
+    const gone = signRefresh(2, secret, 1, claims.sid, claims.jti);
+    for (const token of [undefined, 'junk', expired, forged, gone, signSession(1, secret)]) {
+      const res = await refreshWith(app, token);
       expect(res.status).toBe(401);
       expect(res.headers['set-cookie']).toBeUndefined();
     }
   });
 
-  it('ends the session MAX_SESSION_DAYS after sign-in, however often it was refreshed', async () => {
-    const app = build();
-    const daysAgo = (days: number) => Math.floor(Date.now() / 1000) - days * 24 * 60 * 60;
-    const old = signRefresh(1, secret, 1, daysAgo(31));
-    expect(
-      (await request(app).post('/api/auth/refresh').set('Cookie', `${REFRESH_COOKIE}=${old}`)).status,
-    ).toBe(401);
-    const recent = signRefresh(1, secret, 1, daysAgo(29));
-    const res = await request(app).post('/api/auth/refresh').set('Cookie', `${REFRESH_COOKIE}=${recent}`);
-    expect(res.status).toBe(204);
-    // The new refresh token keeps the original sign-in time instead of starting a new 30 days.
-    expect((jwt.decode(cookiesOf(res)[REFRESH_COOKIE]!) as { sia: number }).sia).toBe(daysAgo(29));
-  });
-
-  it('keeps the two kinds apart: a refresh token cannot open the API, an access token cannot refresh', async () => {
-    const app = build();
-    const asAccess = await request(app)
+  it('keeps the two kinds apart: a refresh token cannot open the API', async () => {
+    const app = appWithClock();
+    const signed = await signIn(app);
+    const res = await request(app)
       .get('/api/auth/me')
-      .set('Cookie', `${AUTH_COOKIE}=${signRefresh(1, secret)}`);
-    expect(asAccess.status).toBe(401);
-    const asRefresh = await request(app)
-      .post('/api/auth/refresh')
-      .set('Cookie', `${REFRESH_COOKIE}=${signSession(1, secret)}`);
-    expect(asRefresh.status).toBe(401);
-  });
-
-  it('logout clears both cookies', async () => {
-    const res = await request(build()).post('/api/auth/logout');
-    const lines = String(res.headers['set-cookie']);
-    expect(lines).toContain(`${AUTH_COOKIE}=;`);
-    expect(lines).toContain(`${REFRESH_COOKIE}=;`);
+      .set('Cookie', `${AUTH_COOKIE}=${signed[REFRESH_COOKIE]}`);
+    expect(res.status).toBe(401);
   });
 });
 

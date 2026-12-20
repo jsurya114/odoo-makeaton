@@ -1,5 +1,6 @@
 // POST /api/auth/login, POST /api/auth/refresh, POST /api/auth/logout, GET /api/auth/me. HTTP only: the rules live in auth.service.ts.
 
+import { randomUUID } from 'node:crypto';
 import { Router, type Response } from 'express';
 import { loginSchema, type LoginInput } from '@dharti/shared';
 import { HttpError } from '../../lib/http-error.ts';
@@ -8,7 +9,6 @@ import {
   ACCESS_MINUTES,
   AUTH_COOKIE,
   REFRESH_COOKIE,
-  MAX_SESSION_DAYS,
   REFRESH_DAYS,
   readToken,
   requireAuth,
@@ -19,6 +19,7 @@ import {
 import { validate } from '../../middleware/validate.ts';
 import type { UserFinder } from './auth.queries.ts';
 import { authenticate } from './auth.service.ts';
+import type { SessionStore } from './sessions.queries.ts';
 
 export interface AuthRouterOptions {
   findUser: UserFinder;
@@ -29,6 +30,8 @@ export interface AuthRouterOptions {
   /** Limits tries per phone from any address, with a higher cap: stops guessing spread over many addresses. */
   accountLimiter: RateLimiter;
   secureCookie: boolean;
+  /** The sign-in sessions behind refresh tokens. */
+  sessions: SessionStore;
 }
 
 const ACCESS_MAX_AGE_MS = ACCESS_MINUTES * 60 * 1000;
@@ -36,26 +39,43 @@ const REFRESH_MAX_AGE_MS = REFRESH_DAYS * 24 * 60 * 60 * 1000;
 /** The refresh cookie travels only to the auth routes, so ordinary requests never carry it. */
 const REFRESH_PATH = '/api/auth';
 
-/** Gives this browser a new access token and refresh token. Used by sign-in, refresh and a partner's sign-up. */
-export function startSession(
+export interface SessionContext {
+  sessions: SessionStore;
+  secret: string;
+  secureCookie: boolean;
+}
+
+/** Sets a new access token and refresh token on this browser. */
+function setSessionCookies(
   res: Response,
+  { secret, secureCookie }: SessionContext,
   userId: number,
-  secret: string,
-  secureCookie: boolean,
-  sessionVersion?: number,
-  /** When the sign-in began, in seconds. Given by a refresh, so the new refresh token keeps the original time. */
-  signedInAt?: number,
+  sessionVersion: number | undefined,
+  sessionId: string,
+  tokenId: string,
 ): void {
   const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookie } as const;
   res.cookie(AUTH_COOKIE, signSession(userId, secret, sessionVersion), {
     ...cookie,
     maxAge: ACCESS_MAX_AGE_MS,
   });
-  res.cookie(REFRESH_COOKIE, signRefresh(userId, secret, sessionVersion, signedInAt), {
+  res.cookie(REFRESH_COOKIE, signRefresh(userId, secret, sessionVersion ?? 1, sessionId, tokenId), {
     ...cookie,
     path: REFRESH_PATH,
     maxAge: REFRESH_MAX_AGE_MS,
   });
+}
+
+/** Signs the user in on this browser as a new session. Used by sign-in and by a partner's sign-up. */
+export async function startSession(
+  res: Response,
+  context: SessionContext,
+  userId: number,
+  sessionVersion?: number,
+): Promise<void> {
+  const tokenId = randomUUID();
+  const sessionId = await context.sessions.open(userId, tokenId);
+  setSessionCookies(res, context, userId, sessionVersion, sessionId, tokenId);
 }
 
 export function tooManyTries(res: Response, wait: number): never {
@@ -69,7 +89,8 @@ export function tooManyTries(res: Response, wait: number): never {
 }
 
 export function authRouter(options: AuthRouterOptions): Router {
-  const { findUser, loadUser, secret, limiter, accountLimiter, secureCookie } = options;
+  const { findUser, loadUser, secret, limiter, accountLimiter, secureCookie, sessions } = options;
+  const context: SessionContext = { sessions, secret, secureCookie };
   const router = Router();
 
   router.post('/auth/login', validate(loginSchema), async (req, res) => {
@@ -90,13 +111,14 @@ export function authRouter(options: AuthRouterOptions): Router {
     // A correct sign-in clears this address's tries and gives back the account's try.
     limiter.reset(addressKey);
     accountLimiter.release(accountKey);
-    startSession(res, user.id, secret, secureCookie, user.sessionVersion);
+    await startSession(res, context, user.id, user.sessionVersion);
     res.json({ id: user.id, fullName: user.fullName, role: user.role });
   });
 
-  // The browser calls this when the access token has ended. A new pair is issued each time, so someone who keeps
-  // working never has to sign in again, while a person who stops for REFRESH_DAYS must. The user is read from the
-  // database, so a deactivated user or one whose sessions were ended is refused here.
+  // The browser calls this when the access token has ended. Each refresh swaps the refresh token for a new one, so a
+  // copied token works once at most, and an old one coming back ends the session. A session cannot be refreshed
+  // 30 days after its sign-in. The user is read from the database, so a deactivated user or one whose session version
+  // was raised is refused here.
   router.post('/auth/refresh', async (req, res) => {
     let token: ReturnType<typeof readToken> = null;
     try {
@@ -105,13 +127,25 @@ export function authRouter(options: AuthRouterOptions): Router {
       // An expired or altered token is the same as none.
     }
     const user = token ? await loadUser(token.id, token.sessionVersion) : undefined;
-    const tooOld = token && Date.now() / 1000 - token.signedInAt > MAX_SESSION_DAYS * 24 * 60 * 60;
-    if (!token || tooOld || !user || !user.isActive) throw new HttpError(401, 'Please sign in again');
-    startSession(res, user.id, secret, secureCookie, token.sessionVersion, token.signedInAt);
+    if (!token?.sessionId || !token.tokenId || !user || !user.isActive)
+      throw new HttpError(401, 'Please sign in again');
+    const nextId = randomUUID();
+    const outcome = await sessions.rotate(token.sessionId, user.id, token.tokenId, nextId);
+    if (outcome === 'refused') throw new HttpError(401, 'Please sign in again');
+    // `repeat`: another tab refreshed a moment ago, and its answer already gave this browser the new cookies.
+    if (outcome === 'rotated')
+      setSessionCookies(res, context, user.id, token.sessionVersion, token.sessionId, nextId);
     res.status(204).end();
   });
 
-  router.post('/auth/logout', (_req, res) => {
+  // Logging out ends the session on the server too, so a copy of its refresh token stops working at once.
+  router.post('/auth/logout', async (req, res) => {
+    try {
+      const token = readToken(req, secret, 'refresh');
+      if (token?.sessionId) await sessions.revoke(token.sessionId);
+    } catch {
+      // A token that is expired or altered has nothing to end.
+    }
     const cookie = { httpOnly: true, sameSite: 'lax', secure: secureCookie } as const;
     res.clearCookie(AUTH_COOKIE, cookie);
     res.clearCookie(REFRESH_COOKIE, { ...cookie, path: REFRESH_PATH });

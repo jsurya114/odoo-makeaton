@@ -693,6 +693,19 @@ SELECT pg_temp.expect_error('A decided request is final',
 SELECT pg_temp.expect_ok('A rejected phone can ask again',
     $$INSERT INTO signup_request (full_name, phone, role) VALUES ('Request Staff', '9100000011', 'staff')$$);
 
+-- ---------- Migration 0016: login sessions ----------
+SELECT pg_temp.expect_ok('A sign-in session can be saved',
+    $$INSERT INTO login_session (user_id, token_hash)
+      VALUES ((SELECT id FROM app_user WHERE phone = '9000000001'), repeat('a', 64))$$);
+SELECT pg_temp.expect_error('A session keeps a SHA-256, not the token id itself',
+    $$INSERT INTO login_session (user_id, token_hash)
+      VALUES ((SELECT id FROM app_user WHERE phone = '9000000001'), 'plain-token-id')$$, '23514');
+SELECT pg_temp.expect_error('A session belongs to a real user',
+    $$INSERT INTO login_session (user_id, token_hash) VALUES (999999, repeat('a', 64))$$, '23503');
+SELECT pg_temp.expect_error('A swapped-out id comes with the time it was swapped',
+    $$INSERT INTO login_session (user_id, token_hash, previous_hash)
+      VALUES ((SELECT id FROM app_user WHERE phone = '9000000001'), repeat('a', 64), repeat('b', 64))$$, '23514');
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='

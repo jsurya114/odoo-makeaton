@@ -7,7 +7,7 @@ import type {
   SignupRequestInput,
   UserRole,
 } from '@dharti/shared';
-import { getJson, postJson } from '../../lib/api-client';
+import { beginAuthChange, getJson, postJson } from '../../lib/api-client';
 import { clearOfflineData, openOfflineData, suspendOfflineData } from '../jobs/offline/offline.db';
 
 export type { UserRole } from '@dharti/shared';
@@ -36,18 +36,21 @@ async function fetchCurrentUser({ signal }: { signal: AbortSignal }) {
 }
 
 async function createSession(credentials: LoginInput) {
+  await beginAuthChange();
   beginLogin();
   const user = await postJson<AuthUser>('/auth/login', credentials);
   return { user };
 }
 
 async function createPartner(input: PartnerSignupInput) {
+  await beginAuthChange();
   beginLogin();
   const user = await postJson<AuthUser>('/auth/register', input);
   return { user };
 }
 
 async function destroySession() {
+  await beginAuthChange();
   return postJson<void>('/auth/logout', {});
 }
 

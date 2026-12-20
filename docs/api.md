@@ -120,11 +120,13 @@ Request: `{ "phone": "9876543210", "secret": "…" }`. `phone` is 10 digits star
 
 ### POST /auth/refresh
 
-Called by the web app when a request answers `401` because the access token has ended. It needs no body: the browser sends the refresh cookie. Returns `204` and sets a new access token and a new refresh token, so someone who keeps working stays signed in and someone idle for 7 days does not. The user is read from the database, so a deactivated user, or one whose session version was raised, gets `401` and must sign in again. However often it is refreshed, a session ends 30 days after the sign-in that began it. A refresh token cannot open any other route, and an access token cannot refresh.
+Called by the web app when a request answers `401` because the access token has ended, and every 10 minutes while the app is open. It needs no body: the browser sends the refresh cookie. Returns `204` and sets a new access token and a new refresh token.
+
+Each sign-in is a row in `login_session`, and a refresh token names that session and carries a one-time id. Every refresh swaps the id, so a copied token works once at most. If an id that was already swapped comes back more than 10 seconds later, the whole session ends and the person signs in again. Within those 10 seconds, which two open tabs can overlap, it answers `204` without new cookies, because the other tab's answer already gave the browser a new pair. A session cannot be refreshed 30 days after its sign-in, however often it was refreshed, and the user is read from the database, so a deactivated user, or one whose session version was raised, gets `401`. A refresh token cannot open any other route, and an access token cannot refresh.
 
 ### POST /auth/logout
 
-Clears both cookies. Returns `204`.
+Ends the session named by the refresh cookie, so a copy of that refresh token stops working at once, and clears both cookies. Returns `204`. An access token already issued works until its 15 minutes end.
 
 ### GET /auth/me
 

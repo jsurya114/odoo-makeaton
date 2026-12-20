@@ -7,7 +7,7 @@
 | Last updated      | 20 December 2026                                                                                                                                                                                                                |
 | Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql), [`0007_dashboard_periods.sql`](../db/migrations/0007_dashboard_periods.sql), [`0008_job_card_photos.sql`](../db/migrations/0008_job_card_photos.sql), [`0009_machine_service_interval.sql`](../db/migrations/0009_machine_service_interval.sql), [`0010_partner_equipment.sql`](../db/migrations/0010_partner_equipment.sql), [`0011_farmer_accounts.sql`](../db/migrations/0011_farmer_accounts.sql), [`0012_payment_claims.sql`](../db/migrations/0012_payment_claims.sql), [`0013_session_version.sql`](../db/migrations/0013_session_version.sql), [`0014_tool_inspection.sql`](../db/migrations/0014_tool_inspection.sql), and [`0015_signup_requests.sql`](../db/migrations/0015_signup_requests.sql): 43 tables and 14 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 112 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql), [`0007_dashboard_periods.sql`](../db/migrations/0007_dashboard_periods.sql), [`0008_job_card_photos.sql`](../db/migrations/0008_job_card_photos.sql), [`0009_machine_service_interval.sql`](../db/migrations/0009_machine_service_interval.sql), [`0010_partner_equipment.sql`](../db/migrations/0010_partner_equipment.sql), [`0011_farmer_accounts.sql`](../db/migrations/0011_farmer_accounts.sql), [`0012_payment_claims.sql`](../db/migrations/0012_payment_claims.sql), [`0013_session_version.sql`](../db/migrations/0013_session_version.sql), [`0014_tool_inspection.sql`](../db/migrations/0014_tool_inspection.sql), [`0015_signup_requests.sql`](../db/migrations/0015_signup_requests.sql), and [`0016_login_session.sql`](../db/migrations/0016_login_session.sql): 44 tables and 14 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 116 check cases.
 
 This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
 
@@ -307,6 +307,11 @@ erDiagram
         bigint user_id FK
     }
 
+    login_session {
+        uuid id PK
+        bigint user_id FK
+    }
+
     %% People and places
     district ||..o{ village : "district_id"
     village ||..o{ farmer_group : "village_id"
@@ -404,6 +409,7 @@ erDiagram
     app_user ||..o{ partner_payout : "recorded_by"
     app_user |o..o{ signup_request : "reviewed_by"
     app_user |o..o| signup_request : "user_id"
+    app_user ||..o{ login_session : "user_id"
 ```
 
 ### Composite keys and relationship limits
@@ -609,3 +615,16 @@ Rows made before the migration are marked as paid and refunded in cash. **Rule f
 | `signup_request_review_is_final`                                                                | Trigger | A decided request never changes, and a waiting one can only be decided, not edited (name, phone and role stay as sent).                                                                                                         |
 
 **Rule for the signups module:** approving creates the `app_user` and marks the request approved in one transaction with the request row locked, so two owners cannot approve it twice; both decisions write `audit_log`. Only the owner decides, because approving creates a login for the business's data.
+
+## Migration 0016: sign-in sessions
+
+[`0016_login_session.sql`](../db/migrations/0016_login_session.sql) keeps one row for each sign-in, so a refresh token can be rotated and taken back. A refresh token names its session and carries a one-time id; every refresh swaps that id.
+
+| Object                            | Kind  | Rule it enforces                                                                                                                                                |
+| --------------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `login_session`                   | Table | One signed-in browser: the user, when the sign-in began and, if it ended, when. It holds a SHA-256 of the refresh token id that may be used next, never the id. |
+| `token_hash`, `previous_hash`     | Check | Both must be a 64-character hex SHA-256, so a plain token id cannot be saved by mistake.                                                                        |
+| `login_session_previous_has_time` | Check | A swapped-out id always comes with the time it was swapped, which decides whether it is still inside the few seconds two open tabs may overlap.                 |
+| `login_session_signed_in_idx`     | Index | Lets sign-in clear sessions older than their last refreshable day.                                                                                              |
+
+**Rule for the auth module:** a refresh swaps the id in one `UPDATE` that matches the current id, so two refreshes with the same id cannot both win. An id that was already swapped, more than a few seconds ago, ends the session. Logging out ends it too. A session cannot be refreshed 30 days after it began.

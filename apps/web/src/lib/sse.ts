@@ -1,7 +1,7 @@
 // Live updates: listens to /api/events and refreshes the screens whose data an event changed. No screen polls.
 import { useEffect } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { refreshSession } from './api-client';
+import { openEventStream } from './event-stream';
 import { billingKeys } from '../features/billing/billing.api';
 import { dashboardKeys } from '../features/dashboard/dashboard.api';
 import { farmerKeys } from '../features/farmers/farmers.api';
@@ -48,38 +48,16 @@ export function useLiveUpdates(enabled: boolean): void {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!enabled) return;
-    let source: EventSource | null = null;
-    let stopped = false;
+    const refetch = (keys: QueryKey[]) =>
+      keys.forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
+    const handlers = Object.fromEntries(
+      Object.entries(EVENT_KEYS).map(([name, keys]) => [name, () => refetch(keys)] as const),
+    );
     // Events sent while the connection was down are lost, so after a reconnect everything listed here is refetched.
-    let opened = false;
-    function connect() {
-      // The browser reconnects an EventSource by itself after a dropped connection, but gives up for good on a 401.
-      // That happens when the access token has ended, so ask for a new one and open the stream again.
-      const next = new EventSource('/api/events', { withCredentials: true });
-      source = next;
-      next.onopen = () => {
-        if (opened)
-          Object.values(EVENT_KEYS)
-            .flat()
-            .forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
-        opened = true;
-      };
-      next.onerror = () => {
-        if (next.readyState !== EventSource.CLOSED || stopped) return;
-        void refreshSession().then((ok) => {
-          if (ok && !stopped) connect();
-        });
-      };
-      Object.entries(EVENT_KEYS).forEach(([name, keys]) =>
-        next.addEventListener(name, () =>
-          keys.forEach((queryKey) => void queryClient.invalidateQueries({ queryKey })),
-        ),
-      );
-    }
-    connect();
-    return () => {
-      stopped = true;
-      source?.close();
-    };
+    return openEventStream(handlers, {
+      onConnected: (reconnected) => {
+        if (reconnected) refetch(Object.values(EVENT_KEYS).flat());
+      },
+    });
   }, [enabled, queryClient]);
 }

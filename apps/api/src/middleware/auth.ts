@@ -30,8 +30,6 @@ export const REFRESH_COOKIE = 'dharti_refresh';
 /** Minutes and days a token lives. The access token is short because it cannot be taken back before it ends. */
 export const ACCESS_MINUTES = 15;
 export const REFRESH_DAYS = 7;
-/** However often it is refreshed, a session ends this many days after the sign-in that began it. */
-export const MAX_SESSION_DAYS = 30;
 
 type TokenKind = 'access' | 'refresh';
 
@@ -55,12 +53,16 @@ export function createUserLoader(db: Kysely<Database>): UserLoader {
   };
 }
 
+export interface TokenClaims {
+  id: number;
+  sessionVersion: number;
+  /** Refresh tokens only: the sign-in session they belong to and the one-time id inside this token. */
+  sessionId?: string;
+  tokenId?: string;
+}
+
 /** Reads one of the two cookies. A token of the other kind is refused, so a refresh token cannot open the API. */
-export function readToken(
-  req: Request,
-  secret: string,
-  kind: TokenKind = 'access',
-): { id: number; sessionVersion: number; signedInAt: number } | null {
+export function readToken(req: Request, secret: string, kind: TokenKind = 'access'): TokenClaims | null {
   const cookie = kind === 'access' ? AUTH_COOKIE : REFRESH_COOKIE;
   const token = (req.cookies as Record<string, string> | undefined)?.[cookie];
   if (!token) return null;
@@ -68,16 +70,16 @@ export function readToken(
     sub?: string;
     ver?: number;
     typ?: string;
-    sia?: number;
-    iat?: number;
+    sid?: string;
+    jti?: string;
   };
   if (payload.typ !== kind) return null;
   const id = Number(payload.sub);
   const sessionVersion = Number(payload.ver);
-  // `sia` is when the sign-in began; a refresh passes it on, so a stolen token cannot be renewed for ever.
-  const signedInAt = Number(payload.sia ?? payload.iat);
-  return Number.isInteger(id) && id > 0 && Number.isInteger(sessionVersion) && Number.isFinite(signedInAt)
-    ? { id, sessionVersion, signedInAt }
+  if (!Number.isInteger(id) || id <= 0 || !Number.isInteger(sessionVersion)) return null;
+  if (kind === 'access') return { id, sessionVersion };
+  return typeof payload.sid === 'string' && typeof payload.jti === 'string'
+    ? { id, sessionVersion, sessionId: payload.sid, tokenId: payload.jti }
     : null;
 }
 
@@ -108,29 +110,26 @@ export function requireRole(...roles: UserRole[]): RequestHandler {
   };
 }
 
-function sign(
-  kind: TokenKind,
-  userId: number,
-  secret: string,
-  sessionVersion: number,
-  signedInAt?: number,
-): string {
-  return jwt.sign({ ver: sessionVersion, typ: kind, ...(signedInAt ? { sia: signedInAt } : {}) }, secret, {
+export function signSession(userId: number, secret: string, sessionVersion = FIRST_SESSION): string {
+  return jwt.sign({ ver: sessionVersion, typ: 'access' }, secret, {
     subject: String(userId),
-    expiresIn: kind === 'access' ? `${ACCESS_MINUTES}m` : `${REFRESH_DAYS}d`,
+    expiresIn: `${ACCESS_MINUTES}m`,
     algorithm: 'HS256',
   });
 }
 
-export function signSession(userId: number, secret: string, sessionVersion = FIRST_SESSION): string {
-  return sign('access', userId, secret, sessionVersion);
-}
-
+/** A refresh token names its session and carries a one-time id (`jti`) that the next refresh swaps. */
 export function signRefresh(
   userId: number,
   secret: string,
-  sessionVersion = FIRST_SESSION,
-  signedInAt?: number,
+  sessionVersion: number,
+  sessionId: string,
+  tokenId: string,
 ): string {
-  return sign('refresh', userId, secret, sessionVersion, signedInAt);
+  return jwt.sign({ ver: sessionVersion, typ: 'refresh', sid: sessionId }, secret, {
+    subject: String(userId),
+    jwtid: tokenId,
+    expiresIn: `${REFRESH_DAYS}d`,
+    algorithm: 'HS256',
+  });
 }

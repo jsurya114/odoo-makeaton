@@ -1,7 +1,7 @@
 // Proves a request that meets an ended access token refreshes the session once and is sent again, and that a wrong
 // sign-in or a failed refresh is shown to the caller as it is.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, getJson, postJson } from './api-client';
+import { ApiError, beginAuthChange, getJson, postJson } from './api-client';
 
 const reply = (status: number, body: unknown = {}) =>
   new Response(status === 204 ? null : JSON.stringify(body), { status });
@@ -63,5 +63,63 @@ describe('api client', () => {
     });
     await expect(getJson('/farmers')).rejects.toMatchObject({ status: 401 });
     expect(calls).toHaveLength(3);
+  });
+
+  it('does not send a request again as another account after a sign-out and a sign-in', async () => {
+    // Account A starts a POST. A signs out and B signs in. Only then does A's POST come back as a 401.
+    let answerFirst!: (response: Response) => void;
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        calls.push(url);
+        if (url === '/api/jobs') return new Promise<Response>((resolve) => (answerFirst = resolve));
+        return reply(204);
+      }),
+    );
+    const posted = postJson('/jobs', { note: 'from A' });
+    await beginAuthChange(); // A signs out, B signs in
+    answerFirst(reply(401, { error: 'Your session has expired' }));
+    await expect(posted).rejects.toMatchObject({ status: 401 });
+    expect(calls).toEqual(['/api/jobs']); // no refresh with B's cookies, and no second POST
+  });
+
+  it('does not send a request again when the sign-in changed while the refresh was running', async () => {
+    let answerRefresh!: (response: Response) => void;
+    const calls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        calls.push(url);
+        if (url === '/api/auth/refresh') return new Promise<Response>((resolve) => (answerRefresh = resolve));
+        return reply(401);
+      }),
+    );
+    const posted = postJson('/jobs', { note: 'from A' });
+    await vi.waitFor(() => expect(calls).toContain('/api/auth/refresh'));
+    const change = beginAuthChange(); // someone signs in while A's refresh is still out
+    answerRefresh(reply(204));
+    await change;
+    await expect(posted).rejects.toMatchObject({ status: 401 });
+    expect(calls.filter((url) => url === '/api/jobs')).toHaveLength(1);
+  });
+
+  it('cancels a refresh that is still in flight, so its cookies cannot arrive after a sign-out', async () => {
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url !== '/api/auth/refresh') return reply(401);
+        signal = init?.signal ?? undefined;
+        return new Promise<Response>((_resolve, reject) =>
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))),
+        );
+      }),
+    );
+    const read = getJson('/farmers');
+    await vi.waitFor(() => expect(signal).toBeDefined());
+    await beginAuthChange(); // waits for the cancelled refresh to settle
+    expect(signal?.aborted).toBe(true);
+    await expect(read).rejects.toMatchObject({ status: 401 });
   });
 });

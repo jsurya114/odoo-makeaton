@@ -1,4 +1,4 @@
-# J-075: Sign-up for staff and operators, with owner approval
+# J-077: Sign-up for staff and operators, with owner approval
 
 - Date: 20 December 2026
 - Contributor/agent: Jayasurya with Claude Code (AI-assisted)
