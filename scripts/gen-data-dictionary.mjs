@@ -16,6 +16,8 @@ const AREAS = [
     {
       app_user:
         'Staff and operators who sign in. `role` decides what they may do; operators also carry an hourly wage and a PIN.',
+      farmer_account:
+        "A farmer's own sign-in to the portal: joins one login to one farmer, so a farmer sees only their own records.",
       district:
         'A district, with the number of acres in one local bigha, because the bigha differs by district.',
       village: 'A village the business serves, with coordinates used to estimate travel time.',
@@ -101,6 +103,8 @@ const AREAS = [
     {
       invoice: 'A bill for one farmer. Can be voided, with a reason.',
       invoice_line: 'One charge on an invoice, from a job card or a tool checkout, or entered by hand.',
+      payment_claim:
+        'A UPI payment a farmer reported. Waits until the office accepts it, which adds a payment, or rejects it with a reason.',
       payment: 'Money received from a farmer by cash, UPI or bank transfer. UPI needs a reference.',
     },
   ],
@@ -248,7 +252,7 @@ const lines = [];
 lines.push('# Data dictionary', '');
 lines.push('| Field | Value |', '|---|---|');
 lines.push('| Version | 1.0 |', '| Owner | Database owner (Jasil M) |');
-lines.push('| Generated from | Migrations `0001` to `0004` |');
+lines.push('| Generated from | Migrations `0001` to `0012` |');
 lines.push('| Source of truth | [`db/migrations/`](../db/migrations) |');
 lines.push(
   '| Related documents | [Data model and ER diagram](data-model.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) |',

@@ -13,8 +13,14 @@ import type { LoginUser } from './auth.queries.ts';
 const secret = 'test-secret-with-enough-length-32chars';
 const hash = bcrypt.hashSync('correct-pin', 4);
 const users = new Map<string, LoginUser>([
-  ['9876543210', { id: 1, fullName: 'Owner', role: 'owner', isActive: true, passwordHash: hash }],
-  ['9876543211', { id: 2, fullName: 'Gone', role: 'staff', isActive: false, passwordHash: hash }],
+  [
+    '9876543210',
+    { id: 1, fullName: 'Owner', role: 'owner', isActive: true, passwordHash: hash, sessionVersion: 1 },
+  ],
+  [
+    '9876543211',
+    { id: 2, fullName: 'Gone', role: 'staff', isActive: false, passwordHash: hash, sessionVersion: 1 },
+  ],
 ]);
 
 function build(maxFailures = 3, accountMax = 20, webOrigin?: string) {

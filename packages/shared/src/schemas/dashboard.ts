@@ -86,3 +86,64 @@ export interface VillageDues {
   farmersOwing: number;
   amountOwed: string;
 }
+
+// ---------- Read-only share links (PS-30) ----------
+
+/** The reports a link can show; the same values report_share.report allows. */
+export const SHARED_REPORTS = ['owner_summary', 'machine_profit', 'dues_by_village'] as const;
+export type SharedReport = (typeof SHARED_REPORTS)[number];
+
+export const MAX_SHARE_DAYS = 30;
+
+export const shareCreateSchema = z.object({
+  report: z.enum(SHARED_REPORTS, { error: 'Choose a report' }).default('owner_summary'),
+  days: z.preprocess(
+    (value) => (typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value.trim()) : value),
+    z
+      .number({ error: 'Enter how many days the link works' })
+      .int({ error: 'Enter whole days' })
+      .min(1, { error: 'At least 1 day' })
+      .max(MAX_SHARE_DAYS, { error: `At most ${MAX_SHARE_DAYS} days` }),
+  ),
+});
+
+export const shareTokenParamSchema = z.object({
+  token: z.uuid({ error: 'Link not found' }),
+});
+
+export const shareListQuerySchema = listQuerySchema.omit({ q: true });
+
+export type ShareCreateInput = z.infer<typeof shareCreateSchema>;
+export type ShareTokenParam = z.infer<typeof shareTokenParamSchema>;
+export type ShareListQuery = z.infer<typeof shareListQuerySchema>;
+
+/** A link the owner made. The token is the whole secret: whoever has it sees the report until it expires. */
+export interface ReportShare {
+  token: string;
+  report: SharedReport;
+  createdAt: string;
+  expiresAt: string;
+}
+
+/** What a shared link shows, for the public page. */
+export interface SharedReportInfo {
+  report: SharedReport;
+  expiresAt: string;
+}
+
+/** The parts of the dashboard each report shows. A shared link always covers the season running today. */
+export type SharedPart = 'summary' | 'machines' | 'dues';
+const SHARED_PARTS: Record<SharedReport, readonly SharedPart[]> = {
+  owner_summary: ['summary', 'machines', 'dues'],
+  machine_profit: ['machines'],
+  dues_by_village: ['dues'],
+};
+
+export function sharedReportShows(report: SharedReport, part: SharedPart): boolean {
+  return SHARED_PARTS[report].includes(part);
+}
+
+/** The first answer for a shared link: which report, until when, and the season's totals when it shows them. */
+export interface SharedReportView extends SharedReportInfo {
+  summary: DashboardSummary | null;
+}

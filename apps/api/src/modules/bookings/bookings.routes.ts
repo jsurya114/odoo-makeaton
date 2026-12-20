@@ -52,7 +52,8 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
   });
 
   // The rental services a booking can be made for, for the booking form's choice list.
-  router.get('/services', ...office, async (_req, res) => {
+  // A farmer chooses from the same list in the portal.
+  router.get('/services', auth, requireRole('owner', 'staff', 'farmer'), async (_req, res) => {
     const rows = (
       await sql<{
         id: string;

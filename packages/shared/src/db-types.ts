@@ -58,6 +58,8 @@ export type OutboxStatus = 'failed' | 'queued' | 'sent';
 
 export type PartMovementKind = 'adjustment' | 'purchase' | 'used';
 
+export type PaymentClaimStatus = 'accepted' | 'pending' | 'rejected';
+
 export type PaymentMethod = 'bank_transfer' | 'cash' | 'upi';
 
 export type RequestChannel =
@@ -73,7 +75,7 @@ export type ToolCondition = 'damaged' | 'good' | 'lost' | 'worn';
 
 export type ToolKind = 'battery_sprayer' | 'water_pump';
 
-export type UserRole = 'operator' | 'owner' | 'partner' | 'staff';
+export type UserRole = 'farmer' | 'operator' | 'owner' | 'partner' | 'staff';
 
 export interface AppUser {
   created_at: Generated<Timestamp>;
@@ -84,6 +86,7 @@ export interface AppUser {
   password_hash: string;
   phone: string;
   role: UserRole;
+  session_version: Generated<number>;
 }
 
 export interface AuditLog {
@@ -154,12 +157,6 @@ export interface BookingRequest {
   voice_note_path: string | null;
 }
 
-export interface DhartiMetaMigration {
-  applied_at: Generated<Timestamp>;
-  checksum: string;
-  name: string;
-}
-
 export interface District {
   acres_per_bigha: Numeric;
   id: Generated<number>;
@@ -192,6 +189,14 @@ export interface Farmer {
   phone: string;
   preferred_language: Generated<LanguageCode>;
   village_id: number;
+}
+
+export interface FarmerAccount {
+  created_at: Generated<Timestamp>;
+  farmer_id: Int8;
+  granted_by: Int8 | null;
+  user_id: Int8;
+  user_role: Generated<UserRole>;
 }
 
 export interface FarmerBalance {
@@ -575,6 +580,19 @@ export interface Payment {
   reference: string | null;
 }
 
+export interface PaymentClaim {
+  amount: Numeric;
+  farmer_id: Int8;
+  id: Generated<Int8>;
+  payment_id: Int8 | null;
+  reference: string;
+  reject_reason: string | null;
+  reviewed_at: Timestamp | null;
+  reviewed_by: Int8 | null;
+  status: Generated<PaymentClaimStatus>;
+  submitted_at: Generated<Timestamp>;
+}
+
 export interface RateCard {
   farmer_group_id: number | null;
   id: Generated<number>;
@@ -733,11 +751,11 @@ export interface DB {
   booking: Booking;
   booking_queue: BookingQueue;
   booking_request: BookingRequest;
-  'dharti_meta.migration': DhartiMetaMigration;
   district: District;
   dues_by_village: DuesByVillage;
   expense: Expense;
   farmer: Farmer;
+  farmer_account: FarmerAccount;
   farmer_balance: FarmerBalance;
   farmer_group: FarmerGroup;
   field: Field;
@@ -769,6 +787,7 @@ export interface DB {
   partner_wallet: PartnerWallet;
   partner_wallet_line: PartnerWalletLine;
   payment: Payment;
+  payment_claim: PaymentClaim;
   rate_card: RateCard;
   rental_service: RentalService;
   report_share: ReportShare;

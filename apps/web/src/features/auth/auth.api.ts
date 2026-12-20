@@ -1,6 +1,6 @@
 // Auth query and mutation helpers keep session state in TanStack Query and the httpOnly cookie.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { LoginInput, PartnerSignupInput, UserRole } from '@dharti/shared';
+import type { FarmerSignupInput, LoginInput, PartnerSignupInput, UserRole } from '@dharti/shared';
 import { getJson, postJson } from '../../lib/api-client';
 import { clearOfflineData, openOfflineData } from '../jobs/offline/offline.db';
 
@@ -56,6 +56,13 @@ function useStartSession() {
 export function useLogin() {
   const startSession = useStartSession();
   return useMutation({ mutationFn: createSession, onSuccess: startSession });
+}
+
+/** A new farmer asks for a login. Nobody is signed in: the office calls the number first. */
+export function useFarmerSignUp() {
+  return useMutation({
+    mutationFn: (input: FarmerSignupInput) => postJson<void>('/auth/farmer-signup', input),
+  });
 }
 
 /** A partner signs up and is signed in at once. */

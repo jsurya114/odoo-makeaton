@@ -1,22 +1,21 @@
 // What farmers owe today, by village, the largest amount first: where to send someone after the mandi.
 import { useTranslation } from 'react-i18next';
-import type { VillageDues } from '@dharti/shared';
+import type { UseQueryResult } from '@tanstack/react-query';
+import type { PageResult, VillageDues } from '@dharti/shared';
 import { DataTable, type DataColumn } from '../../../components/common/DataTable';
 import { MoneyText } from '../../../components/common/FormattedValue';
 import { Pagination } from '../../../components/common/Pagination';
 import { ApiError } from '../../../lib/api-client';
 import { localizedName } from '../../../lib/localized';
-import { useVillageDues } from '../dashboard.api';
 
 export function VillageDuesTable({
-  page,
+  dues,
   onPageChange,
 }: {
-  page: number;
+  dues: UseQueryResult<PageResult<VillageDues>>;
   onPageChange: (page: number) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const dues = useVillageDues(page);
 
   const columns: DataColumn<VillageDues>[] = [
     {

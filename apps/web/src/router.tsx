@@ -5,6 +5,12 @@ import { RequireScreen } from './components/common/RequireScreen';
 import { LoginPage } from './features/auth/pages/LoginPage';
 import { BookingBoardPage } from './features/bookings/pages/BookingBoardPage';
 import { DashboardPage } from './features/dashboard/pages/DashboardPage';
+import { BookMachinePage } from './features/farmer-portal/pages/BookMachinePage';
+import { FarmerSignUpPage } from './features/farmer-portal/pages/FarmerSignUpPage';
+import { MyBookingPage } from './features/farmer-portal/pages/MyBookingPage';
+import { MyBookingsPage } from './features/farmer-portal/pages/MyBookingsPage';
+import { MyFieldsPage } from './features/farmer-portal/pages/MyFieldsPage';
+import { SharedReportPage } from './features/dashboard/pages/SharedReportPage';
 import { FarmerNewPage } from './features/farmers/pages/FarmerNewPage';
 import { FarmerProfilePage } from './features/farmers/pages/FarmerProfilePage';
 import { FarmersPage } from './features/farmers/pages/FarmersPage';
@@ -14,9 +20,12 @@ import { ReviewJobPage } from './features/jobs/pages/ReviewJobPage';
 import { ReviewListPage } from './features/jobs/pages/ReviewListPage';
 import { OutboxPage } from './features/outbox/pages/OutboxPage';
 import { RequestsPage } from './features/requests/pages/RequestsPage';
+import { MyPaymentsPage } from './features/payment-claims/pages/MyPaymentsPage';
+import { PaymentClaimsPage } from './features/payment-claims/pages/PaymentClaimsPage';
 import { OverviewPage } from './features/home/pages/OverviewPage';
 import { MyEquipmentPage } from './features/partners/pages/MyEquipmentPage';
 import { PartnersPage } from './features/partners/pages/PartnersPage';
+import { ToolsPage } from './features/tools/pages/ToolsPage';
 import { WalletPage } from './features/partners/pages/WalletPage';
 import { MachinesPage } from './features/machines/pages/MachinesPage';
 import { ServiceDuePage } from './features/workshop/pages/ServiceDuePage';
@@ -24,6 +33,9 @@ import { SparePartsPage } from './features/workshop/pages/SparePartsPage';
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
+  { path: '/signup', element: <FarmerSignUpPage /> },
+  // A share link opens without a sign-in, outside the shell.
+  { path: '/share/:token', element: <SharedReportPage /> },
   {
     path: '/',
     element: <AppShell />,
@@ -75,6 +87,27 @@ export const router = createBrowserRouter([
           { path: 'workshop', element: <ServiceDuePage /> },
           { path: 'workshop/parts', element: <SparePartsPage /> },
         ],
+      },
+      { element: <RequireScreen screen="tools" />, children: [{ path: 'tools', element: <ToolsPage /> }] },
+      {
+        element: <RequireScreen screen="myBookings" />,
+        children: [
+          { path: 'my', element: <MyBookingsPage /> },
+          { path: 'my/book', element: <BookMachinePage /> },
+          { path: 'my/bookings/:id', element: <MyBookingPage /> },
+        ],
+      },
+      {
+        element: <RequireScreen screen="myFields" />,
+        children: [{ path: 'my/fields', element: <MyFieldsPage /> }],
+      },
+      {
+        element: <RequireScreen screen="myPayments" />,
+        children: [{ path: 'my/payments', element: <MyPaymentsPage /> }],
+      },
+      {
+        element: <RequireScreen screen="payments" />,
+        children: [{ path: 'payments', element: <PaymentClaimsPage /> }],
       },
       {
         element: <RequireScreen screen="partners" />,
