@@ -1,9 +1,9 @@
 // Authentication entry screen posts credentials to the API and never stores tokens in the browser.
 // Every role signs in with the same form: the API reads the role from the database and returns it.
-// A machine owner who wants to lend equipment signs up as a partner on the same page.
+// New people sign up on the same page: a farmer, a partner, or staff and operators (who wait for the owner).
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { ArrowRight, CalendarDays, Languages, ListOrdered, Lock, Phone } from 'lucide-react';
@@ -16,7 +16,7 @@ import { LanguageToggle } from '../../../components/common/LanguageToggle';
 import { ApiError } from '../../../lib/api-client';
 import { ui } from '../../../lib/ui';
 import { useLogin } from '../auth.api';
-import { PartnerSignUpForm } from '../components/PartnerSignUpForm';
+import { SignUpPanel } from '../components/SignUpPanel';
 
 const POINTS = [
   { key: 'board', icon: CalendarDays },
@@ -127,7 +127,7 @@ export function LoginPage() {
             <p className="text-sm text-muted">{t(isSigningUp ? 'auth.signUpSubtitle' : 'auth.subtitle')}</p>
           </div>
           {isSigningUp ? (
-            <PartnerSignUpForm />
+            <SignUpPanel onDone={() => setSigningUp(false)} />
           ) : (
             <form className="grid gap-5" noValidate onSubmit={form.handleSubmit(handleSubmit)}>
               <FormField
@@ -183,23 +183,15 @@ export function LoginPage() {
             </form>
           )}
           <p className="mt-6 text-center text-sm text-muted">
-            {t(isSigningUp ? 'auth.haveAccount' : 'auth.partnerQuestion')}{' '}
+            {t(isSigningUp ? 'auth.haveAccount' : 'auth.newHere')}{' '}
             <button
               type="button"
               className="font-semibold text-brand-700 underline-offset-4 hover:underline"
               onClick={() => setSigningUp(!isSigningUp)}
             >
-              {t(isSigningUp ? 'auth.signIn' : 'auth.signUpAsPartner')}
+              {t(isSigningUp ? 'auth.signIn' : 'auth.createAccount')}
             </button>
           </p>
-          {!isSigningUp && (
-            <p className="mt-3 text-center text-sm text-muted">
-              {t('portal.newFarmer')}{' '}
-              <Link to="/signup" className="font-semibold text-brand-700 underline-offset-4 hover:underline">
-                {t('portal.createAccount')}
-              </Link>
-            </p>
-          )}
           <p className="mt-8 text-center text-xs text-muted">{t('auth.footer')}</p>
         </div>
       </section>

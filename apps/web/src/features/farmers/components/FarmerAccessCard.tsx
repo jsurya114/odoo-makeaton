@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { MIN_FARMER_PIN_LENGTH, farmerAccessSchema, type FarmerAccessInput } from '@dharti/shared';
-import { FormField } from '../../../components/common/FormField';
+import { MIN_FARMER_PIN_LENGTH, farmerAccessFormSchema, type FarmerAccessFormInput } from '@dharti/shared';
+import { SecretPair } from '../../../components/common/SecretPair';
 import { InstantDateText } from '../../../components/common/FormattedValue';
 import { useToast } from '../../../components/common/Toast';
 import { ApiError } from '../../../lib/api-client';
@@ -19,12 +19,12 @@ export function FarmerAccessCard({ farmerId }: { farmerId: number }) {
   const access = useFarmerAccess(farmerId);
   const give = useGiveFarmerAccess(farmerId);
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<FarmerAccessInput>({
-    resolver: zodResolver(farmerAccessSchema),
-    defaultValues: { pin: '' },
+  const form = useForm<FarmerAccessFormInput>({
+    resolver: zodResolver(farmerAccessFormSchema),
+    defaultValues: { pin: '', confirm: '' },
   });
 
-  async function submit(values: FarmerAccessInput) {
+  async function submit({ confirm: _confirm, ...values }: FarmerAccessFormInput) {
     setFormError(null);
     try {
       await give.mutateAsync(values);
@@ -56,20 +56,17 @@ export function FarmerAccessCard({ farmerId }: { farmerId: number }) {
         </p>
       </div>
       {access.data && (
-        <form
-          className="grid items-start gap-3 sm:grid-cols-[1fr_auto]"
-          noValidate
-          onSubmit={form.handleSubmit(submit)}
-        >
-          <FormField
+        <form className="grid max-w-md gap-4" noValidate onSubmit={form.handleSubmit(submit)}>
+          <SecretPair
             label={t(access.data.status === 'active' ? 'portal.newPin' : 'portal.pin')}
-            type="password"
-            autoComplete="new-password"
+            confirmLabel={t('portal.confirmPin')}
             hint={t('portal.pinHint', { count: MIN_FARMER_PIN_LENGTH })}
+            first={form.register('pin')}
+            second={form.register('confirm')}
             error={form.formState.errors.pin?.message}
-            {...form.register('pin')}
+            confirmError={form.formState.errors.confirm?.message}
           />
-          <button type="submit" disabled={give.isPending} className={`${ui.secondary} min-h-12 sm:mt-7`}>
+          <button type="submit" disabled={give.isPending} className={ui.secondary}>
             {t(access.data.status === 'active' ? 'portal.resetPin' : 'portal.giveAccess')}
           </button>
         </form>

@@ -7,7 +7,7 @@
 | Last updated      | 20 December 2026                                                                                                                                                                                                                |
 | Related documents | [Data dictionary](data-dictionary.md) · [Naming conventions](naming-conventions.md) · [Engineering standards §9](engineering-standards.md#9-database) · [Implementation plan §3](implementation-plan.md#3-database-at-a-glance) |
 
-The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql), [`0007_dashboard_periods.sql`](../db/migrations/0007_dashboard_periods.sql), [`0008_job_card_photos.sql`](../db/migrations/0008_job_card_photos.sql), [`0009_machine_service_interval.sql`](../db/migrations/0009_machine_service_interval.sql), [`0010_partner_equipment.sql`](../db/migrations/0010_partner_equipment.sql), [`0011_farmer_accounts.sql`](../db/migrations/0011_farmer_accounts.sql), [`0012_payment_claims.sql`](../db/migrations/0012_payment_claims.sql), [`0013_session_version.sql`](../db/migrations/0013_session_version.sql), and [`0014_tool_inspection.sql`](../db/migrations/0014_tool_inspection.sql): 42 tables and 14 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 103 check cases.
+The source of truth is [`0001_initial_schema.sql`](../db/migrations/0001_initial_schema.sql) followed by [`0002_roles_staff_partner.sql`](../db/migrations/0002_roles_staff_partner.sql), [`0003_machine_service_budget.sql`](../db/migrations/0003_machine_service_budget.sql), [`0004_meter_progress.sql`](../db/migrations/0004_meter_progress.sql), [`0005_field_jobs.sql`](../db/migrations/0005_field_jobs.sql), [`0006_booking_edge_cases.sql`](../db/migrations/0006_booking_edge_cases.sql), [`0007_dashboard_periods.sql`](../db/migrations/0007_dashboard_periods.sql), [`0008_job_card_photos.sql`](../db/migrations/0008_job_card_photos.sql), [`0009_machine_service_interval.sql`](../db/migrations/0009_machine_service_interval.sql), [`0010_partner_equipment.sql`](../db/migrations/0010_partner_equipment.sql), [`0011_farmer_accounts.sql`](../db/migrations/0011_farmer_accounts.sql), [`0012_payment_claims.sql`](../db/migrations/0012_payment_claims.sql), [`0013_session_version.sql`](../db/migrations/0013_session_version.sql), [`0014_tool_inspection.sql`](../db/migrations/0014_tool_inspection.sql), and [`0015_signup_requests.sql`](../db/migrations/0015_signup_requests.sql): 43 tables and 14 views. Reference data is in [`db/seeds/`](../db/seeds), followed by demo data for the demo script ([`0004_demo_data.sql`](../db/seeds/0004_demo_data.sql): 40 villages, 1,200 farmers, last season's work and money, and today's queue); [`check_constraints.sql`](../db/checks/check_constraints.sql) contains 112 check cases.
 
 This document explains the design: the entity relationship diagram, the keys and the rules. For every column, type, default, constraint and index, see the generated [data dictionary](data-dictionary.md).
 
@@ -301,6 +301,11 @@ erDiagram
         bigint partner_id FK
         bigint recorded_by FK
     }
+    signup_request {
+        integer id PK
+        bigint reviewed_by FK
+        bigint user_id FK
+    }
 
     %% People and places
     district ||..o{ village : "district_id"
@@ -397,6 +402,8 @@ erDiagram
     partner_equipment |o..o{ machine : "partner_equipment_id"
     partner ||..o{ partner_payout : "partner_id"
     app_user ||..o{ partner_payout : "recorded_by"
+    app_user |o..o{ signup_request : "reviewed_by"
+    app_user |o..o| signup_request : "user_id"
 ```
 
 ### Composite keys and relationship limits
@@ -588,3 +595,17 @@ Rows made before the migration are marked as paid and refunded in cash. **Rule f
 | `partner_wallet`                                                         | View    | Per partner: earned, paid out, and the balance (earned less paid out).                                                                                                                                             |
 
 **Rule for the partners module:** approving creates the machine rows and marks the listing approved in one transaction, and a payout is refused when it is more than the balance, checked with the partner row locked so two payouts at once cannot overdraw it.
+
+## Migration 0015: staff and operator sign-up requests
+
+[`0015_signup_requests.sql`](../db/migrations/0015_signup_requests.sql) lets staff and operators ask for an account on the sign-in page. Anyone can type a phone number, so a request never creates a login by itself: it waits for the owner.
+
+| Object                                                                                          | Kind    | Rule it enforces                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signup_request`                                                                                | Table   | Name, phone and the role asked for (`staff` or `operator` only, so owner, partner and farmer can never come through here). No password and no `app_user` until approval: the owner calls the number and sets the password then. |
+| `signup_request_one_pending_per_phone`                                                          | Index   | One waiting request per phone, so repeated sign-ups cannot pile up. A rejected phone can ask again.                                                                                                                             |
+| `signup_review_names_reviewer`, `signup_approval_creates_user`, `signup_rejection_is_explained` | Checks  | A decided request names who decided and when; an approval names the account it created; a rejection carries a reason.                                                                                                           |
+| `signup_operator_approval_has_wage`                                                             | Check   | An approved operator request carries the hourly wage the owner set, because `app_user` requires a wage for an operator (`operator_has_wage`).                                                                                   |
+| `signup_request_review_is_final`                                                                | Trigger | A decided request never changes, and a waiting one can only be decided, not edited (name, phone and role stay as sent).                                                                                                         |
+
+**Rule for the signups module:** approving creates the `app_user` and marks the request approved in one transaction with the request row locked, so two owners cannot approve it twice; both decisions write `audit_log`. Only the owner decides, because approving creates a login for the business's data.

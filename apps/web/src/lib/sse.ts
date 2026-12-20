@@ -10,6 +10,7 @@ import { outboxKeys } from '../features/outbox/outbox.api';
 import { partnerKeys } from '../features/partners/partners.api';
 import { paymentClaimKeys } from '../features/payment-claims/payment-claims.api';
 import { requestKeys } from '../features/requests/requests.api';
+import { signupKeys } from '../features/signups/signups.api';
 import { toolKeys } from '../features/tools/tools.api';
 import { workshopKeys } from '../features/workshop/workshop.api';
 
@@ -38,6 +39,8 @@ const EVENT_KEYS: Record<string, QueryKey[]> = {
   // A partner listed equipment, or the office reviewed it or paid a partner.
   'partner_equipment.changed': [partnerKeys.all],
   'partner_wallet.changed': [partnerKeys.all],
+  // Someone asked for a staff or operator account, or the owner decided a request.
+  'signup_request.changed': [signupKeys.all],
 };
 
 export function useLiveUpdates(enabled: boolean): void {

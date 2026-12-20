@@ -6,7 +6,7 @@ import { todayInIst } from '../board.ts';
 import { EQUIPMENT_CONDITIONS, EQUIPMENT_STATUSES, PAYMENT_METHODS } from '../enums.ts';
 import type { EquipmentCondition, EquipmentStatus, PaymentMethod } from '../enums.ts';
 import { listQuerySchema } from '../pagination.ts';
-import { MAX_SECRET_LENGTH } from './auth.ts';
+import { MAX_SECRET_LENGTH, withConfirmation } from './auth.ts';
 import { idSchema, positiveMoneySchema } from './common.ts';
 import { phoneSchema } from './farmers.ts';
 import { meterReadingSchema } from './job-cards.ts';
@@ -136,7 +136,11 @@ export const payoutCreateSchema = z
 export const partnerListQuerySchema = listQuerySchema;
 export const walletListQuerySchema = listQuerySchema.omit({ q: true });
 
+/** The sign-up form asks for the password twice. */
+export const partnerSignupFormSchema = withConfirmation(partnerSignupSchema, 'password');
+
 export type PartnerSignupInput = z.infer<typeof partnerSignupSchema>;
+export type PartnerSignupFormInput = z.infer<typeof partnerSignupFormSchema>;
 export type EquipmentCreateInput = z.infer<typeof equipmentCreateSchema>;
 export type EquipmentListQuery = z.infer<typeof equipmentListQuerySchema>;
 export type EquipmentApproveInput = z.infer<typeof equipmentApproveSchema>;

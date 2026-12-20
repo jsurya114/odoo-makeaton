@@ -3,7 +3,7 @@
 
 import { z } from 'zod';
 import { listQuerySchema } from '../pagination.ts';
-import { MAX_SECRET_LENGTH } from './auth.ts';
+import { MAX_SECRET_LENGTH, withConfirmation } from './auth.ts';
 import { bookingCreateSchema } from './bookings.ts';
 import { farmerCreateSchema } from './farmers.ts';
 
@@ -23,6 +23,9 @@ export const farmerSignupSchema = farmerCreateSchema.omit({ farmerGroupId: true 
 /** The office gives a farmer a login, or a new PIN when they forgot theirs. */
 export const farmerAccessSchema = z.object({ pin: farmerPinSchema });
 
+/** The office types the farmer's new PIN twice. */
+export const farmerAccessFormSchema = withConfirmation(farmerAccessSchema, 'pin');
+
 /** A farmer asks for a machine. There is no slot: the booking joins the fair queue and the office places it. */
 export const portalBookingSchema = bookingCreateSchema
   .pick({ fieldId: true, serviceId: true, crop: true, estimatedQuantity: true })
@@ -32,6 +35,7 @@ export const portalListQuerySchema = listQuerySchema.omit({ q: true });
 
 export type FarmerSignupInput = z.infer<typeof farmerSignupSchema>;
 export type FarmerAccessInput = z.infer<typeof farmerAccessSchema>;
+export type FarmerAccessFormInput = z.infer<typeof farmerAccessFormSchema>;
 export type PortalBookingInput = z.infer<typeof portalBookingSchema>;
 export type PortalListQuery = z.infer<typeof portalListQuerySchema>;
 

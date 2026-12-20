@@ -5,15 +5,20 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
-import { Lock, Phone, UserRound } from 'lucide-react';
-import { MIN_PARTNER_PASSWORD_LENGTH, partnerSignupSchema, type PartnerSignupInput } from '@dharti/shared';
+import { Phone, UserRound } from 'lucide-react';
+import {
+  MIN_PARTNER_PASSWORD_LENGTH,
+  partnerSignupFormSchema,
+  type PartnerSignupFormInput,
+} from '@dharti/shared';
 import { FormField } from '../../../components/common/FormField';
+import { SecretPair } from '../../../components/common/SecretPair';
 import { ApiError } from '../../../lib/api-client';
 import { showServerErrors } from '../../../lib/form-errors';
 import { ui } from '../../../lib/ui';
 import { useSignUp } from '../auth.api';
 
-type Values = { fullName: string; phone: string; password: string; upiId?: unknown };
+type Values = { fullName: string; phone: string; password: string; confirm: string; upiId?: unknown };
 const FIELDS = ['fullName', 'phone', 'password', 'upiId'] as const;
 
 export function PartnerSignUpForm() {
@@ -21,13 +26,13 @@ export function PartnerSignUpForm() {
   const navigate = useNavigate();
   const signUp = useSignUp();
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<Values, unknown, PartnerSignupInput>({
-    resolver: zodResolver(partnerSignupSchema),
-    defaultValues: { fullName: '', phone: '', password: '', upiId: '' },
+  const form = useForm<Values, unknown, PartnerSignupFormInput>({
+    resolver: zodResolver(partnerSignupFormSchema),
+    defaultValues: { fullName: '', phone: '', password: '', confirm: '', upiId: '' },
   });
   const { errors } = form.formState;
 
-  async function submit(values: PartnerSignupInput) {
+  async function submit({ confirm: _confirm, ...values }: PartnerSignupFormInput) {
     setFormError(null);
     try {
       await signUp.mutateAsync(values);
@@ -59,15 +64,14 @@ export function PartnerSignUpForm() {
         error={errors.phone?.message}
         {...form.register('phone')}
       />
-      <FormField
+      <SecretPair
         label={t('auth.newPassword')}
+        confirmLabel={t('auth.confirmPassword')}
         hint={t('auth.newPasswordHint', { count: MIN_PARTNER_PASSWORD_LENGTH })}
-        type="password"
-        autoComplete="new-password"
-        required
-        startIcon={<Lock className="size-5" aria-hidden />}
+        first={form.register('password')}
+        second={form.register('confirm')}
         error={errors.password?.message}
-        {...form.register('password')}
+        confirmError={errors.confirm?.message}
       />
       <FormField
         label={t('auth.upiId')}

@@ -16,6 +16,7 @@ export * from './schemas/outbox.ts';
 export * from './schemas/partners.ts';
 export * from './schemas/payment-claims.ts';
 export * from './schemas/requests.ts';
+export * from './schemas/signup-requests.ts';
 export * from './pagination.ts';
 export * from './schemas/auth.ts';
 export * from './schemas/bookings.ts';

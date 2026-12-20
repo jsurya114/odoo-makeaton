@@ -20,6 +20,8 @@ import { createMachinesStore } from './modules/machines/machines.queries.ts';
 import { createMachinesService } from './modules/machines/machines.service.ts';
 import { createPartnersStore } from './modules/partners/partners.queries.ts';
 import { createPartnersService } from './modules/partners/partners.service.ts';
+import { createSignupsStore } from './modules/signups/signups.queries.ts';
+import { createSignupsService } from './modules/signups/signups.service.ts';
 import { createMaintenanceStore } from './modules/maintenance/maintenance.queries.ts';
 import { createMaintenanceService } from './modules/maintenance/maintenance.service.ts';
 import { createPartsStore } from './modules/parts/parts.queries.ts';
@@ -140,6 +142,10 @@ const app = createApp({
       findMachineType: (id) => machinesStore.findType(id),
     }),
     listMachineTypes: machines.listTypes,
+    signupLimiter: createRateLimiter(5, 60 * 60 * 1000),
+  },
+  signups: {
+    service: createSignupsService({ store: createSignupsStore(db), notify, hashSecret }),
     signupLimiter: createRateLimiter(5, 60 * 60 * 1000),
   },
 });
