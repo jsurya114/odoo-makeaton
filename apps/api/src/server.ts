@@ -50,6 +50,8 @@ import { createToolCheckoutQueries } from './modules/tools/tool-checkouts.querie
 import { createToolCheckoutService } from './modules/tools/tools.service.ts';
 import { createOutboxStore } from './modules/outbox/outbox.queries.ts';
 import { createOutboxService } from './modules/outbox/outbox.service.ts';
+import { createRemindersStore } from './modules/reminders/reminders.queries.ts';
+import { createRemindersService } from './modules/reminders/reminders.service.ts';
 import { createRequestsStore } from './modules/requests/requests.queries.ts';
 import { createRequestsService } from './modules/requests/requests.service.ts';
 
@@ -120,6 +122,7 @@ const app = createApp({
   },
   villages,
   outbox,
+  reminders: createRemindersService(createRemindersStore(db), outbox),
   requests,
   machines,
   maintenance: createMaintenanceService(createMaintenanceStore(db)),

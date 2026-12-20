@@ -63,6 +63,8 @@ function build() {
       fullName: 'Ramesh',
       phone: '9000000001',
       villageId: 1,
+      villageName: 'Barotha',
+      villageNameHi: null,
       totalBilled: '1000.00',
       totalPaid: '250.00',
       balanceDue: '750.00',

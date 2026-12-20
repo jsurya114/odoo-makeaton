@@ -16,6 +16,8 @@ export const SCREEN_ROLES = {
   workshop: ['owner', 'staff'],
   // Confirming for the farmer, billing and payments are owner and staff routes.
   review: ['owner', 'staff'],
+  // Balances, bills, receipts and reminders are owner and staff routes.
+  billing: ['owner', 'staff'],
   // Accepting or rejecting a payment a farmer reported.
   payments: ['owner', 'staff'],
   // Lending tools, taking them back and settling the deposit.

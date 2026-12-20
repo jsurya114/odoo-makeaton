@@ -41,6 +41,8 @@ import type { JobCardsService } from './modules/job-cards/job-cards.service.ts';
 import { toolsRouter, type ToolCheckoutService } from './modules/tools/tools.routes.ts';
 import { outboxRouter } from './modules/outbox/outbox.routes.ts';
 import type { OutboxService } from './modules/outbox/outbox.service.ts';
+import { remindersRouter } from './modules/reminders/reminders.routes.ts';
+import type { RemindersService } from './modules/reminders/reminders.service.ts';
 import { requestsRouter } from './modules/requests/requests.routes.ts';
 import type { RequestsService } from './modules/requests/requests.service.ts';
 import { machinesRouter } from './modules/machines/machines.routes.ts';
@@ -75,6 +77,7 @@ export interface AppDeps {
   villages?: VillagesService;
   toolCheckouts?: ToolCheckoutService;
   outbox?: OutboxService;
+  reminders?: RemindersService;
   requests?: RequestsService;
   jobCards?: JobCardsService;
   fieldCash?: FieldCashService;
@@ -129,6 +132,7 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.db) app.use('/api', bookingsRouter(deps.db, authenticate));
     if (deps.toolCheckouts) app.use('/api', toolsRouter(deps.toolCheckouts, deps.loadUser, deps.secret));
     if (deps.outbox) app.use('/api', outboxRouter(deps.outbox, authenticate));
+    if (deps.reminders) app.use('/api', remindersRouter(deps.reminders, authenticate));
     if (deps.requests) app.use('/api', requestsRouter(deps.requests, authenticate));
     if (deps.jobCards) app.use('/api', jobCardsRouter(deps.jobCards, authenticate));
     if (deps.fieldCash) app.use('/api', fieldCashRouter(deps.fieldCash, authenticate));

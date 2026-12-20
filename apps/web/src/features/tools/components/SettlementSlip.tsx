@@ -19,7 +19,10 @@ export function SettlementSlip({ checkout }: { checkout: ToolCheckoutItem }) {
         <Row label={t('tools.refund')} amount={checkout.depositRefunded ?? checkout.refundDue} strong />
       </dl>
       <div className="rounded-2xl border border-line px-4 pt-3">
-        <h3 className="text-sm font-semibold">{t('tools.addedToKhata')}</h3>
+        {/* A tool that came back before returns were billed has amounts, but no bill in the khata. */}
+        <h3 className="text-sm font-semibold">
+          {t(checkout.invoiceId === null ? 'tools.notBilled' : 'tools.addedToKhata')}
+        </h3>
         <dl className="divide-y divide-line text-sm">
           <Row label={t('tools.hire', { count: checkout.hireDays })} amount={checkout.hireAmount} />
           <Row label={t('tools.shortfall')} amount={checkout.shortfallToKhata} />
