@@ -24,7 +24,7 @@ This document lists every table, column, rule and index in the database. It is *
 
 ## Contents
 
-- [Summary](#summary): 43 tables, 14 views, 27 enumerated types
+- [Summary](#summary): 44 tables, 14 views, 27 enumerated types
 - [People and places](#people-and-places)
 - [Requests, bookings and seasons](#requests-bookings-and-seasons)
 - [Fleet, services and rates](#fleet-services-and-rates)
@@ -36,6 +36,7 @@ This document lists every table, column, rule and index in the database. It is *
 - [Money out](#money-out)
 - [Partners](#partners)
 - [Sign-up requests](#sign-up-requests)
+- [Sign-in sessions](#sign-in-sessions)
 - [Messages and system](#messages-and-system)
 - [Views](#views)
 - [Enumerated types](#enumerated-types)
@@ -56,6 +57,7 @@ This document lists every table, column, rule and index in the database. It is *
 | Money out                      | [expense](#expense), [machine_loan](#machine-loan), [subsidy_claim](#subsidy-claim), [operator_payout](#operator-payout)                                                |
 | Partners                       | [partner](#partner), [partner_equipment](#partner-equipment), [partner_payout](#partner-payout)                                                                         |
 | Sign-up requests               | [signup_request](#signup-request)                                                                                                                                       |
+| Sign-in sessions               | [login_session](#login-session)                                                                                                                                         |
 | Messages and system            | [message_template](#message-template), [notification_outbox](#notification-outbox), [audit_log](#audit-log), [report_share](#report-share)                              |
 
 ## People and places
@@ -1258,6 +1260,39 @@ A request for a staff or operator account. No login exists until the owner appro
 | Name                             | Fires                                                                                            |
 | -------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `signup_request_review_is_final` | `BEFORE UPDATE ON signup_request FOR EACH ROW EXECUTE FUNCTION signup_request_review_is_final()` |
+
+## Sign-in sessions
+
+One row for each sign-in, so a refresh token can be rotated and taken back (migration 0018).
+
+### login_session
+
+A signed-in browser. Keeps a SHA-256 of the refresh token id that may be used next; reuse of an older id, or logging out, ends it.
+
+| Column            | Type                       | Null     | Default             | Notes            |
+| ----------------- | -------------------------- | -------- | ------------------- | ---------------- |
+| `id`              | `uuid`                     | NOT NULL | `gen_random_uuid()` | PK               |
+| `user_id`         | `bigint`                   | NOT NULL |                     | FK → app_user.id |
+| `token_hash`      | `text`                     | NOT NULL |                     |                  |
+| `previous_hashes` | `text[]`                   | NOT NULL | `'{}'`              |                  |
+| `rotated_at`      | `timestamp with time zone` | null     |                     |                  |
+| `signed_in_at`    | `timestamp with time zone` | NOT NULL | `now()`             |                  |
+| `revoked_at`      | `timestamp with time zone` | null     |                     |                  |
+
+**Rules**
+
+| Name                                  | Kind  | Definition                                                                                                                   |
+| ------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `login_session_previous_has_time`     | Check | `CHECK (((cardinality(previous_hashes) = 0) = (rotated_at IS NULL)))`                                                        |
+| `login_session_previous_hashes_check` | Check | `CHECK (((array_to_string(previous_hashes, ''::text) ~ '^([0-9a-f]{64})*$'::text) AND (cardinality(previous_hashes) <= 8)))` |
+| `login_session_token_hash_check`      | Check | `CHECK ((token_hash ~ '^[0-9a-f]{64}$'::text))`                                                                              |
+
+**Indexes**
+
+| Name                          | Definition                   |
+| ----------------------------- | ---------------------------- |
+| `login_session_signed_in_idx` | `USING btree (signed_in_at)` |
+| `login_session_user_idx`      | `USING btree (user_id)`      |
 
 ## Messages and system
 

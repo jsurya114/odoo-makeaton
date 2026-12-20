@@ -766,6 +766,19 @@ SELECT pg_temp.expect_error('Meter hours far above the work are refused, whateve
     UPDATE job_card SET ended_at = started_at + interval '3 hours', hour_meter_end = hour_meter_start + 6
     WHERE started_at = '2026-06-29 06:00+05:30' AND machine_id = (SELECT id FROM machine WHERE code = 'TR-05') $q$, '23514');
 
+-- ---------- Migration 0018: login sessions ----------
+SELECT pg_temp.expect_ok('A sign-in session can be saved',
+    $$INSERT INTO login_session (user_id, token_hash)
+      VALUES ((SELECT id FROM app_user WHERE phone = '9000000001'), repeat('a', 64))$$);
+SELECT pg_temp.expect_error('A session keeps a SHA-256, not the token id itself',
+    $$INSERT INTO login_session (user_id, token_hash)
+      VALUES ((SELECT id FROM app_user WHERE phone = '9000000001'), 'plain-token-id')$$, '23514');
+SELECT pg_temp.expect_error('A session belongs to a real user',
+    $$INSERT INTO login_session (user_id, token_hash) VALUES (999999, repeat('a', 64))$$, '23503');
+SELECT pg_temp.expect_error('A swapped-out id comes with the time it was swapped',
+    $$INSERT INTO login_session (user_id, token_hash, previous_hashes)
+      VALUES ((SELECT id FROM app_user WHERE phone = '9000000001'), repeat('a', 64), ARRAY[repeat('b', 64)])$$, '23514');
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='

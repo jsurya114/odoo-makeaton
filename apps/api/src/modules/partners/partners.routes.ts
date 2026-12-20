@@ -30,6 +30,7 @@ import { requireRole } from '../../middleware/auth.ts';
 import { noStore } from '../../middleware/no-store.ts';
 import { validate } from '../../middleware/validate.ts';
 import { startSession, tooManyTries } from '../auth/auth.routes.ts';
+import type { SessionStore } from '../auth/sessions.queries.ts';
 import type { PartnersService } from './partners.service.ts';
 
 export interface PartnersRouterOptions {
@@ -38,12 +39,13 @@ export interface PartnersRouterOptions {
   authenticate: RequestHandler;
   secret: string;
   secureCookie: boolean;
+  sessions: SessionStore;
   /** Limits sign-ups per address, so one address cannot fill the database with accounts. */
   signupLimiter: RateLimiter;
 }
 
 export function partnersRouter(options: PartnersRouterOptions): Router {
-  const { service, listMachineTypes, authenticate, secret, secureCookie, signupLimiter } = options;
+  const { service, listMachineTypes, authenticate, secret, secureCookie, sessions, signupLimiter } = options;
   const router = Router();
   // requireRole runs after authenticate, so req.user is always set in the handlers below.
   const me = (req: { user?: { id: number } }) => req.user!.id;
@@ -52,7 +54,7 @@ export function partnersRouter(options: PartnersRouterOptions): Router {
     const wait = signupLimiter.attempt(req.ip ?? '');
     if (wait > 0) tooManyTries(res, wait);
     const user = await service.signUp(req.validated?.body as PartnerSignupInput);
-    startSession(res, user.id, secret, secureCookie);
+    await startSession(res, { sessions, secret, secureCookie }, user.id);
     res.status(201).json(user);
   });
 

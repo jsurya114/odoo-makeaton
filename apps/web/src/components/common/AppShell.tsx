@@ -26,6 +26,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { ApiError } from '../../lib/api-client';
+import { keepSessionAlive } from '../../lib/session-keep-alive';
 import { useLiveUpdates } from '../../lib/sse';
 import { useDrafts, useOfflineSync } from '../../features/jobs/offline/use-offline';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -69,6 +70,9 @@ export function AppShell() {
   // The API refuses the live stream to partners (it carries the business's own activity).
   const role = session?.user.role;
   useLiveUpdates(role === 'owner' || role === 'staff' || role === 'operator');
+  // Renews the session while the app is open, so pictures and printable bills, which the browser opens by itself,
+  // never meet an ended access token.
+  useEffect(() => (role ? keepSessionAlive() : undefined), [role]);
   // Jobs an operator did without signal are sent from here, whichever screen is open.
   useOfflineSync(role === 'operator');
   useEffect(() => {

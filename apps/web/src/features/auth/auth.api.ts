@@ -7,7 +7,7 @@ import type {
   SignupRequestInput,
   UserRole,
 } from '@dharti/shared';
-import { getJson, postJson } from '../../lib/api-client';
+import { getJson, postJson, setAccountId, withAuthChange } from '../../lib/api-client';
 import { clearOfflineData, openOfflineData, suspendOfflineData } from '../jobs/offline/offline.db';
 
 export type { UserRole } from '@dharti/shared';
@@ -30,25 +30,33 @@ async function fetchCurrentUser({ signal }: { signal: AbortSignal }) {
   const requested = authGeneration;
   const user = await getJson<AuthUser>('/auth/me', signal);
   if (signal.aborted || requested !== authGeneration) throw new Error('Session changed');
+  setAccountId(user.id);
   await openOfflineData(user.id, signal);
   if (signal.aborted || requested !== authGeneration) throw new Error('Session changed');
   return { user };
 }
 
 async function createSession(credentials: LoginInput) {
-  beginLogin();
-  const user = await postJson<AuthUser>('/auth/login', credentials);
-  return { user };
+  return withAuthChange(async () => {
+    beginLogin();
+    const user = await postJson<AuthUser>('/auth/login', credentials);
+    return { user };
+  });
 }
 
 async function createPartner(input: PartnerSignupInput) {
-  beginLogin();
-  const user = await postJson<AuthUser>('/auth/register', input);
-  return { user };
+  return withAuthChange(async () => {
+    beginLogin();
+    const user = await postJson<AuthUser>('/auth/register', input);
+    return { user };
+  });
 }
 
 async function destroySession() {
-  return postJson<void>('/auth/logout', {});
+  return withAuthChange(async () => {
+    beginLogin();
+    return postJson<void>('/auth/logout', {});
+  });
 }
 
 export function useCurrentUser() {
@@ -68,6 +76,7 @@ function useStartSession() {
     queryClient.clear();
     // Opens this person's offline data; another person's is deleted first.
     await openOfflineData(session.user.id);
+    setAccountId(session.user.id);
     queryClient.setQueryData(authKeys.currentUser(), session);
   };
 }
@@ -106,6 +115,7 @@ export function useLogout() {
       authGeneration += 1;
       queryClient.clear();
       await clearOfflineData();
+      setAccountId(null);
     },
   });
 }

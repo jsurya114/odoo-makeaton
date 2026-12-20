@@ -33,8 +33,8 @@ describe('allowWebOrigin', () => {
       .set('Access-Control-Request-Headers', 'Content-Type');
     expect(res.status).toBe(204);
     expect(res.headers['access-control-allow-origin']).toBe(webOrigin);
-    expect(res.headers['access-control-allow-methods']).toBe('GET, POST');
-    expect(res.headers['access-control-allow-headers']).toBe('Content-Type');
+    expect(res.headers['access-control-allow-methods']).toBe('GET, POST, PATCH, DELETE');
+    expect(res.headers['access-control-allow-headers']).toBe('Content-Type, X-Account-Id');
     expect(res.headers['access-control-max-age']).toBe('600');
   });
 

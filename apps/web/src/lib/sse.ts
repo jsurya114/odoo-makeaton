@@ -1,6 +1,7 @@
 // Live updates: listens to /api/events and refreshes the screens whose data an event changed. No screen polls.
 import { useEffect } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { openEventStream } from './event-stream';
 import { billingKeys } from '../features/billing/billing.api';
 import { dashboardKeys } from '../features/dashboard/dashboard.api';
 import { farmerKeys } from '../features/farmers/farmers.api';
@@ -47,25 +48,16 @@ export function useLiveUpdates(enabled: boolean): void {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!enabled) return;
-    // The browser reconnects an EventSource by itself after a dropped connection.
-    const source = new EventSource('/api/events', { withCredentials: true });
+    const refetch = (keys: QueryKey[]) =>
+      keys.forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
+    const handlers = Object.fromEntries(
+      Object.entries(EVENT_KEYS).map(([name, keys]) => [name, () => refetch(keys)] as const),
+    );
     // Events sent while the connection was down are lost, so after a reconnect everything listed here is refetched.
-    let opened = false;
-    source.onopen = () => {
-      if (opened)
-        Object.values(EVENT_KEYS)
-          .flat()
-          .forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
-      opened = true;
-    };
-    const handlers = Object.entries(EVENT_KEYS).map(([name, keys]) => {
-      const handler = () => keys.forEach((queryKey) => void queryClient.invalidateQueries({ queryKey }));
-      source.addEventListener(name, handler);
-      return [name, handler] as const;
+    return openEventStream(handlers, {
+      onConnected: (reconnected) => {
+        if (reconnected) refetch(Object.values(EVENT_KEYS).flat());
+      },
     });
-    return () => {
-      handlers.forEach(([name, handler]) => source.removeEventListener(name, handler));
-      source.close();
-    };
   }, [enabled, queryClient]);
 }

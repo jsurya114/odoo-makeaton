@@ -15,6 +15,7 @@ import type {
   SlotOffer,
 } from '@dharti/shared';
 import { getJson, patchJson, postJson } from '../../lib/api-client';
+import { openEventStream } from '../../lib/event-stream';
 import { farmerKeys } from '../farmers/farmers.api';
 import { requestKeys } from '../requests/requests.api';
 
@@ -91,18 +92,23 @@ export function useQueue(page: number) {
   });
 }
 
-/** Keeps the board live: any schedule or queue event refetches the open screen. */
+/** Keeps the board live: any schedule or queue event refetches the open screen, and so does a reconnect. */
 export function useLiveBoard(onStatusChange?: (connected: boolean) => void) {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (typeof EventSource === 'undefined') return;
-    const source = new EventSource('/api/events', { withCredentials: true });
     const refresh = () => void queryClient.invalidateQueries({ queryKey: bookingKeys.all });
-    source.addEventListener('schedule.changed', refresh);
-    source.addEventListener('queue.changed', refresh);
-    source.onopen = () => onStatusChange?.(true);
-    source.onerror = () => onStatusChange?.(false);
-    return () => source.close();
+    return openEventStream(
+      { 'schedule.changed': refresh, 'queue.changed': refresh },
+      {
+        onConnected: (reconnected) => {
+          // Changes made while the stream was down were never heard, so the board is read again.
+          if (reconnected) refresh();
+          onStatusChange?.(true);
+        },
+        onDisconnected: () => onStatusChange?.(false),
+      },
+    );
   }, [queryClient, onStatusChange]);
 }
 
