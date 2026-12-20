@@ -93,12 +93,14 @@ const MESSAGES: Record<string, Mapped> = {
     code: 'MACHINE_SERVICE_DUE',
   },
   meter_within_elapsed_time: {
-    message: 'That end reading is not possible for the time worked. Check the reading and the end time',
+    message:
+      'That end reading is too many hours for this job. Check the reading, or ask the office to correct the job card',
     code: 'METER_IMPLAUSIBLE',
     field: 'hourMeterEnd',
   },
   meter_start_matches_machine: {
-    message: 'That start reading is ahead of the machine meter. Check the reading',
+    message:
+      'That start reading does not match the machine meter. Check the reading, or ask the office to correct the machine',
     code: 'METER_START',
     field: 'hourMeterStart',
   },

@@ -6,6 +6,7 @@ import { sql, type Kysely } from 'kysely';
 import {
   availabilityQuerySchema,
   bookingCreateSchema,
+  bookingUpdateSchema,
   breakdownSchema,
   cancelSchema,
   idParamsSchema,
@@ -17,6 +18,7 @@ import {
   scheduleQuerySchema,
   type AvailabilityQuery,
   type BookingCreateInput,
+  type BookingUpdateInput,
   type BreakdownInput,
   type CancelInput,
   type LeaveInput,
@@ -32,7 +34,7 @@ import { validate } from '../../middleware/validate.ts';
 import { findAvailability } from './availability.service.ts';
 import { reportBreakdown } from './breakdown.service.ts';
 import { createBooking } from './bookings.service.ts';
-import { cancelBooking, rescheduleBooking } from './changes.service.ts';
+import { cancelBooking, rescheduleBooking, updateBooking } from './changes.service.ts';
 import { addLeave, listOperators } from './leave.service.ts';
 import { listSlotOffers } from './offers.service.ts';
 import { jumpQueue, listQueue } from './queue.service.ts';
@@ -105,6 +107,21 @@ export function bookingsRouter(db: Kysely<Database>, auth: RequestHandler): Rout
     if (input.requestId) await publish(db, { name: 'request.changed', data: { id: input.requestId } });
     res.status(201).json(booking);
   });
+
+  router.patch(
+    '/bookings/:id',
+    ...office,
+    validate(idParamsSchema, 'params'),
+    validate(bookingUpdateSchema),
+    async (req, res) => {
+      const { id } = req.validated?.params as { id: number };
+      const result = await updateBooking(db, id, req.validated?.body as BookingUpdateInput, {
+        id: req.user!.id,
+      });
+      await publish(db, { name: 'queue.changed', data: { bookingId: id } });
+      res.json(result);
+    },
+  );
 
   router.post(
     '/bookings/:id/queue-jump',

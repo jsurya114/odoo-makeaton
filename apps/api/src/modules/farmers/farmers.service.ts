@@ -6,6 +6,7 @@ import type {
   FarmerListItem,
   FarmerListQuery,
   FarmerProfile,
+  FarmerUpdateInput,
   FieldCreateInput,
   FieldItem,
   ListQuery,
@@ -28,6 +29,8 @@ export interface FarmersService {
   /** For other modules: the id of the farmer who owns this phone number, if any. */
   findIdByPhone(phone: string): Promise<number | undefined>;
   create(input: FarmerCreateInput): Promise<FarmerProfile>;
+  /** The office corrects a farmer's details. `actorId` is the office user, for the audit log. */
+  update(id: number, input: FarmerUpdateInput, actorId: number): Promise<FarmerProfile>;
   listFields(farmerId: number, page: PageParameters): Promise<PageResult<FieldItem>>;
   addField(farmerId: number, input: FieldCreateInput): Promise<FieldItem>;
   listVillages(query: ListQuery): Promise<PageResult<VillageItem>>;
@@ -78,6 +81,12 @@ export function createFarmersService(store: FarmersStore, notify: Notifier): Far
 
     async create(input) {
       const { id } = await store.insertFarmer(input);
+      await announce(id);
+      return profile(id);
+    },
+
+    async update(id, input, actorId) {
+      if (!(await store.updateFarmer(id, input, actorId))) throw new HttpError(404, 'Farmer not found');
       await announce(id);
       return profile(id);
     },
