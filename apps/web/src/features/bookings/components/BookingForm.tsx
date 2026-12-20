@@ -15,6 +15,9 @@ export type BookingStart = { farmerId: number; requestId?: number };
 
 type BookingFormProps = { date: string; from?: BookingStart | undefined; onDone: () => void };
 
+/** A farmer that can be picked: from the search, or the caller a request was opened for. */
+type FarmerChoice = { id: number; fullName: string; villageName: string; villageNameHi?: string | null };
+
 export function BookingForm({ date, from, onDone }: BookingFormProps) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -22,6 +25,7 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
   const services = useServices();
   const [search, setSearch] = useState('');
   const [farmerId, setFarmerId] = useState(from ? String(from.farmerId) : '');
+  const [chosen, setChosen] = useState<FarmerChoice | null>(null);
   const [fieldId, setFieldId] = useState('');
   const [serviceId, setServiceId] = useState('');
   const [preferredDate, setPreferredDate] = useState(date);
@@ -35,15 +39,15 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
     sort: 'name',
     page: 1,
   });
-  // The caller may not be on the first page of names, so their own option is added to the list.
+  // Opened from a request, the caller is already picked until staff type another name.
   const caller = useFarmer(from?.farmerId ?? 0);
-  const listed = farmers.data?.items ?? [];
-  const choices =
-    caller.data && !search && !listed.some((farmer) => farmer.id === caller.data.id)
-      ? [caller.data, ...listed]
-      : listed;
+  const picked: FarmerChoice | null =
+    chosen ?? (caller.data && farmerId === String(caller.data.id) ? caller.data : null);
   const fields = useFarmerFields(Number(farmerId) || 0, 1);
   const hindi = i18n.resolvedLanguage === 'hi';
+  const farmerLabel = (farmer: FarmerChoice) =>
+    `${farmer.fullName} · ${(hindi ? farmer.villageNameHi : null) ?? farmer.villageName}`;
+  const matches = !farmerId && search.trim().length >= 2 ? (farmers.data?.items ?? []) : [];
 
   function validate(): Record<string, string> {
     const found: Record<string, string> = {};
@@ -92,33 +96,46 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
   return (
     <form onSubmit={submit} noValidate className="grid gap-5">
       <div className="grid gap-4">
-        <FormField
-          label={t('board.form.findFarmer')}
-          type="search"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setFarmerId('');
-            setFieldId('');
-          }}
-          hint={t('board.form.findFarmerHint')}
-        />
-        <SelectField
-          label={t('board.form.farmer')}
-          value={farmerId}
-          error={errors.farmerId ?? ''}
-          onChange={(event) => {
-            setFarmerId(event.target.value);
-            setFieldId('');
-          }}
-          options={[
-            { value: '', label: t('board.form.choose') },
-            ...choices.map((farmer) => ({
-              value: String(farmer.id),
-              label: `${farmer.fullName} · ${(hindi ? farmer.villageNameHi : null) ?? farmer.villageName}`,
-            })),
-          ]}
-        />
+        <div className="grid gap-2">
+          <FormField
+            label={t('board.form.farmer')}
+            type="search"
+            autoComplete="off"
+            value={picked ? farmerLabel(picked) : search}
+            error={errors.farmerId ?? ''}
+            hint={picked ? undefined : t('board.form.findFarmerHint')}
+            onChange={(event) => {
+              // Typing again drops the farmer picked before, and their field.
+              setSearch(event.target.value);
+              setChosen(null);
+              setFarmerId('');
+              setFieldId('');
+            }}
+          />
+          {matches.length > 0 && (
+            <ul className="grid max-h-60 overflow-y-auto rounded-xl border border-line bg-surface">
+              {matches.map((farmer) => (
+                <li key={farmer.id}>
+                  <button
+                    type="button"
+                    className="min-h-11 w-full px-4 py-2 text-left text-sm hover:bg-brand-50"
+                    onClick={() => {
+                      setChosen(farmer);
+                      setFarmerId(String(farmer.id));
+                      setFieldId('');
+                      setSearch('');
+                    }}
+                  >
+                    {farmerLabel(farmer)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!farmerId && search.trim().length >= 2 && farmers.data && matches.length === 0 && (
+            <p className="text-sm text-muted">{t('board.form.noFarmer')}</p>
+          )}
+        </div>
         <SelectField
           label={t('board.form.field')}
           value={fieldId}

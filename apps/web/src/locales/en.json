@@ -605,7 +605,8 @@
       "chooseField": "Choose a field",
       "chooseService": "Choose a service",
       "quantityError": "Enter more than zero",
-      "hoursError": "Enter 0.5 to 12 hours"
+      "hoursError": "Enter 0.5 to 12 hours",
+      "noFarmer": "No farmer matches. Check the name or phone."
     },
     "hour": "{{hour}} {{period}}",
     "legendTravel": "Travel",
