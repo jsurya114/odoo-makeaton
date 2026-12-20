@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { SIGNUP_ROLES, SIGNUP_STATUSES } from '../enums.ts';
 import type { SignupRole, SignupStatus } from '../enums.ts';
 import { listQuerySchema } from '../pagination.ts';
-import { MAX_SECRET_LENGTH } from './auth.ts';
+import { MAX_SECRET_LENGTH, withConfirmation } from './auth.ts';
 import { positiveMoneySchema } from './common.ts';
 import { phoneSchema } from './farmers.ts';
 import { MIN_PARTNER_PASSWORD_LENGTH } from './partners.ts';
@@ -53,9 +53,13 @@ export const signupRejectSchema = z.object({
     .max(300, { error: 'Use at most 300 characters' }),
 });
 
+/** The owner types the password twice when approving. */
+export const signupApproveFormSchema = withConfirmation(signupApproveSchema, 'password');
+
 export type SignupRequestInput = z.infer<typeof signupRequestSchema>;
 export type SignupListQuery = z.infer<typeof signupListQuerySchema>;
 export type SignupApproveInput = z.infer<typeof signupApproveSchema>;
+export type SignupApproveFormInput = z.infer<typeof signupApproveFormSchema>;
 export type SignupRejectInput = z.infer<typeof signupRejectSchema>;
 
 /** What the owner sees. The password hash never leaves the database. */

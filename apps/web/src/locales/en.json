@@ -74,7 +74,8 @@
     "requestAccess": "Send request",
     "requestSent": "Request sent",
     "requestSentText": "The owner will call this number to confirm it is you and give you a password. Once that is done, sign in with the number and that password.",
-    "backToSignIn": "Back to sign in"
+    "backToSignIn": "Back to sign in",
+    "confirmPassword": "Type the password again"
   },
   "navigation": {
     "home": "Overview",
@@ -312,7 +313,8 @@
     "noAccess": "This farmer cannot sign in yet. Choose a PIN and tell it to them.",
     "giveAccess": "Give login",
     "resetPin": "Change PIN",
-    "accessSaved": "PIN saved. Tell it to the farmer. Old sign-ins have ended."
+    "accessSaved": "PIN saved. Tell it to the farmer. Old sign-ins have ended.",
+    "confirmPin": "Type the PIN again"
   },
   "pay": {
     "mine": "My payments",
@@ -1040,6 +1042,7 @@
     "nothingWaiting": "No requests are waiting.",
     "none": "No requests.",
     "password": "Password for them",
-    "passwordHint": "At least {{count}} characters. Give it to them on the call; they cannot see it again."
+    "passwordHint": "At least {{count}} characters. It is hidden and saved only as a hash. Tell them afterwards, for example on the call.",
+    "confirmPassword": "Type the password again"
   }
 }

@@ -7,13 +7,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import {
   MIN_PARTNER_PASSWORD_LENGTH,
-  signupApproveSchema,
+  signupApproveFormSchema,
   signupRejectSchema,
-  type SignupApproveInput,
+  type SignupApproveFormInput,
   type SignupRejectInput,
   type SignupRequestItem,
 } from '@dharti/shared';
 import { FormField } from '../../../components/common/FormField';
+import { SecretPair } from '../../../components/common/SecretPair';
 import { useToast } from '../../../components/common/Toast';
 import { ApiError } from '../../../lib/api-client';
 import { showServerErrors } from '../../../lib/form-errors';
@@ -47,12 +48,16 @@ export function ApproveForm({ item, onSaved }: Props) {
   const toast = useToast();
   const approve = useApproveSignup(item.id);
   const [formError, setFormError] = useState<string | null>(null);
-  const form = useForm<{ password: string; hourlyWage?: unknown }, unknown, SignupApproveInput>({
-    resolver: zodResolver(signupApproveSchema),
-    defaultValues: { password: '', hourlyWage: '' },
+  const form = useForm<
+    { password: string; confirm: string; hourlyWage?: unknown },
+    unknown,
+    SignupApproveFormInput
+  >({
+    resolver: zodResolver(signupApproveFormSchema),
+    defaultValues: { password: '', confirm: '', hourlyWage: '' },
   });
 
-  async function submit(values: SignupApproveInput) {
+  async function submit({ confirm: _confirm, ...values }: SignupApproveFormInput) {
     setFormError(null);
     try {
       await approve.mutateAsync(values);
@@ -73,14 +78,14 @@ export function ApproveForm({ item, onSaved }: Props) {
           {formError}
         </p>
       )}
-      <FormField
+      <SecretPair
         label={t('signups.password')}
+        confirmLabel={t('signups.confirmPassword')}
         hint={t('signups.passwordHint', { count: MIN_PARTNER_PASSWORD_LENGTH })}
-        type="text"
-        autoComplete="off"
-        required
+        first={form.register('password')}
+        second={form.register('confirm')}
         error={form.formState.errors.password?.message}
-        {...form.register('password')}
+        confirmError={form.formState.errors.confirm?.message}
       />
       {item.role === 'operator' && (
         <FormField
