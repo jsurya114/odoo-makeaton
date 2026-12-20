@@ -137,8 +137,9 @@ export function createApp(deps?: AppDeps): Express {
     if (deps.jobCards) app.use('/api', jobCardsRouter(deps.jobCards, authenticate));
     if (deps.fieldCash) app.use('/api', fieldCashRouter(deps.fieldCash, authenticate));
     if (deps.fuel) app.use('/api', fuelRouter(deps.fuel, authenticate));
-    if (deps.machines) app.use('/api', machinesRouter(deps.machines, authenticate));
+    // Before the machines router, so /machines/:id does not read "service-due" as a machine id.
     if (deps.maintenance) app.use('/api', maintenanceRouter(deps.maintenance, authenticate));
+    if (deps.machines) app.use('/api', machinesRouter(deps.machines, authenticate));
     if (deps.parts) app.use('/api', partsRouter(deps.parts, authenticate));
     // Before the dashboard router, so its owner guard is not the one that answers /dashboard/shares.
     if (deps.shares) app.use('/api', sharesRouter(deps.shares, authenticate));
