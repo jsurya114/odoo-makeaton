@@ -21,10 +21,6 @@
 -- the office corrects the machine itself.
 -- Because a typing slip such as 12500 for 1250 would push the record up for
 -- good, a start reading may be at most 500 hours above the machine's record.
--- A card's hours also free that much of a booking's planned time, which is
--- safe only if the record has absorbed them; so a start reading more than 50
--- hours below the record is refused too (late offline cards are within a few
--- hours of it), and a 0 to 3 card cannot free hours the meter never counted.
 -- =====================================================================
 
 CREATE OR REPLACE FUNCTION advance_engine_hours_from_job_card() RETURNS trigger
@@ -49,10 +45,6 @@ BEGIN
     IF TG_OP = 'INSERT' OR OLD.hour_meter_start IS DISTINCT FROM NEW.hour_meter_start
        OR OLD.machine_id IS DISTINCT FROM NEW.machine_id THEN
         SELECT engine_hours INTO v_meter FROM machine WHERE id = NEW.machine_id;
-        IF NEW.hour_meter_start < v_meter - 50 THEN
-            RAISE EXCEPTION 'The start reading is more than 50 hours below the machine meter'
-                USING ERRCODE = 'check_violation', CONSTRAINT = 'meter_start_matches_machine';
-        END IF;
         IF NEW.hour_meter_start > v_meter + 500 THEN
             RAISE EXCEPTION 'The start reading is more than 500 hours above the machine meter'
                 USING ERRCODE = 'check_violation', CONSTRAINT = 'meter_start_matches_machine';

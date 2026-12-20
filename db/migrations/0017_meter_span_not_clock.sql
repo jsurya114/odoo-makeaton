@@ -53,3 +53,24 @@ END $$;
 CREATE TRIGGER job_card_meter_span
     BEFORE INSERT OR UPDATE OF hour_meter_start, hour_meter_end, started_at, ended_at, machine_id ON job_card
     FOR EACH ROW EXECUTE FUNCTION check_job_card_meter_span();
+
+-- A card's hours also free that much of a booking's planned time, which is
+-- safe only if the machine's record has absorbed them. So a start reading far
+-- below the record is refused too: late offline cards are within a few hours
+-- of it, while a 0 to 3 card would free hours the meter never counted.
+CREATE FUNCTION check_job_card_start_not_far_below() RETURNS trigger
+LANGUAGE plpgsql AS $$
+DECLARE
+    v_meter numeric;
+BEGIN
+    SELECT engine_hours INTO v_meter FROM machine WHERE id = NEW.machine_id;
+    IF NEW.hour_meter_start < v_meter - 50 THEN
+        RAISE EXCEPTION 'The start reading is more than 50 hours below the machine meter'
+            USING ERRCODE = 'check_violation', CONSTRAINT = 'meter_start_matches_machine';
+    END IF;
+    RETURN NEW;
+END $$;
+
+CREATE TRIGGER job_card_start_not_far_below
+    BEFORE INSERT OR UPDATE OF hour_meter_start, machine_id ON job_card
+    FOR EACH ROW EXECUTE FUNCTION check_job_card_start_not_far_below();
