@@ -1,5 +1,6 @@
 // New booking from the board: pick the farmer and field, the service and the slot. Without a start time the
-// booking joins the waiting list. A refused slot (409) comes back as a toast with the server's own sentence.
+// booking joins the waiting list. When no machine or operator is free at the time asked (409), the form says what
+// is missing and offers the waiting list for the same booking, so the request is never lost.
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormField } from '../../../components/common/FormField';
@@ -33,6 +34,8 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
   const [hours, setHours] = useState('3');
   const [quantity, setQuantity] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Why the slot was refused, while the office decides between another time and the waiting list.
+  const [noResource, setNoResource] = useState<string | null>(null);
 
   const farmers = useFarmers({
     q: search.trim().length >= 2 ? search.trim() : undefined,
@@ -64,8 +67,14 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    send(true);
+  }
+
+  /** Books the slot when asked and one was typed; otherwise puts the booking on the waiting list. */
+  function send(withSlot: boolean) {
     const found = validate();
     setErrors(found);
+    setNoResource(null);
     if (Object.keys(found).length > 0) return;
     create.mutate(
       {
@@ -76,7 +85,9 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
         estimatedQuantity: Number(quantity),
         // Only the caller's own booking answers their request; staff may have picked someone else since.
         ...(from?.requestId && Number(farmerId) === from.farmerId ? { requestId: from.requestId } : {}),
-        ...(start ? { slot: { startsAt: `${preferredDate}T${start}:00+05:30`, hours: Number(hours) } } : {}),
+        ...(withSlot && start
+          ? { slot: { startsAt: `${preferredDate}T${start}:00+05:30`, hours: Number(hours) } }
+          : {}),
       },
       {
         onSuccess: (booking) => {
@@ -89,6 +100,8 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
           onDone();
         },
         onError: (error) => {
+          if (error instanceof ApiError && error.code === 'SLOT_NOT_FREE')
+            return setNoResource(error.message);
           if (error instanceof ApiError && Object.keys(error.fields).length > 0) setErrors(error.fields);
           toast.show('error', error instanceof ApiError ? error.message : t('common.error'));
         },
@@ -212,6 +225,21 @@ export function BookingForm({ date, from, onDone }: BookingFormProps) {
           onChange={(event) => setHours(event.target.value)}
         />
       </div>
+      {noResource && (
+        <div role="alert" className="grid gap-3 rounded-xl border border-line bg-brand-50 p-4 text-sm">
+          <p>
+            {noResource}. {t('board.form.noResourceHelp')}
+          </p>
+          <button
+            type="button"
+            disabled={create.isPending}
+            className={ui.secondary}
+            onClick={() => send(false)}
+          >
+            {t('board.form.queueInstead')}
+          </button>
+        </div>
+      )}
       <div className="sticky bottom-0 -mx-6 -mb-5 flex flex-wrap gap-2 border-t border-line bg-surface px-6 py-4">
         <button type="submit" disabled={create.isPending} className={`${ui.primary} flex-1`}>
           {create.isPending
