@@ -722,6 +722,17 @@ SELECT pg_temp.expect_ok('After a job the machine record equals the meter the op
         IF after <> typed THEN RAISE EXCEPTION 'record is %, the operator read %', after, typed; END IF;
     END $do$ $q$);
 
+-- ---------- Migration 0018 ----------
+SELECT pg_temp.expect_ok('A true end reading is accepted even when the end time is the allocated time', $q$
+    UPDATE job_card SET ended_at = started_at + interval '2 hours', hour_meter_end = hour_meter_start + 5
+    WHERE started_at = '2026-06-29 06:00+05:30' AND machine_id = (SELECT id FROM machine WHERE code = 'TR-05') $q$);
+
+SELECT pg_temp.expect_error('An end reading more than 100 hours above the start is refused', $q$
+    INSERT INTO job_card (booking_id, machine_id, operator_id, started_at, ended_at, hour_meter_start, hour_meter_end)
+    SELECT b.id, m.id, u.id, '2026-07-01 06:00+05:30', '2026-07-01 09:00+05:30', m.engine_hours, m.engine_hours + 101
+    FROM booking b, machine m, app_user u
+    WHERE b.queued_at = '2026-06-28 07:00+05:30' AND m.code = 'TR-05' AND u.phone = '9000000002' $q$, '23514');
+
 -- ---------- Results ----------
 \echo
 \echo '== Constraint checks =='

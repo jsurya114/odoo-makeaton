@@ -586,7 +586,7 @@ The operator's record of one job: start and end meter readings, stuck time, area
 | `job_card_downtime_minutes_check`     | Check       | `CHECK ((downtime_minutes >= 0))`                                                                                                                                                                              |
 | `job_card_hour_meter_start_check`     | Check       | `CHECK ((hour_meter_start >= (0)::numeric))`                                                                                                                                                                   |
 | `job_card_operator_role_check`        | Check       | `CHECK ((operator_role = 'operator'::user_role))`                                                                                                                                                              |
-| `meter_within_elapsed_time`           | Check       | `CHECK (((hour_meter_end IS NULL) OR ((ended_at IS NOT NULL) AND ((hour_meter_end - hour_meter_start) <= ((EXTRACT(epoch FROM (ended_at - started_at)) / (3600)::numeric) + 0.5)))))`                          |
+| `meter_job_span`                      | Check       | `CHECK (((hour_meter_end IS NULL) OR ((ended_at IS NOT NULL) AND ((hour_meter_end - hour_meter_start) <= (100)::numeric))))`                                                                                   |
 | `job_card_operator_fkey`              | Foreign key | `FOREIGN KEY (operator_id, operator_role) REFERENCES app_user(id, role)`                                                                                                                                       |
 
 **Indexes**

@@ -92,8 +92,8 @@ const MESSAGES: Record<string, Mapped> = {
     message: 'That machine does not have enough hours left before its service',
     code: 'MACHINE_SERVICE_DUE',
   },
-  meter_within_elapsed_time: {
-    message: 'That end reading is not possible for the time worked. Check the reading and the end time',
+  meter_job_span: {
+    message: 'That end reading is more than 100 hours above the start. Check the reading',
     code: 'METER_IMPLAUSIBLE',
     field: 'hourMeterEnd',
   },

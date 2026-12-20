@@ -83,7 +83,7 @@ Real SMS or WhatsApp sending (the outbox stands in, as Odoo asks for minimal thi
 9. Balances, stock, deposit settlements and profit are views, never stored twice.
 10. A machine can't be booked past its service: hours run since the last service plus hours already booked plus the new job must fit the service interval. The check locks the machine's row, so two staff booking at once can't both squeeze in (trigger, migration 0003).
 11. Travel is inside the calendar block, so a job can't start before the drive from the last one is done (exclusion constraint, migration 0003).
-12. A job card's end reading moves the engine meter forward, and cannot be more than the elapsed time allows, so a typing mistake cannot lock a machine. A logged service resets the budget only with a believable reading and a service block on the calendar, and cancelling a booking frees its slots (triggers, migration 0003).
+12. A job card's end reading moves the engine meter forward, and cannot be more than 100 hours above the start (not tied to the clock), so a typing mistake cannot lock a machine. A logged service resets the budget only with a believable reading and a service block on the calendar, and cancelling a booking frees its slots (triggers, migration 0003).
 
 ### Hidden traps in the brief, handled
 
