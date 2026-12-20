@@ -1,4 +1,4 @@
-# J-077: Repair the release journal numbering
+# J-081: Repair the release journal numbering
 
 - Date: 20 December 2026
 - Contributor/agent: Jasil M with Codex (AI-assisted)
