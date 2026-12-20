@@ -86,7 +86,7 @@ describe('error handler', () => {
 
   it('maps the meter checks from the database', async () => {
     const res = await request(
-      appThatThrows({ code: '23514', constraint: 'meter_job_span', message: 'raw' }),
+      appThatThrows({ code: '23514', constraint: 'meter_within_elapsed_time', message: 'raw' }),
     ).get('/boom');
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('METER_IMPLAUSIBLE');

@@ -143,6 +143,8 @@ function DetailsForm({
       <FormField
         label={t('board.form.date')}
         type="date"
+        disabled={booking.slot !== null}
+        hint={booking.slot ? t('board.actions.dateHasSlot') : undefined}
         error={errors.preferredDate?.message}
         {...form.register('preferredDate')}
       />
