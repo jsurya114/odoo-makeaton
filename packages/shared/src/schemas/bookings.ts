@@ -144,3 +144,28 @@ export interface BreakdownResult {
   /** Owner and staff alerted in the outbox. */
   alerted: number;
 }
+
+/** A waiting farmer who could take a freed slot, in queue order. */
+export interface SlotOfferCandidate {
+  bookingId: number;
+  position: number;
+  farmerName: string;
+  villageName: string;
+  preferredDate: string;
+  priority: number;
+  overrideReason: string | null;
+  /** True when the farmer asked for the day the slot is on. */
+  sameDay: boolean;
+}
+
+/** A job slot that was cancelled or moved away, is free again, and has waiting farmers who fit it. */
+export interface SlotOffer {
+  machineId: number;
+  machineCode: string;
+  serviceId: number;
+  serviceName: string;
+  /** When the work itself would start, without the drive to the field. */
+  startsAt: string;
+  hours: number;
+  candidates: SlotOfferCandidate[];
+}

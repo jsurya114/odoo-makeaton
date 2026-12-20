@@ -11,6 +11,7 @@ import type {
   PageResult,
   QueueJumpInput,
   RescheduleInput,
+  SlotOffer,
 } from '@dharti/shared';
 import { getJson, postJson } from '../../lib/api-client';
 import { requestKeys } from '../requests/requests.api';
@@ -69,6 +70,14 @@ export function useSchedule(date: string) {
   return useQuery({
     queryKey: bookingKeys.schedule(date),
     queryFn: () => getJson<DaySchedule>(`/schedule?date=${encodeURIComponent(date)}`),
+  });
+}
+
+/** Freed machine slots with the waiting farmers the office could offer each one to. */
+export function useSlotOffers() {
+  return useQuery({
+    queryKey: [...bookingKeys.all, 'offers'] as const,
+    queryFn: () => getJson<{ items: SlotOffer[] }>('/queue/offers'),
   });
 }
 

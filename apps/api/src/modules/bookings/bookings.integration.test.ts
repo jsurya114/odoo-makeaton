@@ -14,6 +14,7 @@ import { createRateLimiter } from '../../lib/rate-limit.ts';
 import { createEventHub } from '../../lib/sse.ts';
 import { AUTH_COOKIE, createUserLoader, signSession } from '../../middleware/auth.ts';
 import { createJobCardsStore } from '../job-cards/job-cards.queries.ts';
+import { listSlotOffers } from './offers.service.ts';
 
 const url = process.env.API_TEST_DATABASE_URL;
 const secret = 'integration-secret-with-enough-length-32';
@@ -438,6 +439,70 @@ describe.skipIf(!url)('booking engine against PostgreSQL', () => {
     expect(
       (await one(sql`SELECT count(*)::int AS n FROM booking_queue WHERE booking_id = ${queued.body.id}`)).n,
     ).toBe(0);
+  });
+
+  it('offers a freed slot to the waiting farmers in queue order, and stops offering a farmer once booked', async () => {
+    const d30 = '2026-06-30';
+    const made = await book(ids.farmer0!, { preferredDate: d30, slot: { startsAt: at(6, d30), hours: 3 } });
+    expect(made.status).toBe(201);
+    const waiting = await book(ids.farmer2!, { preferredDate: d30 });
+    expect(waiting.body.status).toBe('queued');
+    expect(
+      (await post(`/api/bookings/${waiting.body.id}/queue-jump`, { priority: 9, reason: 'Sowing deadline' }))
+        .status,
+    ).toBe(200);
+    const slotStart = new Date(at(6, d30)).getTime();
+    const offered = async (now: string) =>
+      (await listSlotOffers(db, new Date(now))).filter((o) => new Date(o.startsAt).getTime() === slotStart);
+
+    // Nothing is free while the job stands.
+    expect(await offered(at(5, d30))).toHaveLength(0);
+    expect(
+      (await post(`/api/bookings/${made.body.id}/cancel`, { reason: 'Rain, farmer postponed' })).status,
+    ).toBe(200);
+
+    const offers = await offered(at(5, d30));
+    expect(offers.length).toBeGreaterThan(0);
+    for (const offer of offers) {
+      expect(offer.hours).toBe(3);
+      expect(offer.candidates[0]).toMatchObject({
+        bookingId: waiting.body.id,
+        position: 1,
+        priority: 9,
+        overrideReason: 'Sowing deadline',
+        sameDay: true,
+      });
+      const positions = offer.candidates.map((c) => c.position);
+      expect(positions).toEqual([...positions].sort((a, b) => a - b));
+      expect(offer.candidates.length).toBeLessThanOrEqual(3);
+    }
+    // A slot already in the past is not offered.
+    expect(await offered(at(7, d30))).toHaveLength(0);
+
+    // Giving the slot is the normal reschedule; the booked farmer is then no longer suggested.
+    const first = offers[0]!;
+    const given = await post(`/api/bookings/${waiting.body.id}/reschedule`, {
+      slot: { startsAt: first.startsAt, hours: first.hours },
+      reason: 'Offered the slot freed by a cancellation',
+    });
+    expect(given.status).toBe(200);
+    expect(given.body.status).toBe('scheduled');
+    for (const offer of await offered(at(5, d30)))
+      expect(offer.candidates.map((c) => c.bookingId)).not.toContain(waiting.body.id);
+  });
+
+  it('shows the freed-slot suggestions to the office only', async () => {
+    expect((await request(app).get('/api/queue/offers')).status).toBe(401);
+    expect(
+      (
+        await request(app)
+          .get('/api/queue/offers')
+          .set({ Cookie: cookie(ids.operatorUser!) })
+      ).status,
+    ).toBe(403);
+    const res = await request(app).get('/api/queue/offers').set(asStaff());
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.items)).toBe(true);
   });
 
   it('lists working operators for the leave form, to the office only', async () => {

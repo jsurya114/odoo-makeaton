@@ -22,6 +22,7 @@ import { BreakdownForm } from '../components/BreakdownForm';
 import { DayGrid, GridLegend } from '../components/DayGrid';
 import { LeaveForm } from '../components/LeaveForm';
 import { QueueTable } from '../components/QueueTable';
+import { SlotOffers } from '../components/SlotOffers';
 
 /** What the side panel shows, besides the new booking form. */
 type Panel = { kind: 'booking'; booking: BoardBooking } | { kind: 'leave' } | { kind: 'breakdown' };
@@ -202,6 +203,8 @@ export function BookingBoardPage() {
         )}
         <GridLegend />
       </section>
+
+      <SlotOffers />
 
       <section className={`${ui.card} grid gap-4 p-5 sm:p-6`}>
         <div className="flex flex-wrap items-center gap-3">

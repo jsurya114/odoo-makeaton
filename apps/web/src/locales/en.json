@@ -659,6 +659,15 @@
       "call": "Call these farmers",
       "callHint": "No other machine was free. They are back on the waiting list.",
       "callFarmer": "Call {{name}}"
+    },
+    "offers": {
+      "title": "A slot just opened",
+      "hint": "A booking was cancelled. These farmers are next in the waiting list for the same service. You decide who gets it.",
+      "wanted": "Wanted on {{date}}",
+      "sameDay": "asked for this day",
+      "moved": "moved up: {{reason}}",
+      "give": "Give this slot",
+      "reason": "Offered the slot freed by a cancellation"
     }
   },
   "home": {
