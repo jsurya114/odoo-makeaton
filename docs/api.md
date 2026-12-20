@@ -297,7 +297,7 @@ In one transaction the API locks the checkout, calculates the deposit refund usi
 
 **Errors:** `400` invalid fields · `401` not signed in · `403` wrong role · `404` checkout not found · `409` already returned.
 
-**Follow-up:** Overdue reminders belong to the outbox ([issue #83](https://github.com/odoo-makeaton/agri-rental-mgmt/issues/83)).
+Staff remind the holder of a late tool with `POST /tool-checkouts/:id/reminder` (see Billing, payments and khata).
 
 ### Outbox
 
@@ -410,23 +410,25 @@ The error handler (`apps/api/src/lib/db-errors.ts`) maps each constraint name to
 
 ## Billing, payments and khata
 
-| Method | Path                         | Auth         | Refs         |
-| ------ | ---------------------------- | ------------ | ------------ |
-| GET    | `/invoices`                  | owner, staff | PS-23        |
-| POST   | `/invoices`                  | owner, staff | PS-23, PS-25 |
-| GET    | `/invoices/:id`              | owner, staff | PS-23        |
-| GET    | `/invoices/:id/print`        | owner, staff | PS-23, PS-25 |
-| GET    | `/payments`                  | owner, staff | PS-24        |
-| POST   | `/payments`                  | owner, staff | PS-24        |
-| GET    | `/my/invoices/:id`           | farmer       | PS-23        |
-| GET    | `/my/payments/due`           | farmer       | PS-24        |
-| GET    | `/my/payments`               | farmer       | PS-24        |
-| POST   | `/my/payments`               | farmer       | PS-24        |
-| GET    | `/payment-claims`            | owner, staff | PS-24        |
-| POST   | `/payment-claims/:id/accept` | owner, staff | PS-24        |
-| POST   | `/payment-claims/:id/reject` | owner, staff | PS-24        |
-| GET    | `/khata`                     | owner, staff | PS-23, PS-24 |
-| GET    | `/khata/:farmerId`           | owner, staff | PS-23, PS-24 |
+| Method | Path                           | Auth         | Refs         |
+| ------ | ------------------------------ | ------------ | ------------ |
+| GET    | `/invoices`                    | owner, staff | PS-23        |
+| POST   | `/invoices`                    | owner, staff | PS-23, PS-25 |
+| GET    | `/invoices/:id`                | owner, staff | PS-23        |
+| GET    | `/invoices/:id/print`          | owner, staff | PS-23, PS-25 |
+| GET    | `/payments`                    | owner, staff | PS-24        |
+| POST   | `/payments`                    | owner, staff | PS-24        |
+| GET    | `/my/invoices/:id`             | farmer       | PS-23        |
+| GET    | `/my/payments/due`             | farmer       | PS-24        |
+| GET    | `/my/payments`                 | farmer       | PS-24        |
+| POST   | `/my/payments`                 | farmer       | PS-24        |
+| GET    | `/payment-claims`              | owner, staff | PS-24        |
+| POST   | `/payment-claims/:id/accept`   | owner, staff | PS-24        |
+| POST   | `/payment-claims/:id/reject`   | owner, staff | PS-24        |
+| GET    | `/khata`                       | owner, staff | PS-23, PS-24 |
+| GET    | `/khata/:farmerId`             | owner, staff | PS-23, PS-24 |
+| POST   | `/khata/:farmerId/reminder`    | owner, staff | PS-24        |
+| POST   | `/tool-checkouts/:id/reminder` | owner, staff | PS-18        |
 
 ### GET /invoices
 
@@ -502,7 +504,7 @@ Lists current farmer balances, highest amount due first. **Auth:** owner, staff.
 
 **Query:** standard `page` and `pageSize`; optional `q` (farmer name or phone), `villageId`, and `owing=true|false`.
 
-**Response `200`:** `{ items, total, page, pageSize, pages }`, with billed, paid and due totals as decimal strings. Balances come from `farmer_balance`.
+**Response `200`:** `{ items, total, page, pageSize, pages }`, with the farmer's phone and village (`villageName`, `villageNameHi`), and billed, paid and due totals as decimal strings. Balances come from `farmer_balance`.
 
 ### GET /khata/:farmerId
 
@@ -512,4 +514,18 @@ Returns one farmer's current balance summary from `farmer_balance`. **Auth:** ow
 
 **Errors:** `400` invalid id · `401` not signed in · `403` wrong role · `404` farmer not found.
 
-**Follow-up:** Sending unpaid dues reminders belongs to the outbox module. This API exposes balances and receipts for that dependent work.
+### POST /khata/:farmerId/reminder
+
+Leaves the `dues_reminder` message in the outbox for the farmer, in their language, with the balance from `farmer_balance`. **Auth:** owner, staff. Refs: PS-24. No body.
+
+**Response:** `201 { created: true }`, or `200 { created: false }` when this farmer was already reminded today. The outbox keeps one message per farmer and day in India, also when two people press the button at once. A new message sends `outbox.changed`.
+
+**Errors:** `400` invalid id · `401` not signed in · `403` wrong role · `404` farmer not found · `409 NOTHING_DUE` the farmer owes nothing.
+
+### POST /tool-checkouts/:id/reminder
+
+Leaves the `tool_overdue` message in the outbox for the farmer who holds a late tool, with the tool, the day it was due and the daily rate. **Auth:** owner, staff. Refs: PS-18. No body.
+
+**Response:** as above, once per checkout and day in India.
+
+**Errors:** `400` invalid id · `401` not signed in · `403` wrong role · `404` checkout not found · `409 TOOL_NOT_LATE` the tool is back or not due yet.

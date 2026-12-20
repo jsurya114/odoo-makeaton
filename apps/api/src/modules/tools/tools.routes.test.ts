@@ -136,6 +136,7 @@ describe('tool checkout routes', () => {
       .set('Cookie', cookie(2));
 
     expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body).toMatchObject({ page: 2, pageSize: 5, total: 1, items: [{ toolCode: 'SPR-12' }] });
     expect(repository.listCheckouts).toHaveBeenCalledWith({
       page: 2,

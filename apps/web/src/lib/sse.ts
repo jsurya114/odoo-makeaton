@@ -1,6 +1,7 @@
 // Live updates: listens to /api/events and refreshes the screens whose data an event changed. No screen polls.
 import { useEffect } from 'react';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { billingKeys } from '../features/billing/billing.api';
 import { dashboardKeys } from '../features/dashboard/dashboard.api';
 import { farmerKeys } from '../features/farmers/farmers.api';
 import { jobKeys } from '../features/jobs/jobs.api';
@@ -22,8 +23,8 @@ const EVENT_KEYS: Record<string, QueryKey[]> = {
   'outbox.changed': [outboxKeys.all],
   // A bill or a payment changes a farmer's khata, which an open profile and the owner's dues show.
   // A bill on a partner's machine also earns the partner their share.
-  'invoice.created': [farmerKeys.all, dashboardKeys.all, partnerKeys.all],
-  'payment.recorded': [farmerKeys.all, dashboardKeys.all],
+  'invoice.created': [billingKeys.all, farmerKeys.all, dashboardKeys.all, partnerKeys.all],
+  'payment.recorded': [billingKeys.all, farmerKeys.all, dashboardKeys.all],
   // A farmer reported a payment, or someone in the office accepted or rejected it.
   'payment-claim.changed': [paymentClaimKeys.all],
   // A booking, a diesel fill or a workshop change moves the owner's use and cost numbers. Booked hours also count

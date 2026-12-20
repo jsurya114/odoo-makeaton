@@ -16,6 +16,7 @@ import { ApiError } from '../../../lib/api-client';
 import { ui } from '../../../lib/ui';
 import { useDebouncedValue } from '../../../lib/use-debounced-value';
 import { useListParams } from '../../../lib/use-list-params';
+import { RemindButton } from '../../billing/components/RemindButton';
 import { LendToolForm } from '../components/LendToolForm';
 import { ReturnToolForm } from '../components/ReturnToolForm';
 import { SettlementSlip } from '../components/SettlementSlip';
@@ -105,14 +106,23 @@ export function ToolsPage() {
             {t('tools.slip')}
           </button>
         ) : (
-          <button
-            type="button"
-            className={ui.secondary}
-            aria-label={t('tools.takeBackOf', { code: row.toolCode })}
-            onClick={() => setPanel({ kind: 'return', checkout: row })}
-          >
-            {t('tools.takeBack')}
-          </button>
+          <span className="flex flex-wrap justify-end gap-2">
+            {row.isOverdueNow && (
+              <RemindButton
+                target={{ kind: 'tool', checkoutId: row.id }}
+                label={t('tools.remind')}
+                description={t('tools.remindOf', { name: row.farmerName, code: row.toolCode })}
+              />
+            )}
+            <button
+              type="button"
+              className={ui.secondary}
+              aria-label={t('tools.takeBackOf', { code: row.toolCode })}
+              onClick={() => setPanel({ kind: 'return', checkout: row })}
+            >
+              {t('tools.takeBack')}
+            </button>
+          </span>
         ),
     },
   ];
